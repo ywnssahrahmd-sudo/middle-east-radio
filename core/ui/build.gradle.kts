@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "iq.shaghl.core.ui"
-    compileSdk = 34
+    compileSdk = 35
 
     defaultConfig {
         minSdk = 26
@@ -31,4 +31,5 @@ dependencies {
     implementation("androidx.compose.material:material-icons-core")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.core:core-ktx:1.13.1")
+    implementation("dev.chrisbanes.haze:haze:1.6.10")
 }

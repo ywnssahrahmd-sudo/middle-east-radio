@@ -1,35 +1,79 @@
 package iq.shaghl.core.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
+
+/**
+ * Bottom bar in the HAKAM style the user picked («نموذج آيفون 3»): a floating
+ * liquid-glass capsule. Same visual values as HAKAM's HakamNavBar, tinted with
+ * Shaghl's brand blue for the selected state. Real-time blur (Haze) is not
+ * wired yet, so the capsule uses the dense translucent fallback tint — the
+ * same path HAKAM itself takes on API < 31.
+ */
+@Immutable
+data class ShaghlNavBarStyle(
+    val height: Dp = 64.dp,
+    val sideMargin: Dp = 16.dp,
+    val bottomMargin: Dp = 8.dp,
+    val radius: Dp = 32.dp,
+    val glassTint: Color = Color(0x7528302E),   // rgba(40,48,46,.46) over the blur
+    val fallbackTint: Color = Color(0xE61C2220),  // API < 31: no blur, a denser tint
+    val blur: Dp = 28.dp,
+    val rimTop: Color = Color(0x4DFFFFFF),
+    val rimBottom: Color = Color(0x14FFFFFF),
+    val shadow: Dp = 14.dp,
+    val lens: Color = Color(0x1AFFFFFF),
+    val lensRim: Color = Color(0x47FFFFFF),
+    val lensWidth: Dp = 56.dp,
+    val lensHeight: Dp = 48.dp,
+    val iconSize: Dp = 26.dp,
+    val selected: Color = ShaghlColors.BlueDark, // Shaghl brand blue, readable on dark glass
+    val unselected: Color = Color(0xFFB7BCC5),
+)
+
+val ShaghlGlassNavBarStyle = ShaghlNavBarStyle()
 
 data class ShaghlTab(
     val label: String,
@@ -41,117 +85,109 @@ data class ShaghlTab(
     val badgeDot: Boolean = false,
 )
 
-/**
- * Bottom bar exactly as shipped in v62: flat 62dp bar on surface color with a
- * 0.5dp top divider, five tabs, no elevation. The selected tab's icon AND
- * label sit inside one static rounded pill (secondaryContainer, radius 12,
- * width = screen/5 - 4, about 54dp tall, starting 6dp above the icon). No
- * sliding or fading animation — that variant was rejected. Light 12ms/26
- * haptic on every tap. Tapping the selected tab asks the caller to reset it.
- */
 @Composable
 fun ShaghlBottomBar(
     tabs: List<ShaghlTab>,
     selectedIndex: Int,
     onTabSelected: (index: Int, isReselect: Boolean) -> Unit,
+    haze: HazeState?,
+    style: ShaghlNavBarStyle = ShaghlGlassNavBarStyle,
 ) {
     val haptics = rememberShaghlHaptics()
-    val screenWidthDp = LocalConfiguration.current.screenWidthDp
-    val pillWidth = (screenWidthDp / tabs.size - 4).dp
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
-            .navigationBarsPadding(),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(0.5.dp)
-                .background(MaterialTheme.colorScheme.outlineVariant),
+    val shape = RoundedCornerShape(style.radius)
+    val glass = if (haze != null) {
+        Modifier.hazeEffect(
+            state = haze,
+            style = HazeStyle(
+                backgroundColor = Color(0xFF0A0A0B),
+                tints = listOf(HazeTint(style.glassTint)),
+                blurRadius = style.blur,
+                noiseFactor = 0f,
+                fallbackTint = HazeTint(style.fallbackTint),
+            ),
         )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(62.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            tabs.forEachIndexed { index, tab ->
-                val selected = index == selectedIndex
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
+    } else Modifier.background(style.fallbackTint)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(start = style.sideMargin, end = style.sideMargin, top = 8.dp, bottom = style.bottomMargin)
+            .shadow(style.shadow, shape, ambientColor = Color.Black, spotColor = Color.Black)
+            .clip(shape)
+            .then(glass)
+            .border(BorderStroke(0.75.dp, Brush.verticalGradient(listOf(style.rimTop, style.rimBottom))), shape)
+            .height(style.height)
+            .padding(horizontal = 8.dp)
+            .selectableGroup(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        tabs.forEachIndexed { index, tab ->
+            val sel = index == selectedIndex
+            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                val lensShape = RoundedCornerShape(style.lensHeight / 2)
+                Column(
+                    Modifier
+                        .size(style.lensWidth, style.lensHeight)
+                        .clip(lensShape)
+                        .then(
+                            if (sel) Modifier.background(style.lens)
+                                .border(BorderStroke(0.75.dp, Brush.verticalGradient(listOf(style.lensRim, Color.Transparent))), lensShape)
+                            else Modifier,
+                        )
+                        .selectable(
+                            selected = sel,
                             onClick = {
                                 haptics.lightTap()
-                                onTabSelected(index, selected)
+                                onTabSelected(index, sel)
                             },
+                            role = Role.Tab,
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = ripple(color = Color.White),
                         ),
-                    contentAlignment = Alignment.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
                 ) {
-                    // Static pill behind selected icon + label.
-                    if (selected) {
-                        Box(
-                            modifier = Modifier
-                                .width(pillWidth)
-                                .height(54.dp)
-                                .offset(y = (-2).dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(MaterialTheme.colorScheme.secondaryContainer),
+                    val c = if (sel) style.selected else style.unselected
+                    Box {
+                        Icon(
+                            if (sel) tab.iconFilled else tab.iconOutline,
+                            contentDescription = tab.label,
+                            tint = c,
+                            modifier = Modifier.size(style.iconSize),
                         )
-                    }
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        Box {
-                            Icon(
-                                imageVector = if (selected) tab.iconFilled else tab.iconOutline,
-                                contentDescription = tab.label,
-                                tint = if (selected) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(23.dp),
-                            )
-                            when {
-                                tab.badgeCount > 0 -> Box(
-                                    modifier = Modifier
-                                        .align(Alignment.TopEnd)
-                                        .offset(x = 8.dp, y = (-4).dp)
-                                        .height(16.dp)
-                                        .wrapContentSize()
-                                        .clip(CircleShape)
-                                        .background(ShaghlColors.BadgeRed)
-                                        .padding(horizontal = 4.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = if (tab.badgeCount > 99) "99+" else tab.badgeCount.toString(),
-                                        color = Color.White,
-                                        fontSize = 9.sp,
-                                        lineHeight = 10.sp,
-                                    )
-                                }
-                                tab.badgeDot -> Box(
-                                    modifier = Modifier
-                                        .align(Alignment.TopEnd)
-                                        .offset(x = 2.dp, y = (-1).dp)
-                                        .size(7.dp)
-                                        .clip(CircleShape)
-                                        .background(ShaghlColors.BadgeRed),
+                        when {
+                            tab.badgeCount > 0 -> Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .offset(x = 10.dp, y = (-5).dp)
+                                    .height(16.dp)
+                                    .wrapContentSize()
+                                    .clip(CircleShape)
+                                    .background(ShaghlColors.BadgeRed)
+                                    .padding(horizontal = 4.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = if (tab.badgeCount > 99) "99+" else tab.badgeCount.toString(),
+                                    color = Color.White,
+                                    fontSize = 9.sp,
+                                    lineHeight = 10.sp,
                                 )
                             }
+                            tab.badgeDot -> Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .offset(x = 3.dp, y = (-1).dp)
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(ShaghlColors.BadgeRed),
+                            )
                         }
-                        Text(
-                            text = tab.label,
-                            style = ShaghlTypography.BottomBarLabel,
-                            color = if (selected) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                        )
                     }
+                    Text(
+                        tab.label, color = c, maxLines = 1, overflow = TextOverflow.Visible, softWrap = false,
+                        style = ShaghlTypography.BottomBarLabel.copy(fontWeight = FontWeight.Medium),
+                    )
                 }
             }
         }

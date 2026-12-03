@@ -12,17 +12,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
+import iq.shaghl.core.ui.ShaghlIcons
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -46,7 +43,6 @@ fun HomeScreen(strings: DemoStrings, modifier: Modifier = Modifier) {
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding()
             .verticalScroll(rememberScrollState()),
     ) {
         HomeTopBar(strings.appName)
@@ -70,7 +66,7 @@ fun HomeScreen(strings: DemoStrings, modifier: Modifier = Modifier) {
         HomeActionCard(
             title = strings.homeCardSearchTitle,
             subtitle = strings.homeCardSearchSubtitle,
-            icon = Icons.Default.Search,
+            icon = ShaghlIcons.Search,
             filled = true,
         )
         Spacer(Modifier.height(14.dp))
@@ -96,27 +92,28 @@ private fun HomeTopBar(title: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .height(56.dp)
+            .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Start side (right in RTL): notifications + send.
-        Icon(Icons.Default.Notifications, contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.dp))
+        Icon(ShaghlIcons.Bell, contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.6.dp))
         Spacer(Modifier.width(18.dp))
-        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+        Icon(ShaghlIcons.Paperplane, contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.6.dp))
         Text(
             text = title,
-            style = MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.weight(1f),
             textAlign = TextAlign.Center,
         )
         // End side (left in RTL): search + settings.
-        Icon(Icons.Default.Search, contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.dp))
+        Icon(ShaghlIcons.Search, contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.6.dp))
         Spacer(Modifier.width(18.dp))
-        Icon(Icons.Default.Settings, contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.dp))
+        Icon(ShaghlIcons.Gear, contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.6.dp))
     }
 }
 

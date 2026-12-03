@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "iq.shaghl.shaghl.dev"
-    compileSdk = 34
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "iq.shaghl.shaghl.dev"
@@ -46,6 +46,7 @@ android {
 }
 
 dependencies {
+    implementation("dev.chrisbanes.haze:haze:1.6.10")
     implementation(project(":core:ui"))
     implementation(platform("androidx.compose:compose-bom:2024.09.03"))
     implementation("androidx.compose.ui:ui")

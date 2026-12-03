@@ -30,26 +30,19 @@ import androidx.compose.ui.unit.dp
  * filled with surface and a 1.5dp primary border when focused.
  */
 
+/**
+ * Buttons copied literally from HAKAM (HakamPrimaryButton/HakamTonalButton in
+ * core/designsystem/component/Components.kt, package renamed): stock M3 filled
+ * Button (pill, ripple, theme primary) and FilledTonalButton (secondaryContainer).
+ */
 @Composable
-fun ShaghlPrimaryButton(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-) {
-    Button(
-        onClick = onClick,
-        modifier = modifier.fillMaxWidth().height(50.dp),
-        enabled = enabled,
-        shape = RoundedCornerShape(14.dp),
-        elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
-        ),
-    ) {
-        Text(text = text, style = MaterialTheme.typography.labelLarge)
-    }
+fun ShaghlPrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    Button(onClick, modifier, enabled = enabled) { Text(text, style = MaterialTheme.typography.labelLarge) }
+}
+
+@Composable
+fun ShaghlTonalButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    androidx.compose.material3.FilledTonalButton(onClick, modifier, enabled = enabled) { Text(text, style = MaterialTheme.typography.labelLarge) }
 }
 
 @Composable

@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -22,6 +23,9 @@ import iq.shaghl.core.ui.ShaghlIcons
 import iq.shaghl.core.ui.ShaghlLanguage
 import iq.shaghl.core.ui.ShaghlTab
 import iq.shaghl.core.ui.ShaghlTheme
+import iq.shaghl.core.ui.ShaghlMotion
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
@@ -80,15 +84,16 @@ private fun MainShell(
 ) {
     val strings = stringsFor(language)
     var selectedTab by remember { mutableIntStateOf(0) }
+    val haze = remember { HazeState() }
     // Bump on every tab switch so list tabs replay their one-shot shimmer cover.
     var visitCounter by remember { mutableIntStateOf(0) }
 
     val tabs = listOf(
-        ShaghlTab(strings.tabHome, ShaghlIcons.HomeOutline, ShaghlIcons.HomeFilled),
-        ShaghlTab(strings.tabJobs, ShaghlIcons.JobsOutline, ShaghlIcons.JobsFilled),
-        ShaghlTab(strings.tabPlatform, ShaghlIcons.PlatformOutline, ShaghlIcons.PlatformFilled),
-        ShaghlTab(strings.tabMessages, ShaghlIcons.MessagesOutline, ShaghlIcons.MessagesFilled, badgeCount = 3),
-        ShaghlTab(strings.tabProfile, ShaghlIcons.ProfileOutline, ShaghlIcons.ProfileFilled, badgeDot = true),
+        ShaghlTab(strings.tabHome, ShaghlIcons.House, ShaghlIcons.HouseFill),
+        ShaghlTab(strings.tabJobs, ShaghlIcons.Jobs, ShaghlIcons.JobsFill),
+        ShaghlTab(strings.tabPlatform, ShaghlIcons.Platform, ShaghlIcons.PlatformFill),
+        ShaghlTab(strings.tabMessages, ShaghlIcons.Messages, ShaghlIcons.MessagesFill, badgeCount = 3),
+        ShaghlTab(strings.tabProfile, ShaghlIcons.Profile, ShaghlIcons.ProfileFill, badgeDot = true),
     )
 
     Scaffold(
@@ -101,22 +106,30 @@ private fun MainShell(
                     selectedTab = index
                     visitCounter++ // switch or reselect: replay the cover, per v62 tab behavior
                 },
+                haze = haze,
             )
         },
     ) { padding ->
-        when (selectedTab) {
-            0 -> HomeScreen(strings, modifier = Modifier.padding(padding))
-            1 -> ListTabScreen(strings.tabJobs, strings, visitCounter, modifier = Modifier.padding(padding))
-            2 -> ListTabScreen(strings.tabPlatform, strings, visitCounter, modifier = Modifier.padding(padding))
-            3 -> ListTabScreen(strings.tabMessages, strings, visitCounter, modifier = Modifier.padding(padding))
-            4 -> ProfileTabScreen(
-                strings = strings,
-                language = language,
-                onLanguageChange = onLanguageChange,
-                darkMode = darkMode,
-                onDarkModeChange = onDarkModeChange,
-                modifier = Modifier.padding(padding),
-            )
+        AnimatedContent(
+            targetState = selectedTab,
+            transitionSpec = { ShaghlMotion.page() },
+            label = "tab-switch",
+            modifier = Modifier.hazeSource(haze),
+        ) { tab ->
+            when (tab) {
+                0 -> HomeScreen(strings, modifier = Modifier.padding(padding))
+                1 -> ListTabScreen(strings.tabJobs, strings, visitCounter, modifier = Modifier.padding(padding))
+                2 -> ListTabScreen(strings.tabPlatform, strings, visitCounter, modifier = Modifier.padding(padding))
+                3 -> ListTabScreen(strings.tabMessages, strings, visitCounter, modifier = Modifier.padding(padding))
+                4 -> ProfileTabScreen(
+                    strings = strings,
+                    language = language,
+                    onLanguageChange = onLanguageChange,
+                    darkMode = darkMode,
+                    onDarkModeChange = onDarkModeChange,
+                    modifier = Modifier.padding(padding),
+                )
+            }
         }
     }
 }

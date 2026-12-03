@@ -69,11 +69,26 @@ data class Post(
     val id: String,
     val body: String?,
     val mediaUrls: List<String>,
+    val authorId: String?,
     val authorName: String?,
     val authorAvatarUrl: String?,
+    val authorIsAdmin: Boolean,
     val likeCount: Int,
     val commentCount: Int,
     val likedByMe: Boolean,
+    val createdAtMillis: Long,
+)
+
+/** One comment row under a platform post. */
+data class PostComment(
+    val id: String,
+    val postId: String,
+    val authorId: String?,
+    val authorName: String?,
+    val authorAvatarUrl: String?,
+    val authorIsAdmin: Boolean,
+    val body: String,
+    val createdAtMillis: Long,
 )
 
 /** The 19 Iraqi governorates, probed live from /governorates (id order). Resolved client-side
@@ -331,7 +346,7 @@ object ContentApi {
         val arr = JSONArray(
             get(
                 "/posts?is_hidden=eq.false&order=created_at.desc&limit=50" +
-                    "&select=*,profiles!posts_author_id_fkey(full_name,avatar_url),likes(count),comments(count)",
+                    "&select=*,profiles!posts_author_id_fkey(*),likes(count),comments(count)",
                 bearer,
             )
         )
@@ -358,15 +373,116 @@ object ContentApi {
                     id = p.getString("id"),
                     body = p.optNullableString("body"),
                     mediaUrls = media,
+                    authorId = p.optNullableString("author_id"),
                     authorName = profile?.optNullableString("full_name"),
                     authorAvatarUrl = profile?.optNullableString("avatar_url"),
+                    // is_admin is read leniently: older backends without the column yield false.
+                    authorIsAdmin = profile?.optBoolean("is_admin", false) == true,
                     likeCount = p.optJSONArray("likes")?.optJSONObject(0)?.optInt("count") ?: 0,
                     commentCount = p.optJSONArray("comments")?.optJSONObject(0)?.optInt("count") ?: 0,
                     likedByMe = liked.contains(p.getString("id")),
+                    createdAtMillis = iq.shaghl.shaghl.dev.PlatformRules.parseSupabaseTime(p.optNullableString("created_at")),
                 )
             )
         }
         return out
+    }
+
+    /** Comments of one post, oldest first. Author profiles are fetched in a second
+     *  call so the query does not depend on the comments->profiles FK name. Body column
+     *  is read leniently (body/text/content). */
+    fun listComments(bearer: String, postId: String): List<PostComment> {
+        val arr = JSONArray(get("/comments?post_id=eq.$postId&order=created_at.asc&limit=200&select=*", bearer))
+        val authorIds = LinkedHashSet<String>()
+        for (i in 0 until arr.length()) arr.getJSONObject(i).optNullableString("author_id")?.let { authorIds.add(it) }
+        val profiles = HashMap<String, JSONObject>()
+        if (authorIds.isNotEmpty()) {
+            try {
+                val pa = JSONArray(get("/profiles?id=in.(${authorIds.joinToString(",")})&select=*", bearer))
+                for (i in 0 until pa.length()) {
+                    val pr = pa.getJSONObject(i)
+                    profiles[pr.getString("id")] = pr
+                }
+            } catch (_: Exception) { /* names fall back to blank */ }
+        }
+        val out = ArrayList<PostComment>()
+        for (i in 0 until arr.length()) {
+            val c = arr.getJSONObject(i)
+            val authorId = c.optNullableString("author_id")
+            val pr = authorId?.let { profiles[it] }
+            val body = c.optNullableString("body") ?: c.optNullableString("text") ?: c.optNullableString("content") ?: ""
+            out.add(
+                PostComment(
+                    id = c.getString("id"),
+                    postId = postId,
+                    authorId = authorId,
+                    authorName = pr?.optNullableString("full_name"),
+                    authorAvatarUrl = pr?.optNullableString("avatar_url"),
+                    authorIsAdmin = pr?.optBoolean("is_admin", false) == true,
+                    body = body,
+                    createdAtMillis = iq.shaghl.shaghl.dev.PlatformRules.parseSupabaseTime(c.optNullableString("created_at")),
+                )
+            )
+        }
+        return out
+    }
+
+    fun addComment(bearer: String, postId: String, userId: String, body: String) {
+        write(
+            "POST", "/comments", bearer,
+            JSONObject().put("post_id", postId).put("author_id", userId).put("body", body.trim()),
+        )
+    }
+
+    fun deleteComment(bearer: String, commentId: String) = write("DELETE", "/comments?id=eq.$commentId", bearer, null)
+
+    fun deletePost(bearer: String, postId: String) = write("DELETE", "/posts?id=eq.$postId", bearer, null)
+
+    fun reportPost(bearer: String, reporterId: String, postId: String, reason: String) {
+        val body = JSONObject()
+            .put("reporter_id", reporterId).put("target", "post")
+            .put("target_id", postId).put("reason", reason.trim())
+        write("POST", "/reports", bearer, body)
+    }
+
+    /** New platform post. media_urls stays unset when empty (column default). */
+    fun createPost(bearer: String, userId: String, body: String?, mediaUrls: List<String>) {
+        val j = JSONObject().put("author_id", userId)
+        if (!body.isNullOrBlank()) j.put("body", body.trim())
+        if (mediaUrls.isNotEmpty()) j.put("media_urls", JSONArray(mediaUrls))
+        write("POST", "/posts", bearer, j)
+    }
+
+    /** Viewer has the admin flag on their profile. Lenient: any failure (missing
+     *  is_admin column, RLS) reads as non-admin. */
+    fun myIsAdmin(bearer: String, userId: String): Boolean {
+        return try {
+            val arr = JSONArray(get("/profiles?id=eq.$userId&select=*&limit=1", bearer))
+            arr.length() > 0 && arr.getJSONObject(0).optBoolean("is_admin", false)
+        } catch (_: Exception) { false }
+    }
+
+    /** Posts the viewer published since the start of the current Iraq day (daily limit). */
+    fun myPostsSinceIraqDayStart(bearer: String, userId: String): Int {
+        val since = java.net.URLEncoder.encode(iq.shaghl.shaghl.dev.PlatformRules.currentIraqDayStartIso(), "UTF-8")
+        val arr = JSONArray(get("/posts?author_id=eq.$userId&created_at=gte.$since&select=id&limit=20", bearer))
+        return arr.length()
+    }
+
+    /** Upload one media file to the posts storage bucket; returns its public URL.
+     *  Bucket name "posts" mirrors the table; a rename shows up as a surfaced error. */
+    fun uploadPostMedia(bearer: String, bytes: ByteArray, mime: String, fileName: String): String {
+        val b = Request.Builder()
+            .url("${AuthApi.SUPABASE_URL}/storage/v1/object/posts/$fileName")
+            .header("apikey", AuthApi.ANON_KEY)
+            .header("Authorization", "Bearer $bearer")
+            .header("x-upsert", "false")
+            .post(bytes.toRequestBody(mime.toMediaType()))
+        ResilientHttp.client.newCall(b.build()).execute().use { res ->
+            val text = res.body?.string().orEmpty()
+            if (!res.isSuccessful) throw HttpException(res.code, text.take(400))
+        }
+        return "${AuthApi.SUPABASE_URL}/storage/v1/object/public/posts/$fileName"
     }
 
     /** Mirrors Flutter JobService.searchJobs: title/description ilike, active only. */

@@ -315,6 +315,125 @@ class ContentViewModel : ViewModel() {
         }
     }
 
+    // ---- Platform (المنصة) phase 4a: comments, create, delete, report, daily limit ----
+
+    /** Comments of the post currently open in details. */
+    private val _postComments = MutableStateFlow(ListState<iq.shaghl.shaghl.dev.data.PostComment>())
+    val postComments: StateFlow<ListState<iq.shaghl.shaghl.dev.data.PostComment>> = _postComments
+
+    /** Viewer is a platform admin (delete anything, admin badge). Column read is lenient
+     *  in the API; a backend without is_admin yields false. */
+    private val _isPlatformAdmin = MutableStateFlow(false)
+    val isPlatformAdmin: StateFlow<Boolean> = _isPlatformAdmin
+
+    /** Posts the viewer published today (Iraq day); drives the remaining pill. */
+    private val _postsUsedToday = MutableStateFlow<Int?>(null)
+    val postsUsedToday: StateFlow<Int?> = _postsUsedToday
+
+    fun loadComments(token: suspend () -> String?, refresh: suspend () -> String?, postId: String, refreshOnly: Boolean = false) {
+        viewModelScope.launch {
+            _postComments.value = _postComments.value.copy(error = false, refreshing = refreshOnly)
+            try {
+                val rows = withContext(Dispatchers.IO) {
+                    fetchWithRetry(token, refresh) { ContentApi.listComments(it, postId) }
+                }
+                _postComments.value = ListState(data = rows)
+            } catch (e: Exception) {
+                if (refreshOnly && _postComments.value.data != null) {
+                    _postComments.value = _postComments.value.copy(refreshing = false)
+                } else {
+                    _postComments.value = ListState(error = true, errorDetail = describeError(e))
+                }
+            }
+        }
+    }
+
+    fun loadPlatformMeta(token: suspend () -> String?, refresh: suspend () -> String?, userId: String) {
+        viewModelScope.launch {
+            try {
+                val used = withContext(Dispatchers.IO) {
+                    fetchWithRetry(token, refresh) { ContentApi.myPostsSinceIraqDayStart(it, userId) }
+                }
+                _postsUsedToday.value = used
+            } catch (_: Exception) { /* pill stays hidden */ }
+            try {
+                val admin = withContext(Dispatchers.IO) {
+                    fetchWithRetry(token, refresh) { ContentApi.myIsAdmin(it, userId) }
+                }
+                _isPlatformAdmin.value = admin
+            } catch (_: Exception) { /* stays false */ }
+        }
+    }
+
+    suspend fun addPostComment(
+        token: suspend () -> String?, refresh: suspend () -> String?,
+        userId: String, postId: String, body: String,
+    ): Result<Unit> = try {
+        withContext(Dispatchers.IO) { fetchWithRetry(token, refresh) { ContentApi.addComment(it, postId, userId, body) } }
+        loadComments(token, refresh, postId, refreshOnly = true)
+        bumpCommentCount(postId, +1)
+        Result.success(Unit)
+    } catch (e: Exception) { Result.failure(e) }
+
+    suspend fun deletePostComment(
+        token: suspend () -> String?, refresh: suspend () -> String?,
+        postId: String, commentId: String,
+    ): Result<Unit> = try {
+        withContext(Dispatchers.IO) { fetchWithRetry(token, refresh) { ContentApi.deleteComment(it, commentId) } }
+        loadComments(token, refresh, postId, refreshOnly = true)
+        bumpCommentCount(postId, -1)
+        Result.success(Unit)
+    } catch (e: Exception) { Result.failure(e) }
+
+    private fun bumpCommentCount(postId: String, delta: Int) {
+        val current = _posts.value.data ?: return
+        _posts.value = _posts.value.copy(data = current.map {
+            if (it.id == postId) it.copy(commentCount = (it.commentCount + delta).coerceAtLeast(0)) else it
+        })
+    }
+
+    suspend fun publishPost(
+        token: suspend () -> String?, refresh: suspend () -> String?,
+        userId: String, body: String?, media: List<Pair<ByteArray, String>>,
+    ): Result<Unit> = try {
+        withContext(Dispatchers.IO) {
+            fetchWithRetry(token, refresh) { bearer ->
+                val urls = media.mapIndexed { i, (bytes, mime) ->
+                    val ext = when {
+                        mime.contains("png") -> "png"
+                        mime.contains("webp") -> "webp"
+                        mime.contains("mp4") -> "mp4"
+                        mime.contains("quicktime") -> "mov"
+                        mime.startsWith("video") -> "mp4"
+                        else -> "jpg"
+                    }
+                    ContentApi.uploadPostMedia(bearer, bytes, mime, "${userId.take(8)}_${System.currentTimeMillis()}_$i.$ext")
+                }
+                ContentApi.createPost(bearer, userId, body, urls)
+            }
+        }
+        _postsUsedToday.value = (_postsUsedToday.value ?: 0) + 1
+        loadPosts(token, refresh, userId, refreshOnly = true)
+        Result.success(Unit)
+    } catch (e: Exception) { Result.failure(e) }
+
+    suspend fun removePost(
+        token: suspend () -> String?, refresh: suspend () -> String?,
+        userId: String, postId: String,
+    ): Result<Unit> = try {
+        withContext(Dispatchers.IO) { fetchWithRetry(token, refresh) { ContentApi.deletePost(it, postId) } }
+        loadPosts(token, refresh, userId, refreshOnly = true)
+        Result.success(Unit)
+    } catch (e: Exception) { Result.failure(e) }
+
+    suspend fun reportPlatformPost(
+        token: suspend () -> String?, refresh: suspend () -> String?,
+        userId: String, postId: String, reason: String,
+    ): Result<Unit> = try {
+        withContext(Dispatchers.IO) { fetchWithRetry(token, refresh) { ContentApi.reportPost(it, userId, postId, reason) } }
+        Result.success(Unit)
+    } catch (e: Exception) { Result.failure(e) }
+
     /** Optimistic like toggle; rolls back on failure. */
     fun toggleLike(postId: String, userId: String, token: suspend () -> String?, refresh: suspend () -> String?) {
         val current = _posts.value.data ?: return

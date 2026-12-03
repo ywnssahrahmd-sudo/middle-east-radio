@@ -21,31 +21,51 @@ private class IraqiFriendlyDns : okhttp3.Dns {
         .readTimeout(8, TimeUnit.SECONDS)
         .build()
 
-    private val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
+    // Cached pool: a hung system lookup parks one thread without queueing later lookups.
+    private val executor = java.util.concurrent.Executors.newCachedThreadPool()
+    private val cache = java.util.concurrent.ConcurrentHashMap<String, List<InetAddress>>()
+
+    // Same DoH fallback chain as the Flutter app's ResilientHttpOverrides (queried by IP literal).
+    private val dohEndpoints = listOf(
+        "https://1.1.1.1/dns-query",
+        "https://8.8.8.8/resolve",
+        "https://9.9.9.9:5053/dns-query",
+    )
 
     override fun lookup(hostname: String): List<InetAddress> {
+        cache[hostname]?.let { return it }
         try {
-            // System DNS with a hard 4s cap: some Iraqi ISPs hang the lookup instead of failing it.
-            return executor.submit<List<InetAddress>> { okhttp3.Dns.SYSTEM.lookup(hostname) }
+            val r = executor.submit<List<InetAddress>> { okhttp3.Dns.SYSTEM.lookup(hostname) }
                 .get(4, TimeUnit.SECONDS)
+            if (r.isNotEmpty()) {
+                cache[hostname] = r
+                return r
+            }
         } catch (e: Exception) {
             if (!hostname.endsWith("supabase.co")) throw java.net.UnknownHostException(hostname)
         }
-        val req = Request.Builder()
-            .url("https://1.1.1.1/dns-query?name=$hostname&type=A")
-            .header("accept", "application/dns-json")
-            .build()
-        dohClient.newCall(req).execute().use { res ->
-            val body = res.body?.string() ?: throw java.net.UnknownHostException(hostname)
-            val answers = JSONObject(body).optJSONArray("Answer") ?: JSONArray()
-            val out = ArrayList<InetAddress>()
-            for (i in 0 until answers.length()) {
-                val a = answers.optJSONObject(i) ?: continue
-                if (a.optInt("type") == 1) out.add(InetAddress.getByName(a.getString("data")))
-            }
-            if (out.isEmpty()) throw java.net.UnknownHostException(hostname)
-            return out
+        for (base in dohEndpoints) {
+            try {
+                val req = Request.Builder()
+                    .url("$base?name=$hostname&type=A")
+                    .header("accept", "application/dns-json")
+                    .build()
+                dohClient.newCall(req).execute().use { res ->
+                    val body = res.body?.string() ?: return@use
+                    val answers = JSONObject(body).optJSONArray("Answer") ?: return@use
+                    val out = ArrayList<InetAddress>()
+                    for (i in 0 until answers.length()) {
+                        val a = answers.optJSONObject(i) ?: continue
+                        if (a.optInt("type") == 1) out.add(InetAddress.getByName(a.getString("data")))
+                    }
+                    if (out.isNotEmpty()) {
+                        cache[hostname] = out
+                        return out
+                    }
+                }
+            } catch (_: Exception) { /* try the next resolver */ }
         }
+        throw java.net.UnknownHostException(hostname)
     }
 }
 
@@ -73,6 +93,15 @@ object AuthApi {
         .build()
 
     private fun post(path: String, payload: JSONObject, bearer: String? = null): JSONObject {
+        try {
+            return postOnce(path, payload, bearer)
+        } catch (e: java.io.IOException) {
+            Thread.sleep(800)
+            return postOnce(path, payload, bearer) // single retry: flaky Iraqi mobile data
+        }
+    }
+
+    private fun postOnce(path: String, payload: JSONObject, bearer: String? = null): JSONObject {
         val b = Request.Builder()
             .url("$SUPABASE_URL$path")
             .header("apikey", ANON_KEY)

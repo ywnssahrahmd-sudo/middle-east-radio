@@ -139,24 +139,32 @@ private fun AuthScaffold(strings: DemoStrings, title: String, busy: Boolean, con
         Text(strings.appName, style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(26.dp))
         Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-        if (busy) {
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
+        androidx.compose.foundation.layout.Box(
+            modifier = Modifier.fillMaxWidth().padding(top = 10.dp).height(4.dp),
+        ) {
+            if (busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(16.dp))
         content()
     }
 }
 
 @Composable
 private fun ErrorText(text: String?) {
-    if (text != null) {
-        Text(
-            text = text,
-            color = MaterialTheme.colorScheme.error,
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-            textAlign = TextAlign.Center,
-        )
+    // Fixed-height slot: the form must never jump/shake when an error appears or clears.
+    androidx.compose.foundation.layout.Box(
+        modifier = Modifier.fillMaxWidth().padding(top = 10.dp).height(20.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (text != null) {
+            Text(
+                text = text,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 
@@ -218,15 +226,21 @@ private fun LoginScreen(
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+    var googleError by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(notice) { if (notice != null) { error = null } }
     AuthScaffold(strings, strings.authLoginTitle, busy) {
-        if (notice != null) {
-            Text(notice, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp), textAlign = TextAlign.Center)
+        androidx.compose.foundation.layout.Box(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp).height(20.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (notice != null) {
+                Text(notice, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1, textAlign = TextAlign.Center)
+            }
         }
-        ShaghlTextField(email, { email = it }, strings.authEmail, keyboardType = KeyboardType.Email)
+        ShaghlTextField(email, { email = it; error = null }, strings.authEmail, keyboardType = KeyboardType.Email)
         Spacer(Modifier.height(12.dp))
-        ShaghlTextField(password, { password = it }, strings.authPassword, isPassword = true)
+        ShaghlTextField(password, { password = it; error = null }, strings.authPassword, isPassword = true)
         ErrorText(error)
         Spacer(Modifier.height(18.dp))
         ShaghlPrimaryButton(
@@ -254,7 +268,8 @@ private fun LoginScreen(
         Spacer(Modifier.height(6.dp))
         Text(strings.authOr, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(6.dp))
-        GoogleButton(vm, strings) { error = it }
+        GoogleButton(vm, strings) { googleError = it }
+        ErrorText(googleError)
         Spacer(Modifier.height(18.dp))
         Row(horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
             Text(strings.authNoAccount + " ", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -273,12 +288,13 @@ private fun SignupScreen(vm: AuthViewModel, strings: DemoStrings, onLogin: () ->
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+    var googleError by remember { mutableStateOf<String?>(null) }
     AuthScaffold(strings, strings.authSignupTitle, busy) {
         ShaghlTextField(name, { name = it }, strings.authFullName)
         Spacer(Modifier.height(12.dp))
-        ShaghlTextField(email, { email = it }, strings.authEmail, keyboardType = KeyboardType.Email)
+        ShaghlTextField(email, { email = it; error = null }, strings.authEmail, keyboardType = KeyboardType.Email)
         Spacer(Modifier.height(12.dp))
-        ShaghlTextField(password, { password = it }, strings.authPassword, isPassword = true)
+        ShaghlTextField(password, { password = it; error = null }, strings.authPassword, isPassword = true)
         ErrorText(error)
         Spacer(Modifier.height(18.dp))
         ShaghlPrimaryButton(
@@ -303,7 +319,8 @@ private fun SignupScreen(vm: AuthViewModel, strings: DemoStrings, onLogin: () ->
         Spacer(Modifier.height(10.dp))
         Text(strings.authOr, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(10.dp))
-        GoogleButton(vm, strings) { error = it }
+        GoogleButton(vm, strings) { googleError = it }
+        ErrorText(googleError)
         Spacer(Modifier.height(18.dp))
         Row(horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
             Text(strings.authHaveAccount + " ", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -321,7 +338,7 @@ private fun ForgotScreen(vm: AuthViewModel, strings: DemoStrings, onBack: () -> 
     var email by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     AuthScaffold(strings, strings.authForgotTitle, busy) {
-        ShaghlTextField(email, { email = it }, strings.authEmail, keyboardType = KeyboardType.Email)
+        ShaghlTextField(email, { email = it; error = null }, strings.authEmail, keyboardType = KeyboardType.Email)
         ErrorText(error)
         Spacer(Modifier.height(18.dp))
         ShaghlPrimaryButton(

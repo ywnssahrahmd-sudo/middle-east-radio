@@ -12,12 +12,19 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** One screen's list state: null data + no error = still loading. */
+/** One screen's list state: null data + no error = still loading.
+ *  [errorDetail] carries the raw cause (dev build only) so a screenshot diagnoses the failure. */
 data class ListState<T>(
     val data: List<T>? = null,
     val error: Boolean = false,
     val refreshing: Boolean = false,
+    val errorDetail: String? = null,
 )
+
+private fun describeError(e: Exception): String = when (e) {
+    is HttpException -> "HTTP ${e.code}"
+    else -> e.javaClass.simpleName + ": " + (e.message ?: "?")
+}
 
 data class SearchState(
     val busy: Boolean = false,
@@ -71,17 +78,25 @@ class ContentViewModel : ViewModel() {
     fun loadJobs(token: suspend () -> String?, refresh: suspend () -> String?, refreshOnly: Boolean = false) {
         viewModelScope.launch {
             _jobs.value = _jobs.value.copy(error = false, refreshing = refreshOnly)
-            try {
-                val rows = withContext(Dispatchers.IO) {
-                    fetchWithRetry(token, refresh) { ContentApi.listJobs(it) }
+            var lastError: Exception? = null
+            // Up to two full attempts on first load: a cold-start blip on Iraqi 4G must not stick.
+            for (attempt in 1..2) {
+                try {
+                    val rows = withContext(Dispatchers.IO) {
+                        fetchWithRetry(token, refresh) { ContentApi.listJobs(it) }
+                    }
+                    _jobs.value = ListState(data = rows)
+                    return@launch
+                } catch (e: Exception) {
+                    lastError = e
+                    if (attempt == 1 && _jobs.value.data == null) kotlinx.coroutines.delay(2_000) else break
                 }
-                _jobs.value = ListState(data = rows)
-            } catch (e: Exception) {
-                if (refreshOnly && _jobs.value.data != null) {
-                    _jobs.value = _jobs.value.copy(refreshing = false) // keep old data on refresh failure
-                } else {
-                    _jobs.value = ListState(error = true)
-                }
+            }
+            val e = lastError ?: return@launch
+            if (refreshOnly && _jobs.value.data != null) {
+                _jobs.value = _jobs.value.copy(refreshing = false) // keep old data on refresh failure
+            } else {
+                _jobs.value = ListState(error = true, errorDetail = describeError(e))
             }
         }
     }

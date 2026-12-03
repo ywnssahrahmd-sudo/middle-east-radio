@@ -61,6 +61,7 @@ class MainActivity : ComponentActivity() {
                     val authVm: AuthViewModel = viewModel()
                     val session by authVm.session.collectAsStateWithLifecycle()
                     val restored by authVm.restored.collectAsStateWithLifecycle()
+                    val needsAccountType by authVm.needsAccountType.collectAsStateWithLifecycle()
                     LaunchedEffect(Unit) {
                         // Absolute cap: the splash must open even if restore hangs on the network.
                         kotlinx.coroutines.withTimeoutOrNull(4_000) { authVm.restore() }
@@ -70,6 +71,9 @@ class MainActivity : ComponentActivity() {
                         SplashScreen(stringsFor(language), darkMode)
                     } else if (session == null) {
                         AuthFlow(authVm, stringsFor(language))
+                    } else if (needsAccountType) {
+                        // Fresh account (email OTP verify or first Google sign-in): pick the type first.
+                        iq.shaghl.shaghl.dev.auth.AccountTypeScreen(authVm, stringsFor(language))
                     } else {
                         MainShell(
                             language = language,

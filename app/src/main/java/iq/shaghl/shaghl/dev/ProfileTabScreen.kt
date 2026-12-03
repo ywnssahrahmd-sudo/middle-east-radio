@@ -12,9 +12,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.animation.Crossfade
@@ -57,7 +59,27 @@ fun ProfileTabScreen(
 ) {
     val haptics = rememberShaghlHaptics()
     var accountName by remember(visitKey) { mutableStateOf("") }
+    var confirmSignOut by remember { mutableStateOf(false) }
     LaunchedEffect(visitKey) { accountName = fetchAccountName() }
+
+    if (confirmSignOut) {
+        AlertDialog(
+            onDismissRequest = { confirmSignOut = false },
+            title = { Text(strings.signOutConfirmTitle) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmSignOut = false
+                    haptics.lightTap()
+                    onSignOut()
+                }) {
+                    Text(strings.signOutConfirmYes, color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmSignOut = false }) { Text(strings.cancelLabel) }
+            },
+        )
+    }
     var loading by remember(visitKey) { mutableStateOf(true) }
     LaunchedEffect(visitKey) {
         delay(SHIMMER_SWEEP_MS.toLong())
@@ -122,7 +144,7 @@ fun ProfileTabScreen(
                 .padding(top = 6.dp)
                 .clickable {
                     haptics.lightTap()
-                    onSignOut()
+                    confirmSignOut = true
                 }
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             textAlign = TextAlign.Center,

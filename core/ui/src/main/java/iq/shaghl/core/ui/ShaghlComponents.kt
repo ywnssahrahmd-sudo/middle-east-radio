@@ -130,13 +130,14 @@ fun ShaghlEmptyState(message: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** Centered error state with retry. */
+/** Centered error state with retry. [detail] shows the raw cause (dev diagnostics) under the message. */
 @Composable
 fun ShaghlErrorState(
     message: String,
     retryLabel: String,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    detail: String? = null,
 ) {
     Column(
         modifier = modifier.fillMaxWidth().padding(32.dp),
@@ -149,6 +150,15 @@ fun ShaghlErrorState(
             color = MaterialTheme.colorScheme.error,
             textAlign = TextAlign.Center,
         )
+        if (detail != null) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = detail,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        }
         Spacer(Modifier.height(16.dp))
         ShaghlPrimaryButton(text = retryLabel, onClick = onRetry, modifier = Modifier.fillMaxWidth(0.6f))
     }

@@ -23,6 +23,10 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
     private val _restored = MutableStateFlow(false)
     val restored: StateFlow<Boolean> = _restored
 
+    /** True when a brand-new account must pick its type before entering the app. */
+    private val _needsAccountType = MutableStateFlow(false)
+    val needsAccountType: StateFlow<Boolean> = _needsAccountType
+
     /** Exception class + message of the last IOException, for on-screen diagnosis. */
     private val _networkDetail = MutableStateFlow<String?>(null)
     val networkDetail: StateFlow<String?> = _networkDetail
@@ -83,7 +87,9 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
             // Keep the recovery session only for the password update call.
             Result.success(Unit).also { pendingRecoveryToken = s.accessToken }
         } else {
-            store.save(s); _session.value = s; Result.success(Unit)
+            store.save(s); _session.value = s
+            _needsAccountType.value = true // fresh signup: pick account type before entering
+            Result.success(Unit)
         }
     } catch (e: AuthException) { Result.failure(e) }
       catch (e: IOException) { noteNetwork(e); Result.failure(e) }
@@ -110,11 +116,25 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
     } catch (e: AuthException) { Result.failure(e) }
       catch (e: IOException) { noteNetwork(e); Result.failure(e) }
 
-    suspend fun signInWithGoogle(idToken: String): Result<Unit> = try {
-        val s = run { AuthApi.signInWithGoogleIdToken(idToken) }
-        store.save(s); _session.value = s; Result.success(Unit)
+    suspend fun signInWithGoogle(idToken: String, rawNonce: String): Result<Unit> = try {
+        val s = run { AuthApi.signInWithGoogleIdToken(idToken, rawNonce) }
+        store.save(s); _session.value = s
+        val age = System.currentTimeMillis() / 1000 - s.userCreatedAtEpochSec
+        _needsAccountType.value = s.userCreatedAtEpochSec > 0 && age in 0..900 // brand-new Google account
+        Result.success(Unit)
     } catch (e: AuthException) { Result.failure(e) }
       catch (e: IOException) { noteNetwork(e); Result.failure(e) }
+
+    /** Saves the chosen account type ('individual' | 'employer') and opens the gate. */
+    suspend fun setAccountType(accountType: String): Result<Unit> = try {
+        val s = _session.value ?: return Result.failure(AuthException("no_session", "no session"))
+        val token = validAccessToken() ?: return Result.failure(AuthException("no_token", "no token"))
+        run { AuthApi.updateAccountType(token, s.userId, accountType) }
+        _needsAccountType.value = false
+        Result.success(Unit)
+    } catch (e: AuthException) { Result.failure(e) }
+      catch (e: IOException) { noteNetwork(e); Result.failure(e) }
+      catch (e: Exception) { Result.failure(e) }
 
     fun signOut() {
         val s = _session.value

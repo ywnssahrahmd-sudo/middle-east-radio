@@ -150,6 +150,7 @@ fun JobsTabScreen(
                     message = strings.authErrorNetwork,
                     retryLabel = strings.retryLabel,
                     onRetry = { viewModel.loadJobs(token, refreshToken) },
+                    detail = state.errorDetail,
                 )
                 state.data.isNullOrEmpty() -> ShaghlEmptyState(strings.jobsEmpty)
                 else -> {

@@ -42,10 +42,18 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.graphics.Color
 import androidx.credentials.CredentialManager
+import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
-import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import iq.shaghl.core.ui.ShaghlMotion
 import iq.shaghl.core.ui.ShaghlPrimaryButton
@@ -66,7 +74,7 @@ private sealed interface AuthRoute {
 }
 
 /** Maps a failure to a user-facing string; OtpRequired is handled by navigation, never here. */
-private fun authErrorText(t: Throwable, s: DemoStrings): String = when (t) {
+internal fun authErrorText(t: Throwable, s: DemoStrings): String = when (t) {
     is AuthException -> when (t.code) {
         "invalid_grant", "invalid_credentials", "validation_failed", "bad_code_verifier" -> s.authErrorCreds
         "email_already_registered", "user_already_exists", "email_exists" -> s.authErrorEmailRegistered
@@ -253,27 +261,35 @@ private fun ConsentRow(strings: DemoStrings) {
     }
 }
 
+/** HAKAM 0.8.0 parity: official Google branding (white, 1dp #747775, #1F1F1F, 20dp G) on an
+ *  M3 OutlinedButton, driving the native "Sign in with Google" account picker. */
 @Composable
 private fun GoogleButton(vm: AuthViewModel, strings: DemoStrings, onError: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val activity = context as? ComponentActivity
     val credentialManager = remember { CredentialManager.create(context) }
-    ShaghlTonalButton(
-        text = strings.authGoogle,
+    OutlinedButton(
         onClick = {
-            if (activity == null) { onError(strings.authErrorGoogle); return@ShaghlTonalButton }
+            if (activity == null) { onError(strings.authErrorGoogle); return@OutlinedButton }
+            val nonce = GoogleNonce.generate()
             scope.launch {
                 try {
-                    val option = GetGoogleIdOption.Builder()
-                        .setServerClientId(AuthApi.GOOGLE_SERVER_CLIENT_ID)
-                        .setFilterByAuthorizedAccounts(false)
+                    val option = GetSignInWithGoogleOption.Builder(AuthApi.GOOGLE_SERVER_CLIENT_ID)
+                        .setNonce(GoogleNonce.sha256Hex(nonce))
                         .build()
                     val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
                     val result = credentialManager.getCredential(activity, request)
-                    val google = GoogleIdTokenCredential.createFrom(result.credential.data)
-                    val r = vm.signInWithGoogle(google.idToken)
-                    r.exceptionOrNull()?.let { onError(authErrorText(it, strings)) }
+                    val cred = result.credential
+                    if (cred is CustomCredential && cred.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+                        val google = GoogleIdTokenCredential.createFrom(cred.data)
+                        val r = vm.signInWithGoogle(google.idToken, nonce)
+                        r.exceptionOrNull()?.let { onError(authErrorText(it, strings)) }
+                    } else {
+                        onError(strings.authErrorGoogle)
+                    }
+                } catch (e: GetCredentialCancellationException) {
+                    // User dismissed the account picker: stay silent (HAKAM behavior).
                 } catch (e: GetCredentialException) {
                     onError(strings.authErrorGoogle)
                 } catch (e: Exception) {
@@ -282,7 +298,23 @@ private fun GoogleButton(vm: AuthViewModel, strings: DemoStrings, onError: (Stri
             }
         },
         modifier = Modifier.fillMaxWidth(),
-    )
+        border = BorderStroke(1.dp, Color(0xFF747775)),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White, contentColor = Color(0xFF1F1F1F)),
+    ) {
+        Image(painterResource(R.drawable.ic_google_g), contentDescription = null, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(12.dp))
+        Text(strings.authGoogle, style = MaterialTheme.typography.labelLarge, color = Color(0xFF1F1F1F))
+    }
+}
+
+/** «أو» between two hairlines, HAKAM OtherWays style. */
+@Composable
+private fun OrDivider(strings: DemoStrings) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        HorizontalDivider(Modifier.weight(1f), color = MaterialTheme.colorScheme.outline)
+        Text(strings.authOr, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        HorizontalDivider(Modifier.weight(1f), color = MaterialTheme.colorScheme.outline)
+    }
 }
 
 @Composable
@@ -337,9 +369,9 @@ private fun LoginScreen(
         Text(strings.authForgotPassword, color = MaterialTheme.colorScheme.error,
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.clickable(onClick = onForgot).padding(6.dp))
-        Spacer(Modifier.height(6.dp))
-        Text(strings.authOr, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(10.dp))
+        OrDivider(strings)
+        Spacer(Modifier.height(10.dp))
         GoogleButton(vm, strings) { googleError = it }
         ErrorText(googleError)
         Spacer(Modifier.height(18.dp))
@@ -391,7 +423,7 @@ private fun SignupScreen(vm: AuthViewModel, strings: DemoStrings, onLogin: () ->
             },
         )
         Spacer(Modifier.height(10.dp))
-        Text(strings.authOr, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        OrDivider(strings)
         Spacer(Modifier.height(10.dp))
         GoogleButton(vm, strings) { googleError = it }
         ErrorText(googleError)

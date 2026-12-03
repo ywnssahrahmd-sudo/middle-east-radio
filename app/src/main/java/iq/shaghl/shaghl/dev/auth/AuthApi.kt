@@ -5,6 +5,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
+import iq.shaghl.shaghl.dev.data.HttpException
 import org.json.JSONObject
 
 /**
@@ -18,6 +19,8 @@ data class AuthSession(
     val expiresAtEpochSec: Long,
     val userId: String,
     val email: String,
+    /** auth.users.created_at, 0 when unknown. Used to detect brand-new accounts. */
+    val userCreatedAtEpochSec: Long = 0,
 )
 
 class AuthException(val code: String, message: String) : Exception(message)
@@ -67,8 +70,13 @@ object AuthApi {
             expiresAtEpochSec = System.currentTimeMillis() / 1000 + json.optLong("expires_in", 3600),
             userId = user.optString("id"),
             email = user.optString("email", fallbackEmail),
+            userCreatedAtEpochSec = parseIsoEpoch(user.optString("created_at")),
         )
     }
+
+    private fun parseIsoEpoch(iso: String): Long = try {
+        java.time.Instant.parse(if (iso.endsWith("Z") || iso.contains('+')) iso else iso + "Z").epochSecond
+    } catch (_: Exception) { 0L }
 
     /** Email+password login. Throws AuthException("email_not_confirmed") for unverified signups. */
     fun signIn(email: String, password: String): AuthSession {
@@ -139,12 +147,32 @@ object AuthApi {
         }
     }
 
-    fun signInWithGoogleIdToken(idToken: String): AuthSession {
-        val json = post(
-            "/auth/v1/token?grant_type=id_token",
-            JSONObject().put("provider", "google").put("id_token", idToken),
-        )
+    /** Google ID-token exchange. [rawNonce] matches the sha256 nonce sent to Google (HAKAM flow). */
+    fun signInWithGoogleIdToken(idToken: String, rawNonce: String? = null): AuthSession {
+        val payload = JSONObject().put("provider", "google").put("id_token", idToken)
+        if (rawNonce != null) payload.put("nonce", rawNonce)
+        val json = post("/auth/v1/token?grant_type=id_token", payload)
         return sessionFrom(json, "")
+    }
+
+    /** Sets profiles.account_type ('individual' | 'employer') for the signed-in user. */
+    fun updateAccountType(bearer: String, userId: String, accountType: String) {
+        val req = Request.Builder()
+            .url("$SUPABASE_URL/rest/v1/profiles?id=eq.$userId")
+            .header("apikey", ANON_KEY)
+            .header("Authorization", "Bearer $bearer")
+            .patch(JSONObject().put("account_type", accountType).toString().toRequestBody(JSON))
+            .build()
+        try {
+            client.newCall(req).execute().use { res ->
+                if (!res.isSuccessful) throw HttpException(res.code)
+            }
+        } catch (e: java.io.IOException) {
+            Thread.sleep(800)
+            client.newCall(req).execute().use { res ->
+                if (!res.isSuccessful) throw HttpException(res.code)
+            }
+        }
     }
 
     fun refresh(refreshToken: String): AuthSession {

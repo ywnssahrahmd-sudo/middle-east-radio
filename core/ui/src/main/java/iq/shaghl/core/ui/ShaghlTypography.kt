@@ -4,30 +4,19 @@ import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 /**
- * Typography for Shaghl, matching shipped Flutter v62 exactly.
+ * Typography for Shaghl — the HAKAM design-system type ramp applied app-wide
+ * (user's choice, phase 2d), replacing the earlier Rubik-heading v62 scale.
  *
- * Headings: Rubik (700/600/500). Body: IBM Plex Sans Arabic (covers Arabic,
- * Latin and Sorani). Both families are bundled so they work offline.
- *
- * Sizes are the plain Material 3 baseline: the Flutter "+15%" rule never took
- * effect in shipped builds (null sizes were never multiplied), and the plain
- * look is what the approved renders show. A single [TEXT_SCALE] switch flips
- * the whole app to the x1.15 look if the user picks it.
+ * Body/labels: IBM Plex Sans Arabic Medium (covers Arabic, Latin and Sorani).
+ * Display/headings: Noto Kufi Arabic variable font (600/700/900 via variation).
+ * Both bundled so they work offline. Nothing under 12sp, nothing Light/Thin.
  */
 object ShaghlTypography {
-
-    /** Flip to 1.15f for the larger-text look; 1.0f matches shipped v62. */
-    const val TEXT_SCALE = 1.0f
-
-    val Rubik = FontFamily(
-        Font(R.font.rubik_medium, FontWeight.Medium),
-        Font(R.font.rubik_semibold, FontWeight.SemiBold),
-        Font(R.font.rubik_bold, FontWeight.Bold),
-    )
 
     val PlexArabic = FontFamily(
         Font(R.font.plex_arabic_regular, FontWeight.Normal),
@@ -36,44 +25,39 @@ object ShaghlTypography {
         Font(R.font.plex_arabic_bold, FontWeight.Bold),
     )
 
-    private fun heading(weight: FontWeight, sp: Float, lineMultiplier: Float) = TextStyle(
-        fontFamily = Rubik,
-        fontWeight = weight,
-        fontSize = (sp * TEXT_SCALE).sp,
-        lineHeight = (sp * lineMultiplier * TEXT_SCALE).sp,
+    @OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+    val KufiDisplay = FontFamily(
+        Font(R.font.noto_kufi_arabic, FontWeight.SemiBold, variationSettings = FontVariation.Settings(FontVariation.weight(600))),
+        Font(R.font.noto_kufi_arabic, FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(700))),
+        Font(R.font.noto_kufi_arabic, FontWeight.Black, variationSettings = FontVariation.Settings(FontVariation.weight(900))),
     )
 
-    private fun body(weight: FontWeight, sp: Float, lineMultiplier: Float) = TextStyle(
-        fontFamily = PlexArabic,
-        fontWeight = weight,
-        fontSize = (sp * TEXT_SCALE).sp,
-        lineHeight = (sp * lineMultiplier * TEXT_SCALE).sp,
-    )
+    private val base = Typography()
 
-    /** Resolved sizes from the shipped v62 theme dump. */
+    /** HAKAM 0.8.3 type scale, verbatim (families renamed). */
     val ShaghlType = Typography(
-        displayLarge = heading(FontWeight.Bold, 57f, 1.12f),
-        displayMedium = heading(FontWeight.Bold, 45f, 1.16f),
-        displaySmall = heading(FontWeight.Bold, 36f, 1.22f),
-        headlineLarge = heading(FontWeight.Bold, 32f, 1.25f),
-        headlineMedium = heading(FontWeight.Bold, 28f, 1.29f),
-        headlineSmall = heading(FontWeight.SemiBold, 24f, 1.33f),
-        titleLarge = heading(FontWeight.SemiBold, 22f, 1.27f),
-        titleMedium = heading(FontWeight.SemiBold, 16f, 1.5f),
-        titleSmall = heading(FontWeight.Medium, 14f, 1.43f),
-        bodyLarge = body(FontWeight.Medium, 16f, 1.5f),
-        bodyMedium = body(FontWeight.Medium, 14f, 1.43f),
-        bodySmall = body(FontWeight.Medium, 12f, 1.33f),
-        labelLarge = body(FontWeight.SemiBold, 14f, 1.43f),
-        labelMedium = body(FontWeight.SemiBold, 12f, 1.33f),
-        labelSmall = body(FontWeight.SemiBold, 11f, 1.45f),
+        displayLarge = base.displayLarge.copy(fontFamily = KufiDisplay, fontWeight = FontWeight.Bold),
+        displayMedium = base.displayMedium.copy(fontFamily = KufiDisplay, fontWeight = FontWeight.Bold),
+        displaySmall = base.displaySmall.copy(fontFamily = KufiDisplay, fontWeight = FontWeight.SemiBold),
+        headlineLarge = base.headlineLarge.copy(fontFamily = KufiDisplay, fontWeight = FontWeight.SemiBold),
+        headlineMedium = base.headlineMedium.copy(fontFamily = KufiDisplay, fontWeight = FontWeight.SemiBold),
+        headlineSmall = base.headlineSmall.copy(fontFamily = KufiDisplay, fontWeight = FontWeight.SemiBold),
+        titleLarge = base.titleLarge.copy(fontFamily = PlexArabic, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 28.sp),
+        titleMedium = base.titleMedium.copy(fontFamily = PlexArabic, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 24.sp),
+        titleSmall = base.titleSmall.copy(fontFamily = PlexArabic, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp),
+        bodyLarge = base.bodyLarge.copy(fontFamily = PlexArabic, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 24.sp),
+        bodyMedium = base.bodyMedium.copy(fontFamily = PlexArabic, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 21.sp),
+        bodySmall = base.bodySmall.copy(fontFamily = PlexArabic, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 17.sp),
+        labelLarge = base.labelLarge.copy(fontFamily = PlexArabic, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 20.sp),
+        labelMedium = base.labelMedium.copy(fontFamily = PlexArabic, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp),
+        labelSmall = base.labelSmall.copy(fontFamily = PlexArabic, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp),
     )
 
-    /** Bottom bar label: 11sp, regular weight, single line. */
+    /** Bottom bar label: HAKAM's labelSmall metrics (12sp/16); the bar applies Medium. */
     val BottomBarLabel = TextStyle(
         fontFamily = PlexArabic,
         fontWeight = FontWeight.Normal,
-        fontSize = (11f * TEXT_SCALE).sp,
-        lineHeight = (14f * TEXT_SCALE).sp,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
     )
 }

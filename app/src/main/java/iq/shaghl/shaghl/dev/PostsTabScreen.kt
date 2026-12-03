@@ -1,6 +1,7 @@
 package iq.shaghl.shaghl.dev
 
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
@@ -19,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -35,12 +35,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -84,6 +85,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import iq.shaghl.core.ui.SHIMMER_CONTENT_FADE_IN_MS
 import iq.shaghl.core.ui.SHIMMER_SWEEP_MS
+import iq.shaghl.core.ui.ShaghlIcons
 import iq.shaghl.core.ui.ShaghlButtonShape
 import iq.shaghl.core.ui.ShaghlErrorState
 import iq.shaghl.core.ui.ShimmerPostsCover
@@ -123,6 +125,8 @@ private object PT {
     fun addMedia() = "إضافة صور أو فيديو (حتى ${PlatformRules.MAX_IMAGES_PER_POST} صور و ${PlatformRules.MAX_VIDEOS_PER_POST} فيديو)"
     const val needContent = "اكتب نصاً أو أضف صوراً/فيديو قبل النشر."
     const val mediaPickFailed = "تعذّرت قراءة الملفات المختارة. جرّب اختيارها مرة أخرى."
+    const val postTooLong = "النص طويل جداً: الحد الأقصى 1000 كلمة."
+    fun publishing(done: Int, total: Int) = if (total > 0) "جاري النشر... $done/$total" else "جاري النشر..."
     const val deletePost = "حذف المنشور"
     const val deleteComment = "حذف التعليق"
     fun remainingToday(remaining: Int) = "المتبقي اليوم: $remaining/${PlatformRules.MAX_DAILY_POSTS}"
@@ -664,7 +668,10 @@ private fun PlatformDetails(
             Surface(
                 tonalElevation = 4.dp,
                 shadowElevation = 8.dp,
-                modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding(),
+                // 4e: was navigationBarsPadding().imePadding() — the double inset floated the box
+                // mid-screen with a gap below it. Scaffold's bottomBar already sits above the
+                // system nav bar; only the keyboard inset is needed here.
+                modifier = Modifier.fillMaxWidth().imePadding(),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
@@ -698,7 +705,18 @@ private fun PlatformDetails(
                         enabled = commentDraft.isNotBlank(),
                         modifier = Modifier.size(48.dp),
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = PT.sendComment)
+                        // 4e: platform globe with a small plus (Younis) instead of the paper plane.
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(ShaghlIcons.Platform, contentDescription = PT.sendComment, modifier = Modifier.size(22.dp))
+                            Icon(
+                                Icons.Default.Add,
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .size(11.dp)
+                                    .background(MaterialTheme.colorScheme.primary, CircleShape),
+                            )
+                        }
                     }
                 }
             }
@@ -862,25 +880,28 @@ private fun PlatformCreate(
     var postText by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<List<PickedMedia>>(emptyList()) }
     var busy by remember { mutableStateOf(false) }
+    // 4e: per-file upload progress shown in the publishing overlay.
+    var uploadDone by remember { mutableStateOf(0) }
+    var uploadTotal by remember { mutableStateOf(0) }
 
     val imageCount = selected.count { !it.isVideo }
     val videoCount = selected.count { it.isVideo }
 
     fun show(msg: String) = scope.launch { snackbar.showSnackbar(msg) }
 
-    val picker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenMultipleDocuments(),
-    ) { uris: List<android.net.Uri> ->
-        if (uris.isEmpty()) return@rememberLauncherForActivityResult
-        // 4d: the whole callback is guarded — a SecurityException/IllegalArgumentException from a
-        // flaky file-provider on cheap devices used to crash the app right after picking.
+    // 4e: ONE add-media button (Younis). Primary: the system photo picker (gallery UI) with
+    // ImageAndVideo so both images and videos show. Fallback when no photo picker exists on the
+    // device: ACTION_OPEN_DOCUMENT multi-select (may show the Files UI on some devices) — still
+    // functional, never crashes. 4d guards kept: guarded callback, best-effort persistable
+    // permission, selection capped to the remaining slots.
+    fun acceptPicked(uris: List<android.net.Uri>) {
+        if (uris.isEmpty()) return
         try {
             var curImages = selected.count { !it.isVideo }
             var curVideos = selected.count { it.isVideo }
             val accepted = ArrayList<PickedMedia>()
             var hitLimit = false
             for (uri in uris) {
-                // Keep read access beyond the picker's lifetime; best-effort, some providers refuse.
                 try {
                     context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 } catch (_: Exception) { }
@@ -899,19 +920,51 @@ private fun PlatformCreate(
         }
     }
 
+    val galleryPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickMultipleVisualMedia(PlatformRules.MAX_IMAGES_PER_POST + PlatformRules.MAX_VIDEOS_PER_POST),
+    ) { uris: List<android.net.Uri> -> acceptPicked(uris) }
+    val documentsPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments(),
+    ) { uris: List<android.net.Uri> -> acceptPicked(uris) }
+
+    fun openMediaPicker() {
+        try {
+            if (ActivityResultContracts.PickVisualMedia.isPhotoPickerAvailable(context)) {
+                galleryPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+            } else {
+                documentsPicker.launch(arrayOf("image/*", "video/*"))
+            }
+        } catch (e: Exception) {
+            // Extremely defensive: a launch itself must never crash the screen.
+            try {
+                documentsPicker.launch(arrayOf("image/*", "video/*"))
+            } catch (_: Exception) {
+                show(PT.mediaPickFailed)
+            }
+        }
+    }
+
     fun publish() {
         val text = postText.trim()
         if (text.isEmpty() && selected.isEmpty()) { show(PT.needContent); return }
         PlatformRules.findBannedWord(text)?.let { show(PT.bannedInPost(it)); return }
         if (imageCount > PlatformRules.MAX_IMAGES_PER_POST || videoCount > PlatformRules.MAX_VIDEOS_PER_POST) { show(PT.mediaLimit()); return }
         if (remaining <= 0) { show(PT.dailyLimitReached()); return }
+        // 4e: server rejects bodies over 1000 words — check client-side first.
+        val wordCount = text.split(Regex("\\s+")).count { it.isNotEmpty() }
+        if (wordCount > PlatformRules.MAX_POST_WORDS) { show(PT.postTooLong); return }
         busy = true
+        uploadDone = 0
+        uploadTotal = selected.size
         scope.launch {
             // 4d: guard the whole coroutine — an uncaught exception here (expired URI permission,
             // unreadable file, OOM while reading) crashed the app instead of showing an error.
             try {
                 val media = selected.map { pm -> readMediaForUpload(context, pm) }
-                viewModel.publishPost(token, refreshToken, userId, text.ifBlank { null }, media)
+                viewModel.publishPost(token, refreshToken, userId, text.ifBlank { null }, media, onProgress = { done, total ->
+                    uploadDone = done
+                    uploadTotal = total
+                })
                     .onSuccess { busy = false; onPublished() }
                     .onFailure { busy = false; show(describeError(it as? Exception ?: Exception())) }
             } catch (e: Exception) {
@@ -941,10 +994,10 @@ private fun PlatformCreate(
             )
         },
     ) { innerPadding ->
+        Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
         ) {
@@ -1018,8 +1071,9 @@ private fun PlatformCreate(
                 Spacer(Modifier.height(16.dp))
             }
 
+            // 4e: one gallery button for images and videos together.
             OutlinedButton(
-                onClick = { picker.launch(arrayOf("image/*", "video/*")) },
+                onClick = ::openMediaPicker,
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
                 contentPadding = PaddingValues(vertical = 14.dp),
@@ -1028,6 +1082,28 @@ private fun PlatformCreate(
                 Spacer(Modifier.width(8.dp))
                 Text(PT.addMedia())
             }
+        }
+        // 4e: publishing overlay with per-file progress; blocks touches while busy.
+        if (busy) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.45f))
+                    .clickable(enabled = true, onClick = {}),
+                contentAlignment = Alignment.Center,
+            ) {
+                Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 28.dp, vertical = 20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        CircularProgressIndicator()
+                        Spacer(Modifier.height(12.dp))
+                        Text(PT.publishing(uploadDone, uploadTotal), style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        }
         }
     }
 }

@@ -395,6 +395,7 @@ class ContentViewModel : ViewModel() {
     suspend fun publishPost(
         token: suspend () -> String?, refresh: suspend () -> String?,
         userId: String, body: String?, media: List<Pair<ByteArray, String>>,
+        onProgress: (uploaded: Int, total: Int) -> Unit = { _, _ -> },
     ): Result<Unit> = try {
         withContext(Dispatchers.IO) {
             fetchWithRetry(token, refresh) { bearer ->
@@ -404,10 +405,14 @@ class ContentViewModel : ViewModel() {
                         mime.contains("webp") -> "webp"
                         mime.contains("mp4") -> "mp4"
                         mime.contains("quicktime") -> "mov"
+                        // 4e: the server classifies by extension (.mp4/.mov/.webm = video), so
+                        // webm must keep its own extension, not the generic mp4 fallback.
+                        mime.contains("webm") -> "webm"
                         mime.startsWith("video") -> "mp4"
                         else -> "jpg"
                     }
                     ContentApi.uploadPostMedia(bearer, bytes, mime, "$userId/${System.currentTimeMillis()}_$i.$ext")
+                        .also { onProgress(i + 1, media.size) }
                 }
                 ContentApi.createPost(bearer, userId, body, urls)
             }

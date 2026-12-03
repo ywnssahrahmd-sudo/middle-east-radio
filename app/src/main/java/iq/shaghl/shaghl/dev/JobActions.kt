@@ -24,9 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import iq.shaghl.shaghl.dev.data.Job
 import kotlinx.coroutines.launch
@@ -45,7 +43,6 @@ internal fun JobActionsMenu(
 ) {
     val isOwn = job.postedBy != null && job.postedBy == viewerId
     val ctx = LocalContext.current
-    val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     var open by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -75,14 +72,7 @@ internal fun JobActionsMenu(
             } else {
                 DropdownMenuItem(text = { Text(strings.reportJob) }, onClick = { open = false; reporting = true })
             }
-            DropdownMenuItem(
-                text = { Text(strings.copyLink) },
-                onClick = {
-                    open = false
-                    clipboard.setText(AnnotatedString(JobLink.url(job.id)))
-                    Toast.makeText(ctx, strings.linkCopied, Toast.LENGTH_SHORT).show()
-                },
-            )
+            // 4e: copy-link item removed (Younis).
         }
     }
 

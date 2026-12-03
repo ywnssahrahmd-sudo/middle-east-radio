@@ -23,7 +23,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -114,6 +117,8 @@ fun JobsTabScreen(
     token: suspend () -> String?,
     refreshToken: suspend () -> String?,
     onOpenDetails: (Job) -> Unit,
+    accountType: String?,
+    onPostJob: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var minShimmer by remember(visitKey) { mutableStateOf(true) }
@@ -128,8 +133,9 @@ fun JobsTabScreen(
     var typeFilter by remember { mutableStateOf<String?>(null) }
     var govFilter by remember { mutableStateOf<Int?>(null) }
 
+    Box(modifier = modifier.fillMaxSize()) {
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface)
     ) {
@@ -243,6 +249,18 @@ fun JobsTabScreen(
                 }
             }
         }
+    }
+    // Post-a-job entry: employer and company accounts only (per the user's rule).
+    if (accountType == "employer" || accountType == "company") {
+        ExtendedFloatingActionButton(
+            onClick = onPostJob,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+        ) {
+            Icon(Icons.Filled.Add, contentDescription = null)
+            Spacer(Modifier.width(6.dp))
+            Text(strings.postJobEntry)
+        }
+    }
     }
 }
 

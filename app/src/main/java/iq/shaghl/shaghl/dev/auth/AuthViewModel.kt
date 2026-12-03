@@ -130,6 +130,9 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         val s = _session.value ?: return Result.failure(AuthException("no_session", "no session"))
         val token = validAccessToken() ?: return Result.failure(AuthException("no_token", "no token"))
         run { AuthApi.updateAccountType(token, s.userId, accountType) }
+        // Migration 0007 terms gate: brand-new Google accounts have no terms_accepted metadata,
+        // so accept here (best-effort; the publish/apply calls retry this too).
+        try { iq.shaghl.shaghl.dev.data.ContentApi.acceptTerms(token) } catch (_: Exception) { }
         _needsAccountType.value = false
         Result.success(Unit)
     } catch (e: AuthException) { Result.failure(e) }

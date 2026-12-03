@@ -94,7 +94,7 @@ object AuthApi {
             JSONObject()
                 .put("email", email)
                 .put("password", password)
-                .put("data", JSONObject().put("full_name", fullName)),
+                .put("data", JSONObject().put("full_name", fullName).put("terms_accepted", true)),
         )
         if (json.has("access_token")) return sessionFrom(json, email)
         // gotrue repeated signup: HTTP 200, no session, and no email is actually sent.

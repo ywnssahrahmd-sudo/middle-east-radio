@@ -137,6 +137,25 @@ object ContentApi {
         }
     }
 
+    /** POST/PATCH that returns the written row(s) (Prefer: return=representation). */
+    private fun writeReturning(method: String, path: String, bearer: String, body: JSONObject): String {
+        val b = Request.Builder()
+            .url("${AuthApi.SUPABASE_URL}/rest/v1$path")
+            .header("apikey", AuthApi.ANON_KEY)
+            .header("Authorization", "Bearer $bearer")
+            .header("Prefer", "return=representation")
+        when (method) {
+            "POST" -> b.post(body.toString().toRequestBody(JSON))
+            "PATCH" -> b.patch(body.toString().toRequestBody(JSON))
+            else -> throw IllegalArgumentException(method)
+        }
+        ResilientHttp.client.newCall(b.build()).execute().use { res ->
+            val text = res.body?.string().orEmpty()
+            if (!res.isSuccessful) throw HttpException(res.code, text.take(400))
+            return text
+        }
+    }
+
     /** Insert or delete one row (likes). Throws HttpException on failure. */
     private fun write(method: String, path: String, bearer: String, body: JSONObject?) {
         val b = Request.Builder()
@@ -171,6 +190,60 @@ object ContentApi {
         val out = HashSet<String>()
         for (i in 0 until arr.length()) out.add(arr.getJSONObject(i).getString("job_id"))
         return out
+    }
+
+    /** The 19 governorates for the post-a-job city dropdown: id to (ar, ckb, en). */
+    fun governorateOptions(): List<Pair<Int, Triple<String, String, String>>> =
+        GOVERNORATES.toList().sortedBy { it.first }
+
+    /** The viewer's account type (individual|employer|company); null when unknown. */
+    fun myAccountType(bearer: String, userId: String): String? {
+        val arr = JSONArray(get("/profiles?id=eq.$userId&select=account_type&limit=1", bearer))
+        if (arr.length() == 0) return null
+        val v = arr.getJSONObject(0).optString("account_type")
+        return v.ifBlank { null }
+    }
+
+    /** Terms gate (migration 0007): sets profiles.terms_accepted_at via the accept_terms RPC. */
+    fun acceptTerms(bearer: String) {
+        write("POST", "/rpc/accept_terms", bearer, JSONObject())
+    }
+
+    /** The employer's own company row, created on first use (companies_insert: auth.uid()=owner_id). */
+    fun findOrCreateCompany(bearer: String, ownerId: String, name: String): String {
+        val enc = java.net.URLEncoder.encode(name.trim(), "UTF-8").replace("+", "%20")
+        val found = JSONArray(get("/companies?owner_id=eq.$ownerId&name=eq.$enc&select=id&limit=1", bearer))
+        if (found.length() > 0) return found.getJSONObject(0).getString("id")
+        val created = JSONArray(
+            writeReturning(
+                "POST", "/companies", bearer,
+                JSONObject().put("owner_id", ownerId).put("name", name.trim()),
+            )
+        )
+        return created.getJSONObject(0).getString("id")
+    }
+
+    /** Direct jobs insert. jobs_insert policy: auth.uid()=posted_by, not is_featured,
+     *  company_id null or a company the user owns. Verified live (201 + cleanup 204). */
+    fun postJob(
+        bearer: String,
+        userId: String,
+        companyId: String?,
+        title: String,
+        description: String,
+        jobType: String,
+        governorateId: Int,
+        salaryText: String?,
+    ) {
+        val body = JSONObject()
+            .put("posted_by", userId)
+            .put("title", title.trim())
+            .put("description", description.trim())
+            .put("job_type", jobType)
+            .put("governorate_id", governorateId)
+        if (companyId != null) body.put("company_id", companyId)
+        if (!salaryText.isNullOrBlank()) body.put("salary_text", salaryText.trim())
+        write("POST", "/jobs", bearer, body)
     }
 
     /** Mirrors Flutter ApplyJobScreen submit: one applications row; 409 = already applied. */

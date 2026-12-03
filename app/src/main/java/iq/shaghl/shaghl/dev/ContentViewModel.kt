@@ -21,7 +21,7 @@ data class ListState<T>(
     val errorDetail: String? = null,
 )
 
-private fun describeError(e: Exception): String = when (e) {
+internal fun describeError(e: Exception): String = when (e) {
     is HttpException -> {
         // PostgREST error bodies name the exact problem (bad column, filter, RLS...).
         val msg = try {
@@ -47,6 +47,47 @@ class ContentViewModel : ViewModel() {
     /** Jobs the viewer already applied to; drives the apply button state. */
     private val _appliedJobIds = MutableStateFlow<Set<String>>(emptySet())
     val appliedJobIds: StateFlow<Set<String>> = _appliedJobIds
+
+    /** The viewer's account type; gates the post-a-job entry (employer/company only). */
+    private val _accountType = MutableStateFlow<String?>(null)
+    val accountType: StateFlow<String?> = _accountType
+
+    fun loadAccountType(token: suspend () -> String?, refresh: suspend () -> String?, userId: String) {
+        viewModelScope.launch {
+            try {
+                _accountType.value = withContext(Dispatchers.IO) {
+                    fetchWithRetry(token, refresh) { ContentApi.myAccountType(it, userId) }
+                }
+            } catch (e: Exception) { /* leave null: the post-a-job entry stays hidden */ }
+        }
+    }
+
+    /** Post a job: refresh the terms gate, find-or-create the employer's own company row
+     *  (blank name = no company link), insert, then reload the jobs list. */
+    suspend fun postJob(
+        token: suspend () -> String?,
+        refresh: suspend () -> String?,
+        userId: String,
+        companyName: String,
+        title: String,
+        description: String,
+        jobType: String,
+        governorateId: Int,
+        salaryText: String?,
+    ): Result<Unit> = try {
+        withContext(Dispatchers.IO) {
+            fetchWithRetry(token, refresh) { bearer ->
+                // Migration 0007 blocks job inserts until terms_accepted_at is set; accepting
+                // here covers accounts created before signup metadata carried the flag.
+                try { ContentApi.acceptTerms(bearer) } catch (_: Exception) { }
+                val companyId = if (companyName.isBlank()) null
+                    else ContentApi.findOrCreateCompany(bearer, userId, companyName)
+                ContentApi.postJob(bearer, userId, companyId, title, description, jobType, governorateId, salaryText)
+            }
+        }
+        loadJobs(token, refresh, refreshOnly = true)
+        Result.success(Unit)
+    } catch (e: Exception) { Result.failure(e) }
 
     fun loadAppliedJobIds(token: suspend () -> String?, refresh: suspend () -> String?, userId: String) {
         viewModelScope.launch {

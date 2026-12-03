@@ -130,7 +130,9 @@ private fun MainShell(
     val tokenProvider: suspend () -> String? = { authVm?.validAccessToken() }
     val tokenRefresher: suspend () -> String? = { authVm?.forceRefreshToken() }
     val appliedJobIds by contentVm.appliedJobIds.collectAsStateWithLifecycle()
+    val accountType by contentVm.accountType.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { contentVm.loadAppliedJobIds(tokenProvider, tokenRefresher, sessionUserId) }
+    LaunchedEffect(Unit) { contentVm.loadAccountType(tokenProvider, tokenRefresher, sessionUserId) }
     var selectedTab by remember { mutableIntStateOf(0) }
     val haze = remember { HazeState() }
     // Bump on every tab switch so list tabs replay their one-shot shimmer cover.
@@ -215,6 +217,15 @@ private fun MainShell(
                 refreshToken = tokenRefresher,
                 onBack = close,
             )
+            "postJob" -> PostJobOverlayScreen(
+                strings = strings,
+                language = language,
+                viewModel = contentVm,
+                userId = sessionUserId,
+                token = tokenProvider,
+                refreshToken = tokenRefresher,
+                onBack = close,
+            )
         }
         return
     }
@@ -255,6 +266,8 @@ private fun MainShell(
                     token = tokenProvider,
                     refreshToken = tokenRefresher,
                     onOpenDetails = { detailJob = it },
+                    accountType = accountType,
+                    onPostJob = { overlay = "postJob" },
                     modifier = Modifier.padding(padding),
                 )
                 2 -> PostsTabScreen(

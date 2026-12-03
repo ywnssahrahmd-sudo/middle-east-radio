@@ -40,6 +40,10 @@ android {
             all {
                 it.systemProperty("robolectric.graphicsMode", "NATIVE")
                 it.maxHeapSize = "900m"
+                it.systemProperty(
+                    "roborazzi.test.record",
+                    providers.gradleProperty("roborazzi.test.record").orElse("false").get(),
+                )
             }
         }
     }

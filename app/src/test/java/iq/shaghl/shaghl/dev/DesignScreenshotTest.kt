@@ -64,6 +64,27 @@ class DesignScreenshotTest {
                         token = { null },
                         refreshToken = { null },
                         onOpenDetails = {},
+                        accountType = "company",
+                        onPostJob = {},
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun postjob_arabic() {
+        captureRoboImage("app/build/outputs/roborazzi/postjob_ar.png") {
+            ShaghlTheme(ShaghlLanguage.Arabic, darkTheme = false) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    PostJobOverlayScreen(
+                        strings = stringsFor(ShaghlLanguage.Arabic),
+                        language = ShaghlLanguage.Arabic,
+                        viewModel = ContentViewModel(),
+                        userId = "u",
+                        token = { null },
+                        refreshToken = { null },
+                        onBack = {},
                     )
                 }
             }

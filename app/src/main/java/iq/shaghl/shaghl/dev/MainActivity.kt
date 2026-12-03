@@ -1,0 +1,122 @@
+package iq.shaghl.shaghl.dev
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import iq.shaghl.core.ui.ShaghlBottomBar
+import iq.shaghl.core.ui.ShaghlIcons
+import iq.shaghl.core.ui.ShaghlLanguage
+import iq.shaghl.core.ui.ShaghlTab
+import iq.shaghl.core.ui.ShaghlTheme
+import kotlinx.coroutines.delay
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            var language by remember { mutableStateOf(ShaghlLanguage.Arabic) }
+            var darkMode by remember { mutableStateOf(false) }
+            var showSplash by remember { mutableStateOf(true) }
+
+            LaunchedEffect(Unit) {
+                delay(2000)
+                showSplash = false
+            }
+
+            ShaghlTheme(language = language, darkTheme = darkMode) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background,
+                ) {
+                    if (showSplash) {
+                        SplashScreen(stringsFor(language), darkMode)
+                    } else {
+                        MainShell(
+                            language = language,
+                            onLanguageChange = { language = it },
+                            darkMode = darkMode,
+                            onDarkModeChange = { darkMode = it },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun MainShellForTest() {
+    var language by remember { mutableStateOf(ShaghlLanguage.Arabic) }
+    var darkMode by remember { mutableStateOf(false) }
+    MainShell(
+        language = language,
+        onLanguageChange = { language = it },
+        darkMode = darkMode,
+        onDarkModeChange = { darkMode = it },
+    )
+}
+
+@Composable
+private fun MainShell(
+    language: ShaghlLanguage,
+    onLanguageChange: (ShaghlLanguage) -> Unit,
+    darkMode: Boolean,
+    onDarkModeChange: (Boolean) -> Unit,
+) {
+    val strings = stringsFor(language)
+    var selectedTab by remember { mutableIntStateOf(0) }
+    // Bump on every tab switch so list tabs replay their one-shot shimmer cover.
+    var visitCounter by remember { mutableIntStateOf(0) }
+
+    val tabs = listOf(
+        ShaghlTab(strings.tabHome, ShaghlIcons.HomeOutline, ShaghlIcons.HomeFilled),
+        ShaghlTab(strings.tabJobs, ShaghlIcons.JobsOutline, ShaghlIcons.JobsFilled),
+        ShaghlTab(strings.tabPlatform, ShaghlIcons.PlatformOutline, ShaghlIcons.PlatformFilled),
+        ShaghlTab(strings.tabMessages, ShaghlIcons.MessagesOutline, ShaghlIcons.MessagesFilled, badgeCount = 3),
+        ShaghlTab(strings.tabProfile, ShaghlIcons.ProfileOutline, ShaghlIcons.ProfileFilled, badgeDot = true),
+    )
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        bottomBar = {
+            ShaghlBottomBar(
+                tabs = tabs,
+                selectedIndex = selectedTab,
+                onTabSelected = { index, isReselect ->
+                    selectedTab = index
+                    visitCounter++ // switch or reselect: replay the cover, per v62 tab behavior
+                },
+            )
+        },
+    ) { padding ->
+        when (selectedTab) {
+            0 -> HomeScreen(strings, modifier = Modifier.padding(padding))
+            1 -> ListTabScreen(strings.tabJobs, strings, visitCounter, modifier = Modifier.padding(padding))
+            2 -> ListTabScreen(strings.tabPlatform, strings, visitCounter, modifier = Modifier.padding(padding))
+            3 -> ListTabScreen(strings.tabMessages, strings, visitCounter, modifier = Modifier.padding(padding))
+            4 -> ProfileTabScreen(
+                strings = strings,
+                language = language,
+                onLanguageChange = onLanguageChange,
+                darkMode = darkMode,
+                onDarkModeChange = onDarkModeChange,
+                modifier = Modifier.padding(padding),
+            )
+        }
+    }
+}

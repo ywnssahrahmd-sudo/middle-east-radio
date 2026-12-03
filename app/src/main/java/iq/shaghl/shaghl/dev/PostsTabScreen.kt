@@ -1,7 +1,6 @@
 package iq.shaghl.shaghl.dev
 
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
@@ -120,7 +119,7 @@ private object PT {
     const val close = "إغلاق"
     const val adminBadge = "إدارة"
     const val postTextHint = "بماذا تفكر؟ شارك تجربتك أو سؤالك مع مجتمع المنصة..."
-    const val addMedia = "إضافة صور أو فيديو (حتى 6 صور و 2 فيديو)"
+    fun addMedia() = "إضافة صور أو فيديو (حتى ${PlatformRules.MAX_IMAGES_PER_POST} صور و ${PlatformRules.MAX_VIDEOS_PER_POST} فيديو)"
     const val needContent = "اكتب نصاً أو أضف صوراً/فيديو قبل النشر."
     const val deletePost = "حذف المنشور"
     const val deleteComment = "حذف التعليق"
@@ -551,8 +550,9 @@ private fun isVideoUrl(url: String): Boolean {
 
 @Composable
 private fun SquareMediaGrid(mediaList: List<String>, showAll: Boolean, onMediaClick: (Int) -> Unit) {
-    val visibleItems = if (showAll) mediaList else mediaList.take(4)
-    val overflowCount = if (showAll) 0 else (mediaList.size - 4).coerceAtLeast(0)
+    // Feed (4b spec): up to 6 square thumbnails (3x2); the 6th carries "+N" (total-6).
+    val visibleItems = if (showAll) mediaList else mediaList.take(6)
+    val overflowCount = if (showAll) 0 else (mediaList.size - 6).coerceAtLeast(0)
     val columns = when (visibleItems.size) {
         1 -> 1
         2 -> 2
@@ -840,8 +840,8 @@ private fun PlatformCreate(
     fun show(msg: String) = scope.launch { snackbar.showSnackbar(msg) }
 
     val picker = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickMultipleVisualMedia(PlatformRules.MAX_IMAGES_PER_POST + PlatformRules.MAX_VIDEOS_PER_POST),
-    ) { uris ->
+        ActivityResultContracts.OpenMultipleDocuments(),
+    ) { uris: List<android.net.Uri> ->
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
         var curImages = selected.count { !it.isVideo }
         var curVideos = selected.count { it.isVideo }
@@ -976,14 +976,14 @@ private fun PlatformCreate(
             }
 
             OutlinedButton(
-                onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
+                onClick = { picker.launch(arrayOf("image/*", "video/*")) },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
                 contentPadding = PaddingValues(vertical = 14.dp),
             ) {
                 Icon(ContentIcons.ImagesSquare, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text(PT.addMedia)
+                Text(PT.addMedia())
             }
         }
     }

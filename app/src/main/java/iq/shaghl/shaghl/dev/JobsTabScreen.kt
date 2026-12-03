@@ -241,18 +241,25 @@ internal fun PosterName(name: String?) {
     if (name.isNullOrBlank()) return
     // Cover in the light-blue identity tint: min width 3 cm (~113dp), grows with the name,
     // wraps to a second line at the card edge instead of clipping.
-    Box(modifier = Modifier.padding(bottom = 8.dp)) {
+    // 4b: label "اسم الناشر:" + the name in a small rounded rectangle (not a pill).
+    Row(modifier = Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            "اسم الناشر:",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.width(6.dp))
         Surface(
-            shape = RoundedCornerShape(21.dp),
+            shape = RoundedCornerShape(8.dp),
             color = Color(0xFFE8F4FB),
-            modifier = Modifier.widthIn(min = 113.dp),
+            modifier = Modifier.widthIn(min = 88.dp),
         ) {
             Text(
                 name,
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 21.sp, lineHeight = 31.5.sp),
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 16.sp, lineHeight = 24.sp),
                 color = MaterialTheme.colorScheme.primary,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
             )
         }
     }
@@ -600,14 +607,9 @@ internal fun JobsServerEmpty(strings: DemoStrings, canPost: Boolean, onPostJob: 
         )
         if (canPost) {
             Spacer(Modifier.height(18.dp))
-            // 3e: user asked for a larger "انشر أول وظيفة" button (local variant,
-            // shared ShaghlPrimaryButton untouched): 40dp -> 48dp tall, 14sp -> 16sp text.
-            androidx.compose.material3.Button(
-                onClick = onPostJob,
-                modifier = Modifier.height(48.dp),
-                shape = iq.shaghl.core.ui.ShaghlButtonShape,
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 28.dp, vertical = 12.dp),
-            ) {
+            // 4b: identical to the platform "انشر أول منشور" button (plain
+            // ShaghlButtonShape button, titleMedium text, default padding).
+            androidx.compose.material3.Button(onClick = onPostJob, shape = iq.shaghl.core.ui.ShaghlButtonShape) {
                 Text(strings.postFirstJob, style = MaterialTheme.typography.titleMedium)
             }
         }
@@ -664,7 +666,11 @@ internal fun JobCard(
                 onClick = onClick,
             ),
         ) {
-            PosterName(job.posterName)
+            // 4b: three-dots menu moved up, aligned with the publisher name row at the end edge.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(modifier = Modifier.weight(1f)) { PosterName(job.posterName) }
+                if (menu != null) menu()
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 JobSquare(job)
                 Spacer(Modifier.width(12.dp))
@@ -677,10 +683,6 @@ internal fun JobCard(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                }
-                if (menu != null) {
-                    Spacer(Modifier.weight(1f))
-                    menu()
                 }
             }
             Spacer(Modifier.height(12.dp))

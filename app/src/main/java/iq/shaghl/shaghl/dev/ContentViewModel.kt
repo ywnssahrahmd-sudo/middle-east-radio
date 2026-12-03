@@ -407,7 +407,7 @@ class ContentViewModel : ViewModel() {
                         mime.startsWith("video") -> "mp4"
                         else -> "jpg"
                     }
-                    ContentApi.uploadPostMedia(bearer, bytes, mime, "${userId.take(8)}_${System.currentTimeMillis()}_$i.$ext")
+                    ContentApi.uploadPostMedia(bearer, bytes, mime, "$userId/${System.currentTimeMillis()}_$i.$ext")
                 }
                 ContentApi.createPost(bearer, userId, body, urls)
             }

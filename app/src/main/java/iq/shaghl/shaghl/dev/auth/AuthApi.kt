@@ -1,74 +1,17 @@
 package iq.shaghl.shaghl.dev.auth
 
-import java.net.InetAddress
-import java.util.concurrent.TimeUnit
+import iq.shaghl.shaghl.dev.net.ResilientHttp
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Direct Supabase auth client (no SDK) so the build stays lean and the Iraqi-
- * network DNS workaround from the Flutter app (lib/core/network.dart) ports
- * cleanly: some Iraqi ISPs fail to resolve *.supabase.co, so on a system-DNS
- * failure we resolve through Cloudflare's DNS-over-HTTPS endpoint by IP.
+ * Direct Supabase auth client (no SDK). All calls go through the shared
+ * resilient client (net/ResilientHttp) so auth and content share the same
+ * Iraqi-network DNS workaround and timeouts.
  */
-private class IraqiFriendlyDns : okhttp3.Dns {
-    private val dohClient = OkHttpClient.Builder()
-        .connectTimeout(6, TimeUnit.SECONDS)
-        .readTimeout(8, TimeUnit.SECONDS)
-        .build()
-
-    // Cached pool: a hung system lookup parks one thread without queueing later lookups.
-    private val executor = java.util.concurrent.Executors.newCachedThreadPool()
-    private val cache = java.util.concurrent.ConcurrentHashMap<String, List<InetAddress>>()
-
-    // Same DoH fallback chain as the Flutter app's ResilientHttpOverrides (queried by IP literal).
-    private val dohEndpoints = listOf(
-        "https://1.1.1.1/dns-query",
-        "https://8.8.8.8/resolve",
-        "https://9.9.9.9:5053/dns-query",
-    )
-
-    override fun lookup(hostname: String): List<InetAddress> {
-        cache[hostname]?.let { return it }
-        try {
-            val r = executor.submit<List<InetAddress>> { okhttp3.Dns.SYSTEM.lookup(hostname) }
-                .get(4, TimeUnit.SECONDS)
-            if (r.isNotEmpty()) {
-                cache[hostname] = r
-                return r
-            }
-        } catch (e: Exception) {
-            if (!hostname.endsWith("supabase.co")) throw java.net.UnknownHostException(hostname)
-        }
-        for (base in dohEndpoints) {
-            try {
-                val req = Request.Builder()
-                    .url("$base?name=$hostname&type=A")
-                    .header("accept", "application/dns-json")
-                    .build()
-                dohClient.newCall(req).execute().use { res ->
-                    val body = res.body?.string() ?: return@use
-                    val answers = JSONObject(body).optJSONArray("Answer") ?: return@use
-                    val out = ArrayList<InetAddress>()
-                    for (i in 0 until answers.length()) {
-                        val a = answers.optJSONObject(i) ?: continue
-                        if (a.optInt("type") == 1) out.add(InetAddress.getByName(a.getString("data")))
-                    }
-                    if (out.isNotEmpty()) {
-                        cache[hostname] = out
-                        return out
-                    }
-                }
-            } catch (_: Exception) { /* try the next resolver */ }
-        }
-        throw java.net.UnknownHostException(hostname)
-    }
-}
-
 data class AuthSession(
     val accessToken: String,
     val refreshToken: String,
@@ -86,11 +29,7 @@ object AuthApi {
         "140386596909-fm1rm261fnv5c481rn0tu11m439k2hkj.apps.googleusercontent.com"
 
     private val JSON = "application/json; charset=utf-8".toMediaType()
-    private val client = OkHttpClient.Builder()
-        .dns(IraqiFriendlyDns())
-        .connectTimeout(8, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
-        .build()
+    private val client = ResilientHttp.client
 
     private fun post(path: String, payload: JSONObject, bearer: String? = null): JSONObject {
         try {

@@ -36,6 +36,12 @@ import kotlinx.coroutines.delay
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Images (avatars, post media) load through the same resilient DNS client.
+        coil.Coil.setImageLoader(
+            coil.ImageLoader.Builder(this)
+                .okHttpClient(iq.shaghl.shaghl.dev.net.ResilientHttp.client)
+                .build(),
+        )
         enableEdgeToEdge()
         setContent {
             var language by remember { mutableStateOf(ShaghlLanguage.Arabic) }
@@ -71,6 +77,8 @@ class MainActivity : ComponentActivity() {
                             darkMode = darkMode,
                             onDarkModeChange = { darkMode = it },
                             accountEmail = session!!.email,
+                            sessionUserId = session!!.userId,
+                            authVm = authVm,
                             fetchAccountName = { authVm.fetchFullName() },
                             onSignOut = { authVm.signOut() },
                         )
@@ -91,6 +99,8 @@ internal fun MainShellForTest() {
         darkMode = darkMode,
         onDarkModeChange = { darkMode = it },
         accountEmail = "demo@shaghl.iq",
+        sessionUserId = "demo",
+        authVm = null,
         fetchAccountName = { "Demo User" },
         onSignOut = {},
     )
@@ -105,8 +115,13 @@ private fun MainShell(
     accountEmail: String,
     fetchAccountName: suspend () -> String,
     onSignOut: () -> Unit,
+    sessionUserId: String,
+    authVm: AuthViewModel?,
 ) {
     val strings = stringsFor(language)
+    val contentVm: ContentViewModel = viewModel()
+    val tokenProvider: suspend () -> String? = { authVm?.validAccessToken() }
+    val tokenRefresher: suspend () -> String? = { authVm?.forceRefreshToken() }
     var selectedTab by remember { mutableIntStateOf(0) }
     val haze = remember { HazeState() }
     // Bump on every tab switch so list tabs replay their one-shot shimmer cover.
@@ -142,8 +157,23 @@ private fun MainShell(
         ) { tab ->
             when (tab) {
                 0 -> HomeScreen(strings, visitCounter, modifier = Modifier.padding(padding))
-                1 -> ListTabScreen(strings.tabJobs, strings, visitCounter, modifier = Modifier.padding(padding))
-                2 -> ListTabScreen(strings.tabPlatform, strings, visitCounter, modifier = Modifier.padding(padding), skeleton = { ShimmerPostsCover(runKey = it) })
+                1 -> JobsTabScreen(
+                    strings = strings,
+                    visitKey = visitCounter,
+                    viewModel = contentVm,
+                    token = tokenProvider,
+                    refreshToken = tokenRefresher,
+                    modifier = Modifier.padding(padding),
+                )
+                2 -> PostsTabScreen(
+                    strings = strings,
+                    visitKey = visitCounter,
+                    viewModel = contentVm,
+                    userId = sessionUserId,
+                    token = tokenProvider,
+                    refreshToken = tokenRefresher,
+                    modifier = Modifier.padding(padding),
+                )
                 3 -> ListTabScreen(strings.tabMessages, strings, visitCounter, modifier = Modifier.padding(padding))
                 4 -> ProfileTabScreen(
                     strings = strings,

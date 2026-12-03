@@ -64,6 +64,15 @@ data class DemoStrings(
     val authPasswordUpdated: String,
     val accountSection: String,
     val errorDetails: String,
+    val retryLabel: String,
+    val jobsEmpty: String,
+    val postsEmpty: String,
+    val jobTypeFullTime: String,
+    val jobTypePartTime: String,
+    val jobTypeDaily: String,
+    val jobTypeTemporary: String,
+    val jobTypeInternship: String,
+    val jobTypeRemote: String,
 )
 
 fun stringsFor(language: ShaghlLanguage): DemoStrings = when (language) {
@@ -124,6 +133,15 @@ fun stringsFor(language: ShaghlLanguage): DemoStrings = when (language) {
         authPasswordUpdated = "حُدّثت كلمة المرور، سجّل الدخول الآن",
         accountSection = "الحساب",
         errorDetails = "تفاصيل الخطأ",
+        retryLabel = "إعادة المحاولة",
+        jobsEmpty = "لا توجد وظائف بعد",
+        postsEmpty = "لا توجد منشورات بعد",
+        jobTypeFullTime = "دوام كامل",
+        jobTypePartTime = "دوام جزئي",
+        jobTypeDaily = "يومي",
+        jobTypeTemporary = "مؤقت",
+        jobTypeInternship = "تدريب",
+        jobTypeRemote = "عن بُعد",
     )
 
     ShaghlLanguage.Kurdish -> DemoStrings(
@@ -183,6 +201,15 @@ fun stringsFor(language: ShaghlLanguage): DemoStrings = when (language) {
         authPasswordUpdated = "وشەی نهێنی نوێکرایەوە، ئێستا بچۆ ژوورەوە",
         accountSection = "هەژمار",
         errorDetails = "وردەکارییەکانی هەڵە",
+        retryLabel = "دووبارە هەوڵبدەرەوە",
+        jobsEmpty = "هێشتا هیچ کارێک نییە",
+        postsEmpty = "هێشتا هیچ بابەتێک نییە",
+        jobTypeFullTime = "تەواوکات",
+        jobTypePartTime = "کاتی بەشێک",
+        jobTypeDaily = "ڕۆژانە",
+        jobTypeTemporary = "کاتی",
+        jobTypeInternship = "ڕاهێنان",
+        jobTypeRemote = "لە دوورەوە",
     )
 
     ShaghlLanguage.English -> DemoStrings(
@@ -242,5 +269,14 @@ fun stringsFor(language: ShaghlLanguage): DemoStrings = when (language) {
         authPasswordUpdated = "Password updated, sign in now",
         accountSection = "Account",
         errorDetails = "Error details",
+        retryLabel = "Retry",
+        jobsEmpty = "No jobs yet",
+        postsEmpty = "No posts yet",
+        jobTypeFullTime = "Full-time",
+        jobTypePartTime = "Part-time",
+        jobTypeDaily = "Daily",
+        jobTypeTemporary = "Temporary",
+        jobTypeInternship = "Internship",
+        jobTypeRemote = "Remote",
     )
 }

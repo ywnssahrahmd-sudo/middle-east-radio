@@ -125,6 +125,30 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** A usable access token for content calls: refreshes when near expiry, else current. */
+    suspend fun validAccessToken(): String? = withContext(Dispatchers.IO) {
+        val s = _session.value ?: return@withContext null
+        val now = System.currentTimeMillis() / 1000
+        if (s.expiresAtEpochSec > now + 60) return@withContext s.accessToken
+        try {
+            val r = AuthApi.refresh(s.refreshToken)
+            store.save(r); _session.value = r
+            r.accessToken
+        } catch (_: Exception) {
+            s.accessToken // try the stale token anyway; the server decides
+        }
+    }
+
+    /** Forced refresh after a 401 from PostgREST. */
+    suspend fun forceRefreshToken(): String? = withContext(Dispatchers.IO) {
+        val s = _session.value ?: return@withContext null
+        try {
+            val r = AuthApi.refresh(s.refreshToken)
+            store.save(r); _session.value = r
+            r.accessToken
+        } catch (_: Exception) { null }
+    }
+
     suspend fun fetchFullName(): String = withContext(Dispatchers.IO) {
         val s = _session.value ?: return@withContext ""
         try { AuthApi.fetchFullName(s.accessToken, s.userId) } catch (_: Exception) { "" }

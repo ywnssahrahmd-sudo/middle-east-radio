@@ -108,7 +108,7 @@ fun JobDetailsOverlayScreen(
                         .joinToString("، ").ifBlank { "-" },
                     Modifier.weight(1f),
                 )
-                JobInfoBox(strings.monthlySalaryLabel, job.salaryText ?: "-", Modifier.weight(1f))
+                JobInfoBox(strings.monthlySalaryLabel, salaryShown(job.salaryText, strings) ?: "-", Modifier.weight(1f))
                 JobInfoBox(strings.jobTypeFieldLabel, jobTypeLabel(strings, job.jobType), Modifier.weight(1f))
             }
             Spacer(Modifier.height(20.dp))
@@ -239,8 +239,8 @@ fun ApplyJobOverlayScreen(
                         }
                     }
                     Spacer(Modifier.weight(1f))
-                    if (job.salaryText != null) {
-                        Text(job.salaryText, style = MaterialTheme.typography.titleSmall)
+                    salaryShown(job.salaryText, strings)?.let {
+                        Text(it, style = MaterialTheme.typography.titleSmall)
                     }
                 }
             }

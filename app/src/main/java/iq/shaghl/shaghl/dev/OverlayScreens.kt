@@ -2,6 +2,7 @@ package iq.shaghl.shaghl.dev
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -93,6 +94,7 @@ internal fun OverlayHeader(title: String, onBack: () -> Unit, trailing: (@Compos
 }
 
 /** الإعدادات — sections modeled on the Flutter settings screen, only what works today. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsOverlayScreen(
     strings: DemoStrings,
@@ -122,7 +124,7 @@ fun SettingsOverlayScreen(
         SettingsTile(icon = { Icon(ShaghlIcons.RequestsPlane, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp)) },
             label = strings.myApplications, onClick = onOpenApplications)
         SettingsSectionLabel(strings.languageLabel)
-        SettingsTile(icon = { Icon(ShaghlIcons.GearPh, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp)) },
+        SettingsTile(icon = { Icon(androidx.compose.material.icons.Icons.Filled.Language, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp)) },
             label = strings.languageLabel,
             value = when (language) {
                 ShaghlLanguage.Arabic -> "العربية"
@@ -149,39 +151,44 @@ fun SettingsOverlayScreen(
         )
     }
     if (langDialog) {
-        AlertDialog(
+        androidx.compose.material3.ModalBottomSheet(
             onDismissRequest = { langDialog = false },
-            confirmButton = {},
-            title = { Text(strings.languageLabel) },
-            text = {
-                Column {
-                    for (lang in ShaghlLanguage.entries) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
-                                .clickable {
-                                    onLanguagePicked(lang)
-                                    langDialog = false
-                                }
-                                .padding(vertical = 6.dp),
-                        ) {
-                            RadioButton(selected = language == lang, onClick = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                when (lang) {
-                                    ShaghlLanguage.Arabic -> "العربية"
-                                    ShaghlLanguage.Kurdish -> "کوردی"
-                                    ShaghlLanguage.English -> "English"
-                                },
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-                        }
+            containerColor = MaterialTheme.colorScheme.surface,
+        ) {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+                Text(
+                    strings.languageLabel,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    textAlign = TextAlign.Center,
+                )
+                // Same order as the HAKAM sheet: Arabic, English, Kurdish.
+                for (lang in listOf(ShaghlLanguage.Arabic, ShaghlLanguage.English, ShaghlLanguage.Kurdish)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                            .clickable {
+                                langDialog = false
+                                if (lang != language) onLanguagePicked(lang)
+                            }
+                            .padding(vertical = 12.dp, horizontal = 4.dp),
+                    ) {
+                        RadioButton(selected = language == lang, onClick = null)
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            when (lang) {
+                                ShaghlLanguage.Arabic -> "العربية"
+                                ShaghlLanguage.Kurdish -> "کوردی"
+                                ShaghlLanguage.English -> "English"
+                            },
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
                     }
                 }
-            },
-        )
+            }
+        }
     }
 }
 

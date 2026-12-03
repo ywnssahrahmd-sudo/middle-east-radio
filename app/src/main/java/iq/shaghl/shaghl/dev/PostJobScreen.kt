@@ -39,6 +39,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.KeyboardType
 import iq.shaghl.core.ui.ShaghlLanguage
 import iq.shaghl.core.ui.ShaghlPrimaryButton
 import iq.shaghl.shaghl.dev.data.Area
@@ -73,8 +77,12 @@ fun PostJobOverlayScreen(
     var pendingArea by remember { mutableStateOf(editJob?.areaId) }
     var areaMenu by remember { mutableStateOf(false) }
     var jobType by remember { mutableStateOf(editJob?.jobType ?: "full_time") }
-    var salary by remember { mutableStateOf(editJob?.salaryText ?: "") }
+    var salary by remember { mutableStateOf((editJob?.salaryText ?: "").filter { it.isDigit() }) }
     var description by remember { mutableStateOf(editJob?.description ?: "") }
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    // Selector fields never show the keyboard: drop focus from the title/company/salary field first.
+    fun dismissKeyboard() { focusManager.clearFocus(force = true); keyboard?.hide() }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -149,12 +157,12 @@ fun PostJobOverlayScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
                 )
-                Box(Modifier.matchParentSize().clickable { govMenu = true })
+                Box(Modifier.matchParentSize().clickable { dismissKeyboard(); govMenu = true })
                 DropdownMenu(expanded = govMenu, onDismissRequest = { govMenu = false }) {
                     govs.forEach { (id, names) ->
                         DropdownMenuItem(
                             text = { Text(govLabel(names)) },
-                            onClick = { govId = id; govMenu = false },
+                            onClick = { govMenu = false; areaMenu = false; dismissKeyboard(); if (govId != id) { govId = id; areaId = null } },
                         )
                     }
                 }
@@ -171,12 +179,12 @@ fun PostJobOverlayScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
                 )
-                Box(Modifier.matchParentSize().clickable(enabled = areas.isNotEmpty()) { areaMenu = true })
+                Box(Modifier.matchParentSize().clickable(enabled = areas.isNotEmpty() && !areasLoading) { dismissKeyboard(); areaMenu = true })
                 DropdownMenu(expanded = areaMenu, onDismissRequest = { areaMenu = false }) {
                     areas.forEach { a ->
                         DropdownMenuItem(
                             text = { Text(areaLabel(a)) },
-                            onClick = { areaId = a.id; areaMenu = false },
+                            onClick = { areaId = a.id; areaMenu = false; dismissKeyboard() },
                         )
                     }
                 }
@@ -199,8 +207,10 @@ fun PostJobOverlayScreen(
             PostJobFieldLabel(strings.postJobSalaryLabel)
             OutlinedTextField(
                 value = salary,
-                onValueChange = { salary = it },
+                onValueChange = { v -> salary = v.filter { it.isDigit() }.take(12) },
                 placeholder = { Text(strings.postJobSalaryHint) },
+                suffix = { Text(strings.currencyIqd) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),

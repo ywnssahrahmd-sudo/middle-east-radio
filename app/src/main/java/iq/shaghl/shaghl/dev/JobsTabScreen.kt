@@ -1,16 +1,8 @@
 package iq.shaghl.shaghl.dev
 
-import androidx.compose.material.icons.filled.ShoppingCart
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.AccountBox
-import androidx.compose.material.icons.filled.Face
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.*
 import androidx.compose.animation.Crossfade
+import androidx.compose.ui.unit.sp
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -99,18 +91,45 @@ internal fun CompanyAvatar(companyName: String?, size: androidx.compose.ui.unit.
 
 private data class JobCategory(val icon: androidx.compose.ui.graphics.vector.ImageVector, val color: Color, val words: List<String>)
 
+/** Arabic spelling variants folded together so "أسنان"/"اسنان", "صيدلة"/"صيدله" both match. */
+private fun normTitle(s: String): String = s.lowercase()
+    .replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ى', 'ي').replace('ة', 'ه')
+    .replace("ـ", "")
+
+/** Ordered: the first category whose keyword is in the title wins, so specific trades come before
+ *  generic ones and the catch-all "عامل/worker" is last. Keywords are ar / ckb / en. */
 private val JobCategories: List<JobCategory> by lazy {
+    fun c(icon: androidx.compose.ui.graphics.vector.ImageVector, color: Long, vararg w: String) =
+        JobCategory(icon, Color(color), w.map { normTitle(it) })
     listOf(
-        JobCategory(Icons.Filled.ShoppingCart, Color(0xFF1E9E62), listOf("كاشير", "بائع", "مبيع", "محل", "ماركت", "تسويق", "cashier", "sales", "seller", "shop", "market", "فرۆش")),
-        JobCategory(Icons.Filled.LocationOn, Color(0xFFE5732B), listOf("سائق", "توصيل", "دلفري", "مندوب", "driver", "delivery", "courier", "شوفێر")),
-        JobCategory(Icons.Filled.Build, Color(0xFF6C5CE7), listOf("فني", "صيانة", "ميكانيك", "كهرب", "نجار", "حداد", "سباك", "بناء", "عامل", "technician", "mechanic", "electric", "plumb", "builder", "worker", "carpent")),
-        JobCategory(Icons.Filled.AccountBox, Color(0xFF0880BF), listOf("محاسب", "اداري", "إداري", "سكرتير", "موظف", "accountant", "admin", "office", "secretary", "clerk")),
-        JobCategory(Icons.Filled.Face, Color(0xFFD6336C), listOf("معلم", "مدرس", "مدرّس", "teacher", "tutor", "ماموستا", "instructor")),
-        JobCategory(Icons.Filled.Favorite, Color(0xFFE5484D), listOf("طبيب", "دكتور", "ممرض", "صيدل", "مسعف", "doctor", "nurse", "pharm", "medical")),
-        JobCategory(Icons.Filled.Lock, Color(0xFF3D4A5C), listOf("حارس", "أمن", "امن", "security", "guard")),
-        JobCategory(Icons.Filled.Home, Color(0xFFB97A0F), listOf("تنظيف", "نظافة", "طباخ", "طبخ", "مطعم", "شيف", "عاملة", "cleaner", "cook", "chef", "restaurant", "housekeep")),
-        JobCategory(Icons.Filled.Call, Color(0xFF14A3A3), listOf("خدمة عملاء", "كول", "استقبال", "call", "support", "reception", "customer")),
-        JobCategory(Icons.Filled.Settings, Color(0xFF4C6EF5), listOf("مبرمج", "برمج", "مطور", "تقني", "مهندس", "developer", "programmer", "engineer", "software", "it ")),
+        c(Icons.Filled.ContentCut, 0xFFD6336C, "حلاق", "كوافير", "صالون", "تجميل", "مكياج", "barber", "hair", "salon", "beauty", "makeup", "سەرتاش", "ئارایش"),
+        c(Icons.Filled.Medication, 0xFF0CA678, "صيدل", "pharm", "دەرمانساز"),
+        c(Icons.Filled.Science, 0xFF7048E8, "مختبر", "تحليل", "lab ", "laborator", "تاقیگە"),
+        c(Icons.Filled.MedicalServices, 0xFF1C7ED6, "اسنان", "dent", "ددان"),
+        c(Icons.Filled.Healing, 0xFFE8590C, "ممرض", "تمريض", "nurse", "پەرستار"),
+        c(Icons.Filled.LocalHospital, 0xFFE5484D, "طبيب", "دكتور", "طبي", "مسعف", "doctor", "medical", "paramedic", "پزیشک"),
+        c(Icons.Filled.School, 0xFFAE3EC9, "معلم", "مدرس", "teacher", "tutor", "ماموستا", "instructor"),
+        c(Icons.Filled.Security, 0xFF3D4A5C, "حارس", "امن", "security", "guard", "پاسەوان"),
+        c(Icons.Filled.SupportAgent, 0xFF14A3A3, "خدمه عملاء", "كول", "استقبال", "call center", "support", "reception", "customer"),
+        c(Icons.Filled.Code, 0xFF4C6EF5, "مبرمج", "برمج", "مطور", "مهندس", "تقني", "developer", "programmer", "engineer", "software"),
+        c(Icons.Filled.CameraAlt, 0xFF9C36B5, "مصمم", "تصميم", "مونتاج", "مصور", "تصوير", "design", "photograph", "video", "editor", "دیزاین"),
+        c(Icons.Filled.Calculate, 0xFF0880BF, "محاسب", "اداري", "سكرتير", "موظف", "accountant", "admin", "office", "secretary", "clerk"),
+        c(Icons.Filled.LocalShipping, 0xFFE5732B, "سائق", "توصيل", "دلفري", "مندوب", "driver", "delivery", "courier", "شوفێر", "سواق"),
+        c(Icons.Filled.AcUnit, 0xFF1098AD, "تكييف", "تبريد", "مكيف", "hvac"),
+        c(Icons.Filled.ElectricalServices, 0xFFF59F00, "كهرب", "electric", "کارەبا"),
+        c(Icons.Filled.Plumbing, 0xFF1971C2, "سباك", "plumb", "صحيات"),
+        c(Icons.Filled.Carpenter, 0xFF8D5524, "نجار", "carpent", "wood", "دارتاش"),
+        c(Icons.Filled.FormatPaint, 0xFFF76707, "مبلط", "بلاط", "سيراميك", "صباغ", "دهان", "جص", "بناء", "عمار", "tile", "paint", "plaster", "builder", "بیناکار"),
+        c(Icons.Filled.Construction, 0xFF6C5CE7, "حداد", "لحام", "المنيوم", "welder", "smith", "construction"),
+        c(Icons.Filled.CarRepair, 0xFF495057, "ميكانيك", "تصليح", "كراج", "غسيل سيار", "mechanic", "garage", "car wash"),
+        c(Icons.Filled.Checkroom, 0xFFC2255C, "خياط", "ملابس", "tailor", "clothes", "دورمان"),
+        c(Icons.Filled.BakeryDining, 0xFFD9822B, "مخبز", "خباز", "حلويات", "صمون", "baker", "pastry"),
+        c(Icons.Filled.Restaurant, 0xFFB97A0F, "طباخ", "طبخ", "مطعم", "شيف", "كافيه", "كوفي", "نادل", "cook", "chef", "restaurant", "cafe", "waiter", "چێشتلێنەر"),
+        c(Icons.Filled.CleaningServices, 0xFF2B8A3E, "تنظيف", "نظافه", "عامله", "cleaner", "housekeep", "پاکژکردنەوە"),
+        c(Icons.Filled.Agriculture, 0xFF5C940D, "زراع", "مزارع", "مزرعه", "فلاح", "رعي", "agri", "farm"),
+        c(Icons.Filled.Inventory2, 0xFF846358, "مخزن", "عتال", "تحميل", "مستودع", "warehouse", "loader", "storekeeper"),
+        c(Icons.Filled.ShoppingCart, 0xFF1E9E62, "كاشير", "بائع", "مبيع", "محل", "ماركت", "تسويق", "cashier", "sales", "seller", "shop", "market", "فرۆش"),
+        c(Icons.Filled.Build, 0xFF6C5CE7, "فني", "صيانه", "ميكانيك", "technician", "handyman", "عامل", "worker", "کرێکار"),
     )
 }
 
@@ -118,7 +137,7 @@ private val JobCategories: List<JobCategory> by lazy {
  *  letter on the company color when nothing matches. Offline, no backend. */
 @Composable
 internal fun JobSquare(job: Job, size: androidx.compose.ui.unit.Dp = 52.dp) {
-    val title = job.title.lowercase()
+    val title = remember(job.title) { normTitle(job.title) }
     val cat = JobCategories.firstOrNull { c -> c.words.any { title.contains(it) } }
     if (cat == null) {
         CompanyAvatar(job.companyName ?: job.title, size)
@@ -132,13 +151,20 @@ internal fun JobSquare(job: Job, size: androidx.compose.ui.unit.Dp = 52.dp) {
     }
 }
 
+/** Salary for display: digits-only values get the currency suffix; old free text shows as is. */
+internal fun salaryShown(raw: String?, strings: DemoStrings): String? {
+    val t = raw?.trim().orEmpty()
+    if (t.isEmpty()) return null
+    return if (t.all { it.isDigit() }) "$t ${strings.currencyIqd}" else t
+}
+
 /** Poster account name, medium size, shown above the job title (no photo). */
 @Composable
 internal fun PosterName(name: String?) {
     if (name.isNullOrBlank()) return
     Text(
         name,
-        style = MaterialTheme.typography.bodyMedium,
+        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 21.sp, lineHeight = 31.5.sp),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(bottom = 8.dp),
     )
@@ -256,7 +282,11 @@ fun JobsTabScreen(
                     onRetry = { viewModel.loadJobs(token, refreshToken) },
                     detail = state.errorDetail,
                 )
-                state.data.isNullOrEmpty() -> ShaghlEmptyState(strings.jobsEmpty)
+                state.data.isNullOrEmpty() -> JobsServerEmpty(
+                    strings = strings,
+                    canPost = accountType == "employer" || accountType == "company",
+                    onPostJob = onPostJob,
+                )
                 else -> {
                     val all = state.data!!
                     val allGovs = remember { iq.shaghl.shaghl.dev.data.ContentApi.governorateOptions() }
@@ -396,7 +426,8 @@ fun JobsTabScreen(
         }
     }
     // Post-a-job entry: employer and company accounts only (per the user's rule).
-    if (accountType == "employer" || accountType == "company") {
+    val noJobsAtAll = state.data?.isEmpty() == true
+    if ((accountType == "employer" || accountType == "company") && !noJobsAtAll) {
         ExtendedFloatingActionButton(
             onClick = onPostJob,
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
@@ -434,6 +465,38 @@ fun JobsTabScreen(
             }
         }
     }
+    }
+}
+
+/** No active jobs at all: centered briefcase, text, and (employer/company only) a post-first-job button. */
+@Composable
+internal fun JobsServerEmpty(strings: DemoStrings, canPost: Boolean, onPostJob: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Box(
+            modifier = Modifier.size(96.dp).clip(CircleShape).background(Color(0xFFE8F4FB)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                ShaghlIcons.Jobs,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(44.dp),
+            )
+        }
+        Spacer(Modifier.height(18.dp))
+        Text(
+            strings.jobsEmpty,
+            style = MaterialTheme.typography.titleLarge,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+        if (canPost) {
+            Spacer(Modifier.height(18.dp))
+            iq.shaghl.core.ui.ShaghlPrimaryButton(text = strings.postFirstJob, onClick = onPostJob)
+        }
     }
 }
 
@@ -519,8 +582,8 @@ internal fun JobCard(
                     )
                     Spacer(Modifier.width(10.dp))
                 }
-                if (job.salaryText != null) {
-                    Text(job.salaryText, style = MaterialTheme.typography.titleSmall)
+                salaryShown(job.salaryText, strings)?.let {
+                    Text(it, style = MaterialTheme.typography.titleSmall)
                 }
                 Spacer(Modifier.weight(1f))
                 JobTypeChip(strings, job.jobType)

@@ -32,6 +32,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import iq.shaghl.shaghl.dev.auth.AuthFlow
 import iq.shaghl.shaghl.dev.auth.AuthViewModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 
 class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
@@ -51,7 +54,20 @@ class MainActivity : ComponentActivity() {
         JobLink.parse(intent)?.let { JobLink.pendingJobId.value = it }
         enableEdgeToEdge()
         setContent {
-            var language by remember { mutableStateOf(ShaghlLanguage.Arabic) }
+            var language by remember { mutableStateOf(LanguagePrefs.load(this@MainActivity)) }
+            val fade = remember { androidx.compose.animation.core.Animatable(0f) }
+            val uiScope = androidx.compose.runtime.rememberCoroutineScope()
+            // Language switch: the screen fades to the surface colour, swaps language (text + RTL/LTR) at the
+            // peak, then fades back in. No restart; overlays and tab state are kept.
+            val changeLanguage: (ShaghlLanguage) -> Unit = { next ->
+                if (next != language) uiScope.launch {
+                    fade.animateTo(1f, androidx.compose.animation.core.tween(160))
+                    language = next
+                    LanguagePrefs.save(this@MainActivity, next)
+                    delay(60)
+                    fade.animateTo(0f, androidx.compose.animation.core.tween(240))
+                }
+            }
             var darkMode by remember { mutableStateOf(false) }
             var showSplash by remember { mutableStateOf(true) }
 
@@ -65,6 +81,7 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background,
                 ) {
+                    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
                     val authVm: AuthViewModel = viewModel()
                     val session by authVm.session.collectAsStateWithLifecycle()
                     val restored by authVm.restored.collectAsStateWithLifecycle()
@@ -84,7 +101,7 @@ class MainActivity : ComponentActivity() {
                     } else {
                         MainShell(
                             language = language,
-                            onLanguageChange = { language = it },
+                            onLanguageChange = changeLanguage,
                             darkMode = darkMode,
                             onDarkModeChange = { darkMode = it },
                             accountEmail = session!!.email,
@@ -93,6 +110,17 @@ class MainActivity : ComponentActivity() {
                             fetchAccountName = { authVm.fetchFullName() },
                             onSignOut = { authVm.signOut() },
                         )
+                    }
+                    if (fade.value > 0f) {
+                        androidx.compose.foundation.layout.Box(
+                            Modifier.fillMaxSize()
+                                .background(MaterialTheme.colorScheme.background.copy(alpha = fade.value))
+                                .clickable(
+                                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                                    indication = null,
+                                ) {},
+                        )
+                    }
                     }
                 }
             }
@@ -220,12 +248,7 @@ private fun MainShell(
                 language = language,
                 darkMode = darkMode,
                 onDarkModeChange = onDarkModeChange,
-                onLanguagePicked = { lang ->
-                    onLanguageChange(lang)
-                    overlay = null
-                    selectedTab = 0 // same rule as the profile tab: language switch returns Home
-                    visitCounter++
-                },
+                onLanguagePicked = { lang -> onLanguageChange(lang) }, // stay on Settings
                 onOpenNotifications = { overlay = "notifications" },
                 onOpenApplications = { overlay = "applications" },
                 onBack = close,
@@ -324,11 +347,7 @@ private fun MainShell(
                 4 -> ProfileTabScreen(
                     strings = strings,
                     language = language,
-                    onLanguageChange = { lang ->
-                        onLanguageChange(lang)
-                        selectedTab = 0 // user request: language switch returns to Home
-                        visitCounter++
-                    },
+                    onLanguageChange = {}, // language lives in Settings now
                     darkMode = darkMode,
                     onDarkModeChange = onDarkModeChange,
                     visitKey = visitCounter,

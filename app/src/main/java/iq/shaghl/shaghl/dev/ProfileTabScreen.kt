@@ -152,18 +152,6 @@ fun ProfileTabScreen(
 
         Spacer(Modifier.height(8.dp))
 
-        SettingsGroupLabel(strings.languageLabel)
-        ShaghlLanguage.entries.forEach { lang ->
-            SettingsRow(
-                title = lang.nativeName,
-                selected = lang == language,
-                onClick = {
-                    haptics.lightTap()
-                    onLanguageChange(lang)
-                },
-            )
-        }
-
         HorizontalDivider(
             modifier = Modifier.padding(vertical = 10.dp),
             thickness = 0.5.dp,

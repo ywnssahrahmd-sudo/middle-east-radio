@@ -130,7 +130,7 @@ private fun HomeTopBar(title: String) {
         Icon(ShaghlIcons.PaperplaneFill, contentDescription = null,
             tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.6.dp))
         Spacer(Modifier.width(18.dp))
-        Icon(ShaghlIcons.Bell, contentDescription = null,
+        Icon(ShaghlIcons.BellFill, contentDescription = null,
             tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.6.dp))
         Text(
             text = title,
@@ -142,7 +142,7 @@ private fun HomeTopBar(title: String) {
         Icon(ShaghlIcons.Search, contentDescription = null,
             tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.6.dp))
         Spacer(Modifier.width(18.dp))
-        Icon(ShaghlIcons.Gear, contentDescription = null,
+        Icon(ShaghlIcons.GearSolid, contentDescription = null,
             tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.6.dp))
     }
 }

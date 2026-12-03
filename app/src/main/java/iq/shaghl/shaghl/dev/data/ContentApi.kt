@@ -233,7 +233,8 @@ object ContentApi {
 
     fun updateJob(
         bearer: String, jobId: String, title: String, description: String, jobType: String,
-        governorateId: Int, areaId: Int?, salaryText: String?,
+        governorateId: Int, areaId: Int?, salaryText: String?, qualifications: String? = null,
+        writeQualifications: Boolean = false,
     ) {
         val body = JSONObject()
             .put("title", title.trim())
@@ -242,6 +243,9 @@ object ContentApi {
             .put("governorate_id", governorateId)
             .put("area_id", areaId ?: JSONObject.NULL)
             .put("salary_text", if (salaryText.isNullOrBlank()) JSONObject.NULL else salaryText.trim())
+        if (writeQualifications) {
+            body.put("qualifications", if (qualifications.isNullOrBlank()) JSONObject.NULL else qualifications.trim())
+        }
         write("PATCH", "/jobs?id=eq.$jobId", bearer, body)
     }
 
@@ -299,6 +303,7 @@ object ContentApi {
         governorateId: Int,
         areaId: Int?,
         salaryText: String?,
+        qualifications: String? = null,
     ) {
         val body = JSONObject()
             .put("posted_by", userId)
@@ -309,6 +314,7 @@ object ContentApi {
         if (areaId != null) body.put("area_id", areaId)
         if (companyId != null) body.put("company_id", companyId)
         if (!salaryText.isNullOrBlank()) body.put("salary_text", salaryText.trim())
+        if (!qualifications.isNullOrBlank()) body.put("qualifications", qualifications.trim())
         write("POST", "/jobs", bearer, body)
     }
 

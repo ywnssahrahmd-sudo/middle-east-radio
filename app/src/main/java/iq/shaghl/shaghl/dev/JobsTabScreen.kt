@@ -316,8 +316,18 @@ fun JobsTabScreen(
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                             keyboardActions = KeyboardActions(onSearch = {}),
                             trailingIcon = {
+                                if (query.isNotEmpty()) {
+                                androidx.compose.material3.IconButton(onClick = { query = "" }) {
+                                    Icon(
+                                        androidx.compose.material.icons.Icons.Filled.Close,
+                                        contentDescription = strings.clearSearchLabel,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            } else {
                                 Icon(ShaghlIcons.SearchPh, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            },
+                            }
+                        },
                             shape = RoundedCornerShape(14.dp),
                             colors = OutlinedTextFieldDefaults.colors(
                                 unfocusedContainerColor = MaterialTheme.colorScheme.background,
@@ -399,6 +409,12 @@ fun JobsTabScreen(
                                 onBrowseAll = { query = ""; typeFilter = null; govFilter = null; areaFilter = null; myOnly = false },
                             )
                         } else {
+                            Text(
+                                "${filtered.size} " + if (filtered.size == 1) strings.jobsAvailableOne else strings.jobsAvailableMany,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+                            )
                             PullToRefreshBox(
                                 isRefreshing = state.refreshing,
                                 onRefresh = { viewModel.loadJobs(token, refreshToken, refreshOnly = true) },

@@ -1,6 +1,7 @@
 package iq.shaghl.shaghl.dev
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -195,6 +196,30 @@ private fun JobInfoBox(label: String, value: String, modifier: Modifier = Modifi
     }
 }
 
+/** Success card (check circle, title, body, one button) used after applying and after posting. */
+@Composable
+internal fun SuccessDialog(title: String, body: String, okLabel: String, onOk: () -> Unit) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onOk,
+        icon = {
+            Box(
+                modifier = Modifier.size(56.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color(0xFFE8F4FB)),
+                contentAlignment = Alignment.Center,
+            ) {
+                androidx.compose.material3.Icon(
+                    androidx.compose.material.icons.Icons.Filled.Check, null,
+                    tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(30.dp),
+                )
+            }
+        },
+        title = { Text(title, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) },
+        text = { Text(body, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) },
+        confirmButton = {
+            ShaghlPrimaryButton(text = okLabel, modifier = Modifier.fillMaxWidth(), onClick = onOk)
+        },
+    )
+}
+
 /** التقديم — matches the mock: summary card, optional note, info line, send button. */
 @Composable
 fun ApplyJobOverlayScreen(
@@ -284,6 +309,7 @@ fun ApplyJobOverlayScreen(
                 )
             }
         }
+        if (sent) SuccessDialog(strings.applicationSent, strings.applicationSentBody, strings.okLabel, onDone)
         ShaghlPrimaryButton(
             text = when {
                 busy -> "..."

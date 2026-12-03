@@ -79,6 +79,8 @@ fun PostJobOverlayScreen(
     var jobType by remember { mutableStateOf(editJob?.jobType ?: "full_time") }
     var salary by remember { mutableStateOf((editJob?.salaryText ?: "").filter { it.isDigit() }) }
     var description by remember { mutableStateOf(editJob?.description ?: "") }
+    var requirements by remember { mutableStateOf(editJob?.qualifications ?: "") }
+    var showDone by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     // Selector fields never show the keyboard: drop focus from the title/company/salary field first.
@@ -225,6 +227,16 @@ fun PostJobOverlayScreen(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
             )
+            Spacer(Modifier.height(16.dp))
+            PostJobFieldLabel(strings.postJobRequirementsLabel)
+            OutlinedTextField(
+                value = requirements,
+                onValueChange = { requirements = it.take(2000) },
+                placeholder = { Text(strings.postJobRequirementsHint) },
+                minLines = 3,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+            )
             if (error != null) {
                 Spacer(Modifier.height(12.dp))
                 Text(
@@ -234,6 +246,9 @@ fun PostJobOverlayScreen(
                 )
             }
             Spacer(Modifier.height(20.dp))
+        }
+        if (showDone) SuccessDialog(strings.jobPostedTitle, strings.jobPostedBody, strings.okLabel) {
+            showDone = false; onSaved(); onBack()
         }
         ShaghlPrimaryButton(
             text = if (busy) "..." else if (editJob != null) strings.saveChanges else strings.postJobSubmit,
@@ -249,6 +264,7 @@ fun PostJobOverlayScreen(
                 scope.launch {
                     val res = if (editJob != null) viewModel.updateJob(
                         token, refreshToken, editJob.id, title, description, jobType, govId, areaId, salary,
+                        requirements, requirements.isNotBlank() || !editJob.qualifications.isNullOrBlank(),
                     ) else viewModel.postJob(
                         token, refreshToken, userId,
                         companyName = company,
@@ -258,9 +274,12 @@ fun PostJobOverlayScreen(
                         governorateId = govId,
                         areaId = areaId,
                         salaryText = salary,
+                        qualifications = requirements,
                     )
                     busy = false
-                    if (res.isSuccess) {
+                    if (res.isSuccess && editJob == null) {
+                        showDone = true
+                    } else if (res.isSuccess) {
                         onSaved()
                         onBack()
                     } else {

@@ -90,6 +90,7 @@ class ContentViewModel : ViewModel() {
         governorateId: Int,
         areaId: Int?,
         salaryText: String?,
+        qualifications: String? = null,
     ): Result<Unit> = try {
         withContext(Dispatchers.IO) {
             fetchWithRetry(token, refresh) { bearer ->
@@ -98,7 +99,7 @@ class ContentViewModel : ViewModel() {
                 try { ContentApi.acceptTerms(bearer) } catch (_: Exception) { }
                 val companyId = if (companyName.isBlank()) null
                     else ContentApi.findOrCreateCompany(bearer, userId, companyName)
-                ContentApi.postJob(bearer, userId, companyId, title, description, jobType, governorateId, areaId, salaryText)
+                ContentApi.postJob(bearer, userId, companyId, title, description, jobType, governorateId, areaId, salaryText, qualifications)
             }
         }
         loadJobs(token, refresh, refreshOnly = true)
@@ -108,11 +109,12 @@ class ContentViewModel : ViewModel() {
     suspend fun updateJob(
         token: suspend () -> String?, refresh: suspend () -> String?, jobId: String,
         title: String, description: String, jobType: String, governorateId: Int,
-        areaId: Int?, salaryText: String?,
+        areaId: Int?, salaryText: String?, qualifications: String? = null,
+        writeQualifications: Boolean = false,
     ): Result<Unit> = try {
         withContext(Dispatchers.IO) {
             fetchWithRetry(token, refresh) {
-                ContentApi.updateJob(it, jobId, title, description, jobType, governorateId, areaId, salaryText)
+                ContentApi.updateJob(it, jobId, title, description, jobType, governorateId, areaId, salaryText, qualifications, writeQualifications)
             }
         }
         loadJobs(token, refresh, refreshOnly = true)

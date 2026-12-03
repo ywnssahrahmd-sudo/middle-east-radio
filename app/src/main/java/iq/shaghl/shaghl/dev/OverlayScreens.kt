@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -69,7 +70,7 @@ private fun OverlayHeader(title: String, onBack: () -> Unit, trailing: (@Composa
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            modifier = Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onBack),
+            modifier = Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onBack),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -85,7 +86,7 @@ private fun OverlayHeader(title: String, onBack: () -> Unit, trailing: (@Composa
             modifier = Modifier.weight(1f),
             textAlign = TextAlign.Center,
         )
-        Box(modifier = Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+        Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
             trailing?.invoke()
         }
     }
@@ -106,7 +107,13 @@ fun SettingsOverlayScreen(
 ) {
     var langDialog by remember { mutableStateOf(false) }
     BackHandler(onBack = onBack)
-    Column(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Column(
+        modifier = modifier.fillMaxSize()
+            // Flutter parity: the pushed screens sit on the app's white scaffold, not the grouped grey.
+            .background(MaterialTheme.colorScheme.surface)
+            // The overlay branch skips the Scaffold, so it must take the system-bar insets itself.
+            .systemBarsPadding(),
+    ) {
         OverlayHeader(strings.settings, onBack)
         Spacer(Modifier.height(8.dp))
         SettingsSectionLabel(strings.accountSection)
@@ -229,7 +236,13 @@ fun SearchOverlayScreen(
     var query by remember { mutableStateOf("") }
     val state by viewModel.search.collectAsStateWithLifecycle()
 
-    Column(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Column(
+        modifier = modifier.fillMaxSize()
+            // Flutter parity: the pushed screens sit on the app's white scaffold, not the grouped grey.
+            .background(MaterialTheme.colorScheme.surface)
+            // The overlay branch skips the Scaffold, so it must take the system-bar insets itself.
+            .systemBarsPadding(),
+    ) {
         OverlayHeader(strings.search, onBack)
         Box(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
             androidx.compose.material3.OutlinedTextField(
@@ -254,7 +267,7 @@ fun SearchOverlayScreen(
             )
         }
         when {
-            state.busy -> ShimmerListCover(runKey = 1)
+            state.busy -> ShimmerListCover(runKey = 1, containerColor = MaterialTheme.colorScheme.surface)
             state.searched && state.profiles.isEmpty() && state.jobs.isEmpty() ->
                 ShaghlEmptyState(strings.noResults)
             else -> LazyColumn(
@@ -309,7 +322,13 @@ fun NotificationsOverlayScreen(
     var minShimmer by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) { delay(SHIMMER_SWEEP_MS.toLong()); minShimmer = false }
 
-    Column(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Column(
+        modifier = modifier.fillMaxSize()
+            // Flutter parity: the pushed screens sit on the app's white scaffold, not the grouped grey.
+            .background(MaterialTheme.colorScheme.surface)
+            // The overlay branch skips the Scaffold, so it must take the system-bar insets itself.
+            .systemBarsPadding(),
+    ) {
         OverlayHeader(
             strings.notifications,
             onBack,
@@ -326,7 +345,7 @@ fun NotificationsOverlayScreen(
         val loading = minShimmer || (state.data == null && !state.error)
         Crossfade(targetState = loading, animationSpec = tween(SHIMMER_CONTENT_FADE_IN_MS), label = "notif-cover") { isLoading ->
             when {
-                isLoading -> ShimmerListCover(runKey = 1)
+                isLoading -> ShimmerListCover(runKey = 1, containerColor = MaterialTheme.colorScheme.surface)
                 state.error -> ShaghlErrorState(strings.authErrorNetwork, strings.retryLabel,
                     onRetry = { viewModel.loadNotifications(token, refreshToken) })
                 state.data.isNullOrEmpty() -> ShaghlEmptyState(strings.noNotificationsYet)
@@ -399,12 +418,18 @@ fun ApplicationsOverlayScreen(
     var minShimmer by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) { delay(SHIMMER_SWEEP_MS.toLong()); minShimmer = false }
 
-    Column(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Column(
+        modifier = modifier.fillMaxSize()
+            // Flutter parity: the pushed screens sit on the app's white scaffold, not the grouped grey.
+            .background(MaterialTheme.colorScheme.surface)
+            // The overlay branch skips the Scaffold, so it must take the system-bar insets itself.
+            .systemBarsPadding(),
+    ) {
         OverlayHeader(strings.myApplications, onBack)
         val loading = minShimmer || (state.data == null && !state.error)
         Crossfade(targetState = loading, animationSpec = tween(SHIMMER_CONTENT_FADE_IN_MS), label = "apps-cover") { isLoading ->
             when {
-                isLoading -> ShimmerListCover(runKey = 1)
+                isLoading -> ShimmerListCover(runKey = 1, containerColor = MaterialTheme.colorScheme.surface)
                 state.error -> ShaghlErrorState(strings.authErrorNetwork, strings.retryLabel,
                     onRetry = { viewModel.loadApplications(token, refreshToken) })
                 state.data.isNullOrEmpty() -> ShaghlEmptyState(strings.noApplicationsYet)

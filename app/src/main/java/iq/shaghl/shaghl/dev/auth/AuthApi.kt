@@ -88,7 +88,19 @@ object AuthApi {
                 .put("password", password)
                 .put("data", JSONObject().put("full_name", fullName)),
         )
-        return if (json.has("access_token")) sessionFrom(json, email) else null
+        if (json.has("access_token")) return sessionFrom(json, email)
+        // gotrue repeated signup: HTTP 200, no session, and no email is actually sent.
+        // The user object comes back with an empty identities array (and on some
+        // gotrue versions code = user_repeated_signup). Treat it as already-registered
+        // instead of sending the user to a code screen for an email that never arrives.
+        val identities = json.optJSONArray("identities")
+            ?: json.optJSONObject("user")?.optJSONArray("identities")
+        if (json.optString("code") == "user_repeated_signup" ||
+            (identities != null && identities.length() == 0)
+        ) {
+            throw AuthException("email_already_registered", "repeated signup")
+        }
+        return null
     }
 
     fun verifySignupOtp(email: String, token: String): AuthSession {

@@ -125,12 +125,12 @@ fun SkeletonCardRow(progress: Float, modifier: Modifier = Modifier) {
  * with skeleton rows sweeping once. Starts below the toolbar.
  */
 @Composable
-fun ShimmerListCover(runKey: Any = Unit, rows: Int = 7, modifier: Modifier = Modifier) {
+fun ShimmerListCover(runKey: Any = Unit, rows: Int = 7, modifier: Modifier = Modifier, containerColor: Color? = null) {
     val progress = rememberOneShotShimmer(runKey)
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .background(containerColor ?: MaterialTheme.colorScheme.background),
     ) {
         Spacer(Modifier.height(8.dp))
         repeat(rows) { SkeletonCardRow(progress) }

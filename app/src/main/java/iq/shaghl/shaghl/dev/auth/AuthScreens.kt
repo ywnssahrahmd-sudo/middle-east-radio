@@ -6,6 +6,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,7 +17,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -31,6 +36,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -55,14 +61,15 @@ private sealed interface AuthRoute {
     data object Login : AuthRoute
     data object Signup : AuthRoute
     data object Forgot : AuthRoute
-    data class Otp(val email: String, val recovery: Boolean) : AuthRoute
-    data object NewPassword : AuthRoute
+    data class Otp(val email: String, val recovery: Boolean, val fromSignup: Boolean) : AuthRoute
+    data class NewPassword(val email: String) : AuthRoute
 }
 
 /** Maps a failure to a user-facing string; OtpRequired is handled by navigation, never here. */
 private fun authErrorText(t: Throwable, s: DemoStrings): String = when (t) {
     is AuthException -> when (t.code) {
         "invalid_grant", "invalid_credentials", "validation_failed", "bad_code_verifier" -> s.authErrorCreds
+        "email_already_registered", "user_already_exists", "email_exists" -> s.authErrorEmailRegistered
         else -> s.authErrorGeneric
     }
     is IOException -> s.authErrorNetwork
@@ -91,25 +98,33 @@ fun AuthFlow(vm: AuthViewModel, strings: DemoStrings) {
                 vm, strings, notice,
                 onSignup = { route = AuthRoute.Signup; notice = null },
                 onForgot = { route = AuthRoute.Forgot; notice = null },
-                onOtp = { email, recovery -> route = AuthRoute.Otp(email, recovery); notice = null },
+                onOtp = { email, recovery -> route = AuthRoute.Otp(email, recovery, fromSignup = false); notice = null },
                 onNoticeShown = { notice = null },
             )
             is AuthRoute.Signup -> SignupScreen(
                 vm, strings,
                 onLogin = { route = AuthRoute.Login },
-                onOtp = { email -> route = AuthRoute.Otp(email, recovery = false) },
+                onOtp = { email -> route = AuthRoute.Otp(email, recovery = false, fromSignup = true) },
             )
             is AuthRoute.Forgot -> ForgotScreen(
                 vm, strings,
                 onBack = { route = AuthRoute.Login },
-                onOtp = { email -> route = AuthRoute.Otp(email, recovery = true) },
+                onOtp = { email -> route = AuthRoute.Otp(email, recovery = true, fromSignup = false) },
             )
             is AuthRoute.Otp -> OtpScreen(
                 vm, strings, r.email, r.recovery,
-                onRecoveryVerified = { route = AuthRoute.NewPassword },
+                onBack = {
+                    route = when {
+                        r.recovery -> AuthRoute.Forgot
+                        r.fromSignup -> AuthRoute.Signup
+                        else -> AuthRoute.Login
+                    }
+                },
+                onRecoveryVerified = { route = AuthRoute.NewPassword(r.email) },
             )
             is AuthRoute.NewPassword -> NewPasswordScreen(
                 vm, strings,
+                onBack = { route = AuthRoute.Otp(r.email, recovery = true, fromSignup = false) },
                 onDone = {
                     notice = strings.authPasswordUpdated
                     route = AuthRoute.Login
@@ -120,7 +135,13 @@ fun AuthFlow(vm: AuthViewModel, strings: DemoStrings) {
 }
 
 @Composable
-private fun AuthScaffold(strings: DemoStrings, title: String, busy: Boolean, content: @Composable () -> Unit) {
+private fun AuthScaffold(
+    strings: DemoStrings,
+    title: String,
+    busy: Boolean,
+    onBack: (() -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -130,6 +151,22 @@ private fun AuthScaffold(strings: DemoStrings, title: String, busy: Boolean, con
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.height(56.dp))
+        if (onBack != null) {
+            // Same enlarged back affordance as the pushed screens: 48dp touch target, 28dp arrow.
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                Box(
+                    modifier = Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onBack),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(28.dp),
+                    )
+                }
+            }
+        }
         Image(
             painter = painterResource(R.drawable.shaghl_logo),
             contentDescription = null,
@@ -375,7 +412,7 @@ private fun ForgotScreen(vm: AuthViewModel, strings: DemoStrings, onBack: () -> 
     val scope = rememberCoroutineScope()
     var email by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
-    AuthScaffold(strings, strings.authForgotTitle, busy) {
+    AuthScaffold(strings, strings.authForgotTitle, busy, onBack = onBack) {
         ShaghlTextField(email, { email = it; error = null }, strings.authEmail, keyboardType = KeyboardType.Email)
         ErrorText(error)
         NetworkDetailLine(error, networkDetail, strings)
@@ -404,6 +441,7 @@ private fun ForgotScreen(vm: AuthViewModel, strings: DemoStrings, onBack: () -> 
 @Composable
 private fun OtpScreen(
     vm: AuthViewModel, strings: DemoStrings, email: String, recovery: Boolean,
+    onBack: () -> Unit,
     onRecoveryVerified: () -> Unit,
 ) {
     val busy by vm.busy.collectAsState()
@@ -415,7 +453,7 @@ private fun OtpScreen(
     LaunchedEffect(Unit) {
         while (resendIn > 0) { delay(1000); resendIn-- }
     }
-    AuthScaffold(strings, strings.authOtpTitle, busy) {
+    AuthScaffold(strings, strings.authOtpTitle, busy, onBack = onBack) {
         Text(strings.authOtpSentTo, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
         Text(email, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.fillMaxWidth().padding(top = 4.dp), textAlign = TextAlign.Center)
@@ -458,13 +496,13 @@ private fun OtpScreen(
 }
 
 @Composable
-private fun NewPasswordScreen(vm: AuthViewModel, strings: DemoStrings, onDone: () -> Unit) {
+private fun NewPasswordScreen(vm: AuthViewModel, strings: DemoStrings, onBack: () -> Unit, onDone: () -> Unit) {
     val busy by vm.busy.collectAsState()
     val networkDetail by vm.networkDetail.collectAsState()
     val scope = rememberCoroutineScope()
     var password by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
-    AuthScaffold(strings, strings.authNewPassword, busy) {
+    AuthScaffold(strings, strings.authNewPassword, busy, onBack = onBack) {
         ShaghlTextField(password, { password = it }, strings.authNewPassword, isPassword = true)
         ErrorText(error)
         NetworkDetailLine(error, networkDetail, strings)

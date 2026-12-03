@@ -26,10 +26,12 @@ object ShaghlTypography {
     )
 
     @OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+    // Headings: Almarai (user's pick, Google Fonts OFL), replacing Noto Kufi Arabic.
+    // Static weights: Bold covers 600/700, ExtraBold covers 900. Sizes/spacing unchanged.
     val KufiDisplay = FontFamily(
-        Font(R.font.noto_kufi_arabic, FontWeight.SemiBold, variationSettings = FontVariation.Settings(FontVariation.weight(600))),
-        Font(R.font.noto_kufi_arabic, FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(700))),
-        Font(R.font.noto_kufi_arabic, FontWeight.Black, variationSettings = FontVariation.Settings(FontVariation.weight(900))),
+        Font(R.font.almarai_bold, FontWeight.SemiBold),
+        Font(R.font.almarai_bold, FontWeight.Bold),
+        Font(R.font.almarai_extrabold, FontWeight.Black),
     )
 
     private val base = Typography()

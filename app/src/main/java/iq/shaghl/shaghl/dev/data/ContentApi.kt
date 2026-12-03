@@ -18,6 +18,14 @@ data class Job(
     val salaryText: String?,
     val jobType: String,
     val companyName: String?,
+    val governorateId: Int?,
+    val governorateNameAr: String?,
+    val governorateNameCkb: String?,
+    val governorateNameEn: String?,
+    val qualifications: String?,
+    val workHours: String?,
+    val experienceYears: Int?,
+    val skills: List<String>,
 )
 
 data class ProfileResult(
@@ -53,8 +61,33 @@ data class Post(
     val likedByMe: Boolean,
 )
 
+private fun parseJob(j: JSONObject): Job {
+    val gov = j.optJSONObject("governorates")
+    val skills = ArrayList<String>()
+    val rs = j.optJSONArray("required_skills")
+    if (rs != null) for (k in 0 until rs.length()) skills.add(rs.getString(k))
+    return Job(
+        id = j.getString("id"),
+        title = j.optString("title"),
+        description = j.optString("description"),
+        salaryText = j.optNullableString("salary_text"),
+        jobType = j.optString("job_type", "full_time"),
+        companyName = j.optJSONObject("companies")?.optNullableString("name"),
+        governorateId = if (j.has("governorate_id") && !j.isNull("governorate_id")) j.getInt("governorate_id") else null,
+        governorateNameAr = gov?.optNullableString("name_ar"),
+        governorateNameCkb = gov?.optNullableString("name_ckb"),
+        governorateNameEn = gov?.optNullableString("name_en"),
+        qualifications = j.optNullableString("qualifications"),
+        workHours = j.optNullableString("work_hours"),
+        experienceYears = if (j.has("required_experience_years") && !j.isNull("required_experience_years")) j.getInt("required_experience_years") else null,
+        skills = skills,
+    )
+}
+
 /** Read-side content API against Supabase PostgREST (mirrors Flutter JobService/PostService). */
 object ContentApi {
+    private const val JOB_SELECT = "*,companies(name),governorates(name_ar,name_ckb,name_en)"
+
     private val JSON = "application/json; charset=utf-8".toMediaType()
 
     private fun get(path: String, bearer: String): String {
@@ -98,23 +131,30 @@ object ContentApi {
 
     fun listJobs(bearer: String): List<Job> {
         val arr = JSONArray(
-            get("/jobs?is_active=eq.true&order=created_at.desc&limit=50&select=*,companies(name)", bearer)
+            get("/jobs?is_active=eq.true&order=created_at.desc&limit=100&select=\$JOB_SELECT", bearer)
         )
         val out = ArrayList<Job>()
-        for (i in 0 until arr.length()) {
-            val j = arr.getJSONObject(i)
-            out.add(
-                Job(
-                    id = j.getString("id"),
-                    title = j.optString("title"),
-                    description = j.optString("description"),
-                    salaryText = j.optNullableString("salary_text"),
-                    jobType = j.optString("job_type", "full_time"),
-                    companyName = j.optJSONObject("companies")?.optNullableString("name"),
-                )
-            )
-        }
+        for (i in 0 until arr.length()) out.add(parseJob(arr.getJSONObject(i)))
         return out
+    }
+
+    /** Ids of jobs the viewer already applied to (for the apply button state). */
+    fun myAppliedJobIds(bearer: String, userId: String): Set<String> {
+        val arr = JSONArray(
+            get("/applications?applicant_id=eq.\$userId&limit=200&select=job_id", bearer)
+        )
+        val out = HashSet<String>()
+        for (i in 0 until arr.length()) out.add(arr.getJSONObject(i).getString("job_id"))
+        return out
+    }
+
+    /** Mirrors Flutter ApplyJobScreen submit: one applications row; 409 = already applied. */
+    fun applyToJob(bearer: String, jobId: String, applicantId: String, coverMessage: String?) {
+        val body = JSONObject()
+            .put("job_id", jobId)
+            .put("applicant_id", applicantId)
+        if (!coverMessage.isNullOrBlank()) body.put("cover_message", coverMessage.trim())
+        write("POST", "/applications", bearer, body)
     }
 
     fun listPosts(bearer: String, userId: String): List<Post> {
@@ -167,24 +207,12 @@ object ContentApi {
         val arr = JSONArray(
             get(
                 "/jobs?is_active=eq.true&or=(title.ilike.*\$enc*,description.ilike.*\$enc*)" +
-                    "&order=created_at.desc&limit=30&select=*,companies(name)",
+                    "&order=created_at.desc&limit=30&select=\$JOB_SELECT",
                 bearer,
             )
         )
         val out = ArrayList<Job>()
-        for (i in 0 until arr.length()) {
-            val j = arr.getJSONObject(i)
-            out.add(
-                Job(
-                    id = j.getString("id"),
-                    title = j.optString("title"),
-                    description = j.optString("description"),
-                    salaryText = j.optNullableString("salary_text"),
-                    jobType = j.optString("job_type", "full_time"),
-                    companyName = j.optJSONObject("companies")?.optNullableString("name"),
-                )
-            )
-        }
+        for (i in 0 until arr.length()) out.add(parseJob(arr.getJSONObject(i)))
         return out
     }
 

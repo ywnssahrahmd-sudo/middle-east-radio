@@ -64,7 +64,7 @@ import kotlinx.coroutines.delay
 
 /** Header bar for pushed screens: back arrow at the start side, centered title. */
 @Composable
-private fun OverlayHeader(title: String, onBack: () -> Unit, trailing: (@Composable () -> Unit)? = null) {
+internal fun OverlayHeader(title: String, onBack: () -> Unit, trailing: (@Composable () -> Unit)? = null) {
     Row(
         modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -226,9 +226,11 @@ private fun SettingsTile(
 @Composable
 fun SearchOverlayScreen(
     strings: DemoStrings,
+    language: iq.shaghl.core.ui.ShaghlLanguage,
     viewModel: ContentViewModel,
     token: suspend () -> String?,
     refreshToken: suspend () -> String?,
+    onOpenJob: (iq.shaghl.shaghl.dev.data.Job) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -299,7 +301,9 @@ fun SearchOverlayScreen(
                         }
                     }
                 }
-                items(state.jobs, key = { "j" + it.id }) { job -> JobCard(job, strings) }
+                items(state.jobs, key = { "j" + it.id }) { job ->
+                    JobCard(job, strings, language, onClick = { onOpenJob(job) })
+                }
             }
         }
     }

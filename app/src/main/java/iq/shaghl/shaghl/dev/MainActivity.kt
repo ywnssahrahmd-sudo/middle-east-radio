@@ -120,9 +120,13 @@ private fun MainShell(
 ) {
     val strings = stringsFor(language)
     var overlay by remember { mutableStateOf<String?>(null) }
+    var detailJob by remember { mutableStateOf<iq.shaghl.shaghl.dev.data.Job?>(null) }
+    var applyForJob by remember { mutableStateOf<iq.shaghl.shaghl.dev.data.Job?>(null) }
     val contentVm: ContentViewModel = viewModel()
     val tokenProvider: suspend () -> String? = { authVm?.validAccessToken() }
     val tokenRefresher: suspend () -> String? = { authVm?.forceRefreshToken() }
+    val appliedJobIds by contentVm.appliedJobIds.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { contentVm.loadAppliedJobIds(tokenProvider, tokenRefresher, sessionUserId) }
     var selectedTab by remember { mutableIntStateOf(0) }
     val haze = remember { HazeState() }
     // Bump on every tab switch so list tabs replay their one-shot shimmer cover.
@@ -136,6 +140,33 @@ private fun MainShell(
         ShaghlTab(strings.tabProfile, ShaghlIcons.Profile, ShaghlIcons.ProfileFill, badgeDot = true, iconScale = 1.05f),
     )
 
+    if (applyForJob != null) {
+        androidx.activity.compose.BackHandler { applyForJob = null }
+        ApplyJobOverlayScreen(
+            strings = strings,
+            language = language,
+            job = applyForJob!!,
+            viewModel = contentVm,
+            userId = sessionUserId,
+            token = tokenProvider,
+            refreshToken = tokenRefresher,
+            onDone = { applyForJob = null; detailJob = null },
+            onBack = { applyForJob = null },
+        )
+        return
+    }
+    if (detailJob != null) {
+        androidx.activity.compose.BackHandler { detailJob = null }
+        JobDetailsOverlayScreen(
+            strings = strings,
+            language = language,
+            job = detailJob!!,
+            applied = appliedJobIds.contains(detailJob!!.id),
+            onApply = { applyForJob = detailJob },
+            onBack = { detailJob = null },
+        )
+        return
+    }
     if (overlay != null) {
         androidx.activity.compose.BackHandler { overlay = null }
         val ovl = overlay!!
@@ -159,9 +190,11 @@ private fun MainShell(
             )
             "search" -> SearchOverlayScreen(
                 strings = strings,
+                language = language,
                 viewModel = contentVm,
                 token = tokenProvider,
                 refreshToken = tokenRefresher,
+                onOpenJob = { detailJob = it },
                 onBack = close,
             )
             "notifications" -> NotificationsOverlayScreen(
@@ -212,10 +245,12 @@ private fun MainShell(
                 )
                 1 -> JobsTabScreen(
                     strings = strings,
+                    language = language,
                     visitKey = visitCounter,
                     viewModel = contentVm,
                     token = tokenProvider,
                     refreshToken = tokenRefresher,
+                    onOpenDetails = { detailJob = it },
                     modifier = Modifier.padding(padding),
                 )
                 2 -> PostsTabScreen(

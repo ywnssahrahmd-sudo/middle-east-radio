@@ -30,6 +30,41 @@ class ContentViewModel : ViewModel() {
     private val _jobs = MutableStateFlow(ListState<Job>())
     val jobs: StateFlow<ListState<Job>> = _jobs
 
+    /** Jobs the viewer already applied to; drives the apply button state. */
+    private val _appliedJobIds = MutableStateFlow<Set<String>>(emptySet())
+    val appliedJobIds: StateFlow<Set<String>> = _appliedJobIds
+
+    fun loadAppliedJobIds(token: suspend () -> String?, refresh: suspend () -> String?, userId: String) {
+        viewModelScope.launch {
+            try {
+                val ids = withContext(Dispatchers.IO) {
+                    fetchWithRetry(token, refresh) { ContentApi.myAppliedJobIds(it, userId) }
+                }
+                _appliedJobIds.value = ids
+            } catch (e: Exception) { /* keep the old set; the button just stays enabled */ }
+        }
+    }
+
+    /** Apply to a job. Returns failure("already_applied") on the unique-violation path. */
+    suspend fun applyToJob(
+        token: suspend () -> String?,
+        refresh: suspend () -> String?,
+        userId: String,
+        jobId: String,
+        coverMessage: String?,
+    ): Result<Unit> = try {
+        withContext(Dispatchers.IO) {
+            fetchWithRetry(token, refresh) { ContentApi.applyToJob(it, jobId, userId, coverMessage) }
+        }
+        _appliedJobIds.value = _appliedJobIds.value + jobId
+        Result.success(Unit)
+    } catch (e: HttpException) {
+        if (e.code == 409) {
+            _appliedJobIds.value = _appliedJobIds.value + jobId
+            Result.failure(Exception("already_applied"))
+        } else Result.failure(e)
+    } catch (e: Exception) { Result.failure(e) }
+
     private val _posts = MutableStateFlow(ListState<Post>())
     val posts: StateFlow<ListState<Post>> = _posts
 

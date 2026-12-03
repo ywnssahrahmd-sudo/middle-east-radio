@@ -58,10 +58,12 @@ class DesignScreenshotTest {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     JobsTabScreen(
                         strings = stringsFor(ShaghlLanguage.Arabic),
+                        language = ShaghlLanguage.Arabic,
                         visitKey = 1,
                         viewModel = ContentViewModel(),
                         token = { null },
                         refreshToken = { null },
+                        onOpenDetails = {},
                     )
                 }
             }

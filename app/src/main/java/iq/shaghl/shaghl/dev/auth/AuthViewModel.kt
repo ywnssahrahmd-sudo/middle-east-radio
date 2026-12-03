@@ -23,6 +23,14 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
     private val _restored = MutableStateFlow(false)
     val restored: StateFlow<Boolean> = _restored
 
+    /** Exception class + message of the last IOException, for on-screen diagnosis. */
+    private val _networkDetail = MutableStateFlow<String?>(null)
+    val networkDetail: StateFlow<String?> = _networkDetail
+
+    private fun noteNetwork(e: IOException) {
+        _networkDetail.value = e.javaClass.simpleName + ": " + (e.message ?: "?")
+    }
+
     /** Idempotent escape hatch so the splash gate can never wait forever. */
     fun markRestored() { _restored.value = true }
 
@@ -59,7 +67,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
     } catch (e: AuthException) {
         if (e.code == "email_not_confirmed") Result.failure(OtpRequired(email, recovery = false))
         else Result.failure(e)
-    } catch (e: IOException) { Result.failure(e) }
+    } catch (e: IOException) { noteNetwork(e); Result.failure(e) }
 
     /** Success with no session means: confirmation code sent -> OTP screen. */
     suspend fun signUp(name: String, email: String, password: String): Result<Unit> = try {
@@ -67,7 +75,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         if (s != null) { store.save(s); _session.value = s; Result.success(Unit) }
         else Result.failure(OtpRequired(email, recovery = false))
     } catch (e: AuthException) { Result.failure(e) }
-      catch (e: IOException) { Result.failure(e) }
+      catch (e: IOException) { noteNetwork(e); Result.failure(e) }
 
     suspend fun verifyOtp(email: String, token: String, recovery: Boolean): Result<Unit> = try {
         val s = run { if (recovery) AuthApi.verifyRecoveryOtp(email, token) else AuthApi.verifySignupOtp(email, token) }
@@ -78,7 +86,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
             store.save(s); _session.value = s; Result.success(Unit)
         }
     } catch (e: AuthException) { Result.failure(e) }
-      catch (e: IOException) { Result.failure(e) }
+      catch (e: IOException) { noteNetwork(e); Result.failure(e) }
 
     @Volatile private var pendingRecoveryToken: String? = null
 
@@ -86,13 +94,13 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         run { if (recovery) AuthApi.requestPasswordRecovery(email) else AuthApi.resendSignupOtp(email) }
         Result.success(Unit)
     } catch (e: AuthException) { Result.failure(e) }
-      catch (e: IOException) { Result.failure(e) }
+      catch (e: IOException) { noteNetwork(e); Result.failure(e) }
 
     suspend fun requestRecovery(email: String): Result<Unit> = try {
         run { AuthApi.requestPasswordRecovery(email) }
         Result.failure(OtpRequired(email, recovery = true))
     } catch (e: AuthException) { Result.failure(e) }
-      catch (e: IOException) { Result.failure(e) }
+      catch (e: IOException) { noteNetwork(e); Result.failure(e) }
 
     suspend fun updatePassword(newPassword: String): Result<Unit> = try {
         val t = pendingRecoveryToken ?: return Result.failure(AuthException("no_recovery", "no recovery session"))
@@ -100,13 +108,13 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         pendingRecoveryToken = null
         Result.success(Unit)
     } catch (e: AuthException) { Result.failure(e) }
-      catch (e: IOException) { Result.failure(e) }
+      catch (e: IOException) { noteNetwork(e); Result.failure(e) }
 
     suspend fun signInWithGoogle(idToken: String): Result<Unit> = try {
         val s = run { AuthApi.signInWithGoogleIdToken(idToken) }
         store.save(s); _session.value = s; Result.success(Unit)
     } catch (e: AuthException) { Result.failure(e) }
-      catch (e: IOException) { Result.failure(e) }
+      catch (e: IOException) { noteNetwork(e); Result.failure(e) }
 
     fun signOut() {
         val s = _session.value

@@ -63,6 +63,7 @@ data class DemoStrings(
     val authErrorName: String,
     val authPasswordUpdated: String,
     val accountSection: String,
+    val errorDetails: String,
 )
 
 fun stringsFor(language: ShaghlLanguage): DemoStrings = when (language) {
@@ -122,6 +123,7 @@ fun stringsFor(language: ShaghlLanguage): DemoStrings = when (language) {
         authErrorName = "أدخل الاسم الكامل",
         authPasswordUpdated = "حُدّثت كلمة المرور، سجّل الدخول الآن",
         accountSection = "الحساب",
+        errorDetails = "تفاصيل الخطأ",
     )
 
     ShaghlLanguage.Kurdish -> DemoStrings(
@@ -180,6 +182,7 @@ fun stringsFor(language: ShaghlLanguage): DemoStrings = when (language) {
         authErrorName = "ناوی تەواو بنووسە",
         authPasswordUpdated = "وشەی نهێنی نوێکرایەوە، ئێستا بچۆ ژوورەوە",
         accountSection = "هەژمار",
+        errorDetails = "وردەکارییەکانی هەڵە",
     )
 
     ShaghlLanguage.English -> DemoStrings(
@@ -238,5 +241,6 @@ fun stringsFor(language: ShaghlLanguage): DemoStrings = when (language) {
         authErrorName = "Enter your full name",
         authPasswordUpdated = "Password updated, sign in now",
         accountSection = "Account",
+        errorDetails = "Error details",
     )
 }

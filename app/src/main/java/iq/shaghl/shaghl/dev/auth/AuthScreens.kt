@@ -150,6 +150,39 @@ private fun AuthScaffold(strings: DemoStrings, title: String, busy: Boolean, con
 }
 
 @Composable
+private fun NetworkDetailLine(
+    error: String?,
+    networkDetail: String?,
+    strings: DemoStrings,
+) {
+    if (error == strings.authErrorNetwork && networkDetail != null) {
+        var show by remember { mutableStateOf(false) }
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = strings.errorDetails,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .clickable { show = !show }
+                    .padding(4.dp),
+            )
+            if (show) {
+                Text(
+                    text = networkDetail,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun ErrorText(text: String?) {
     // Fixed-height slot: the form must never jump/shake when an error appears or clears.
     androidx.compose.foundation.layout.Box(
@@ -222,6 +255,7 @@ private fun LoginScreen(
     onNoticeShown: () -> Unit,
 ) {
     val busy by vm.busy.collectAsState()
+    val networkDetail by vm.networkDetail.collectAsState()
     val scope = rememberCoroutineScope()
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -242,6 +276,7 @@ private fun LoginScreen(
         Spacer(Modifier.height(12.dp))
         ShaghlTextField(password, { password = it; error = null }, strings.authPassword, isPassword = true)
         ErrorText(error)
+        NetworkDetailLine(error, networkDetail, strings)
         Spacer(Modifier.height(18.dp))
         ShaghlPrimaryButton(
             text = strings.authLogin,
@@ -283,6 +318,7 @@ private fun LoginScreen(
 @Composable
 private fun SignupScreen(vm: AuthViewModel, strings: DemoStrings, onLogin: () -> Unit, onOtp: (String) -> Unit) {
     val busy by vm.busy.collectAsState()
+    val networkDetail by vm.networkDetail.collectAsState()
     val scope = rememberCoroutineScope()
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
@@ -296,6 +332,7 @@ private fun SignupScreen(vm: AuthViewModel, strings: DemoStrings, onLogin: () ->
         Spacer(Modifier.height(12.dp))
         ShaghlTextField(password, { password = it; error = null }, strings.authPassword, isPassword = true)
         ErrorText(error)
+        NetworkDetailLine(error, networkDetail, strings)
         Spacer(Modifier.height(18.dp))
         ShaghlPrimaryButton(
             text = strings.authSignup,
@@ -334,12 +371,14 @@ private fun SignupScreen(vm: AuthViewModel, strings: DemoStrings, onLogin: () ->
 @Composable
 private fun ForgotScreen(vm: AuthViewModel, strings: DemoStrings, onBack: () -> Unit, onOtp: (String) -> Unit) {
     val busy by vm.busy.collectAsState()
+    val networkDetail by vm.networkDetail.collectAsState()
     val scope = rememberCoroutineScope()
     var email by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     AuthScaffold(strings, strings.authForgotTitle, busy) {
         ShaghlTextField(email, { email = it; error = null }, strings.authEmail, keyboardType = KeyboardType.Email)
         ErrorText(error)
+        NetworkDetailLine(error, networkDetail, strings)
         Spacer(Modifier.height(18.dp))
         ShaghlPrimaryButton(
             text = strings.authSendCode,
@@ -368,6 +407,7 @@ private fun OtpScreen(
     onRecoveryVerified: () -> Unit,
 ) {
     val busy by vm.busy.collectAsState()
+    val networkDetail by vm.networkDetail.collectAsState()
     val scope = rememberCoroutineScope()
     var code by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
@@ -387,6 +427,7 @@ private fun OtpScreen(
             keyboardType = KeyboardType.NumberPassword,
         )
         ErrorText(error)
+        NetworkDetailLine(error, networkDetail, strings)
         Spacer(Modifier.height(18.dp))
         ShaghlPrimaryButton(
             text = strings.authVerify,
@@ -419,12 +460,14 @@ private fun OtpScreen(
 @Composable
 private fun NewPasswordScreen(vm: AuthViewModel, strings: DemoStrings, onDone: () -> Unit) {
     val busy by vm.busy.collectAsState()
+    val networkDetail by vm.networkDetail.collectAsState()
     val scope = rememberCoroutineScope()
     var password by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     AuthScaffold(strings, strings.authNewPassword, busy) {
         ShaghlTextField(password, { password = it }, strings.authNewPassword, isPassword = true)
         ErrorText(error)
+        NetworkDetailLine(error, networkDetail, strings)
         Spacer(Modifier.height(18.dp))
         ShaghlPrimaryButton(
             text = strings.authUpdatePassword,

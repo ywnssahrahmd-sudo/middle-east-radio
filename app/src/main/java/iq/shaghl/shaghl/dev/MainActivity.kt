@@ -178,7 +178,11 @@ private fun MainShell(
                 4 -> ProfileTabScreen(
                     strings = strings,
                     language = language,
-                    onLanguageChange = onLanguageChange,
+                    onLanguageChange = { lang ->
+                        onLanguageChange(lang)
+                        selectedTab = 0 // user request: language switch returns to Home
+                        visitCounter++
+                    },
                     darkMode = darkMode,
                     onDarkModeChange = onDarkModeChange,
                     visitKey = visitCounter,

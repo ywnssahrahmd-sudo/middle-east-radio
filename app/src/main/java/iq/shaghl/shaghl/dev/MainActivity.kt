@@ -34,6 +34,12 @@ import iq.shaghl.shaghl.dev.auth.AuthViewModel
 import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        JobLink.parse(intent)?.let { JobLink.pendingJobId.value = it }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Images (avatars, post media) load through the same resilient DNS client.
@@ -42,6 +48,7 @@ class MainActivity : ComponentActivity() {
                 .okHttpClient(iq.shaghl.shaghl.dev.net.ResilientHttp.client)
                 .build(),
         )
+        JobLink.parse(intent)?.let { JobLink.pendingJobId.value = it }
         enableEdgeToEdge()
         setContent {
             var language by remember { mutableStateOf(ShaghlLanguage.Arabic) }
@@ -128,8 +135,16 @@ private fun MainShell(
     var editJob by remember { mutableStateOf<iq.shaghl.shaghl.dev.data.Job?>(null) }
     var applyForJob by remember { mutableStateOf<iq.shaghl.shaghl.dev.data.Job?>(null) }
     val contentVm: ContentViewModel = viewModel()
+    val pendingJobId by JobLink.pendingJobId.collectAsStateWithLifecycle()
     val tokenProvider: suspend () -> String? = { authVm?.validAccessToken() }
     val tokenRefresher: suspend () -> String? = { authVm?.forceRefreshToken() }
+    LaunchedEffect(pendingJobId) {
+        val id = pendingJobId ?: return@LaunchedEffect
+        // Open the linked job: from the loaded list if present, else fetch it by id.
+        val job = contentVm.fetchJob(tokenProvider, tokenRefresher, id).getOrNull()
+        JobLink.pendingJobId.value = null
+        if (job != null) { overlay = null; editJob = null; applyForJob = null; detailJob = job }
+    }
     val appliedJobIds by contentVm.appliedJobIds.collectAsStateWithLifecycle()
     val accountType by contentVm.accountType.collectAsStateWithLifecycle()
     val accountTypeError by contentVm.accountTypeError.collectAsStateWithLifecycle()

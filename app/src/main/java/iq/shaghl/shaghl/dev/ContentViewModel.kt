@@ -119,6 +119,12 @@ class ContentViewModel : ViewModel() {
         Result.success(Unit)
     } catch (e: Exception) { Result.failure(e) }
 
+    suspend fun fetchJob(
+        token: suspend () -> String?, refresh: suspend () -> String?, jobId: String,
+    ): Result<iq.shaghl.shaghl.dev.data.Job?> = try {
+        Result.success(withContext(Dispatchers.IO) { fetchWithRetry(token, refresh) { ContentApi.getJob(it, jobId) } })
+    } catch (e: Exception) { Result.failure(e) }
+
     suspend fun deleteJob(
         token: suspend () -> String?, refresh: suspend () -> String?, jobId: String,
     ): Result<Unit> = try {

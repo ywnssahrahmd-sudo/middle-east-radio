@@ -241,6 +241,12 @@ object ContentApi {
         write("PATCH", "/jobs?id=eq.$jobId", bearer, body)
     }
 
+    /** One job by id (deep links); null when it doesn't exist or is hidden by RLS. */
+    fun getJob(bearer: String, jobId: String): Job? {
+        val arr = JSONArray(get("/jobs?id=eq.$jobId&select=$JOB_SELECT", bearer))
+        return if (arr.length() == 0) null else parseJob(arr.getJSONObject(0))
+    }
+
     fun deleteJob(bearer: String, jobId: String) = write("DELETE", "/jobs?id=eq.$jobId", bearer, null)
 
     fun reportJob(bearer: String, reporterId: String, jobId: String, reason: String) {

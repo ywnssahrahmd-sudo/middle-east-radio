@@ -225,15 +225,22 @@ fun JobDetailsOverlayScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             androidx.compose.material3.TextButton(onClick = {
+                clipboard.setText(androidx.compose.ui.text.AnnotatedString(JobLink.url(job.id)))
+                toast = strings.linkCopied
+            }) { Text(strings.copyLink) }
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            androidx.compose.material3.TextButton(onClick = {
                 val text = listOfNotNull(
                     job.title,
                     job.companyName,
                     listOfNotNull(job.governorateLabel(language), job.areaLabel(language)).joinToString("، ").ifBlank { null },
                     job.salaryText,
+                    JobLink.url(job.id),
                 ).joinToString("\n")
-                clipboard.setText(androidx.compose.ui.text.AnnotatedString(text))
-                toast = strings.linkCopied
-            }) { Text(strings.copyLink) }
+                val send = android.content.Intent(android.content.Intent.ACTION_SEND)
+                    .setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text)
+                ctx.startActivity(android.content.Intent.createChooser(send, null))
+            }) { Text(strings.shareJob) }
             if (isOwn) {
                 androidx.compose.material3.TextButton(onClick = onEdit) { Text(strings.editJob) }
                 androidx.compose.material3.TextButton(onClick = { confirmDelete = true }) {

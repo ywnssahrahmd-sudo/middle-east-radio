@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /**
  * Phase-1 static replica of the v62 home screen (from home_ar_light.png), so
@@ -72,14 +73,14 @@ fun HomeScreen(strings: DemoStrings, visitKey: Int, modifier: Modifier = Modifie
         Column(
             modifier = Modifier.verticalScroll(rememberScrollState()),
         ) {
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(12.dp))
         Text(
             text = strings.welcome,
-            style = MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.headlineSmall.copy(fontSize = 19.2.sp, letterSpacing = (-0.3).sp),
             modifier = Modifier.fillMaxWidth(),
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(4.dp))
         Text(
             text = strings.homeSubtitle,
             style = MaterialTheme.typography.bodyLarge,
@@ -87,7 +88,7 @@ fun HomeScreen(strings: DemoStrings, visitKey: Int, modifier: Modifier = Modifie
             modifier = Modifier.fillMaxWidth(),
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(16.dp))
 
         HomeActionCard(
             title = strings.homeCardSearchTitle,
@@ -95,21 +96,21 @@ fun HomeScreen(strings: DemoStrings, visitKey: Int, modifier: Modifier = Modifie
             icon = ShaghlIcons.Search,
             filled = true,
         )
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(12.dp))
         HomeActionCard(
             title = strings.homeCardPostTitle,
             subtitle = strings.homeCardPostSubtitle,
             icon = DemoIcons.Document,
             filled = true,
         )
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(12.dp))
         HomeActionCard(
             title = strings.homeCardCompaniesTitle,
             subtitle = strings.homeCardCompaniesSubtitle,
             icon = DemoIcons.Buildings,
             filled = false,
         )
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(16.dp))
         }
             }
         }
@@ -184,8 +185,8 @@ private fun HomeActionCard(
             modifier = Modifier.weight(1f).padding(horizontal = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(text = title, style = MaterialTheme.typography.headlineSmall, color = contentColor)
-            Spacer(Modifier.height(4.dp))
+            Text(text = title, style = MaterialTheme.typography.headlineSmall.copy(fontSize = 19.2.sp, letterSpacing = (-0.3).sp), color = contentColor)
+            Spacer(Modifier.height(2.dp))
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodyMedium,

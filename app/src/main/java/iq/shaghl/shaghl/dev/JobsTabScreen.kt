@@ -166,6 +166,13 @@ fun JobsTabScreen(
     var govFilter by remember { mutableStateOf<Int?>(null) }
     var areaFilter by remember { mutableStateOf<Int?>(null) }
     var myOnly by remember { mutableStateOf(false) }
+    var areaOptions by remember { mutableStateOf<List<iq.shaghl.shaghl.dev.data.Area>>(emptyList()) }
+    // Districts of the picked governorate (single-select row under the governorate row).
+    androidx.compose.runtime.LaunchedEffect(govFilter) {
+        val g = govFilter
+        areaOptions = emptyList()
+        if (g != null) viewModel.loadAreas(token, refreshToken, g).onSuccess { if (govFilter == g) areaOptions = it }
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
     Column(
@@ -195,8 +202,12 @@ fun JobsTabScreen(
                 state.data.isNullOrEmpty() -> ShaghlEmptyState(strings.jobsEmpty)
                 else -> {
                     val all = state.data!!
-                    val govs = all.mapNotNull { j -> j.governorateId?.let { it to j.governorateLabel(language) } }
-                        .distinctBy { it.first }
+                    val allGovs = remember { iq.shaghl.shaghl.dev.data.ContentApi.governorateOptions() }
+                    fun govName(n: Triple<String, String, String>) = when (language) {
+                        ShaghlLanguage.Arabic -> n.first
+                        ShaghlLanguage.Kurdish -> n.second
+                        ShaghlLanguage.English -> n.third
+                    }
                     val filtered = all.filter { j ->
                         (typeFilter == null || j.jobType == typeFilter) &&
                             (govFilter == null || j.governorateId == govFilter) &&
@@ -247,44 +258,44 @@ fun JobsTabScreen(
                                 }
                             }
                         }
-                        if (govs.size > 1) {
+                        // Governorate row: all 19, single-select.
+                        Spacer(Modifier.height(8.dp))
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            item {
+                                SelectableChip(strings.filterAll, govFilter == null) {
+                                    govFilter = null; areaFilter = null
+                                }
+                            }
+                            items(allGovs) { (id, names) ->
+                                SelectableChip(govName(names), govFilter == id) {
+                                    val next = if (govFilter == id) null else id
+                                    govFilter = next
+                                    areaFilter = null // district list changes with the governorate
+                                }
+                            }
+                        }
+                        // District (qadha) row: shown under a picked governorate, from the areas table.
+                        if (govFilter != null && areaOptions.isNotEmpty()) {
                             Spacer(Modifier.height(8.dp))
                             LazyRow(
                                 contentPadding = PaddingValues(horizontal = 16.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 item {
-                                    SelectableChip(strings.filterAll, govFilter == null) {
-                                        govFilter = null; areaFilter = null
-                                    }
+                                    SelectableChip(strings.filterAll, areaFilter == null) { areaFilter = null }
                                 }
-                                items(govs) { (id, name) ->
-                                    SelectableChip(name ?: "", govFilter == id) {
-                                        val next = if (govFilter == id) null else id
-                                        govFilter = next
-                                        if (next == null) areaFilter = null
-                                    }
-                                }
-                            }
-                            // قضاء row: only under a picked governorate, from jobs that have a district.
-                            val areasOfGov = all
-                                .filter { it.governorateId == govFilter && it.areaId != null }
-                                .mapNotNull { j -> j.areaId?.let { it to j.areaLabel(language) } }
-                                .distinctBy { it.first }
-                            if (govFilter != null && areasOfGov.size > 1) {
-                                Spacer(Modifier.height(8.dp))
-                                LazyRow(
-                                    contentPadding = PaddingValues(horizontal = 16.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    item {
-                                        SelectableChip(strings.filterAll, areaFilter == null) { areaFilter = null }
-                                    }
-                                    items(areasOfGov) { (id, name) ->
-                                        SelectableChip(name ?: "", areaFilter == id) {
-                                            areaFilter = if (areaFilter == id) null else id
-                                        }
-                                    }
+                                items(areaOptions) { a ->
+                                    SelectableChip(
+                                        when (language) {
+                                            ShaghlLanguage.Arabic -> a.nameAr
+                                            ShaghlLanguage.Kurdish -> a.nameCkb ?: a.nameAr
+                                            ShaghlLanguage.English -> a.nameEn ?: a.nameAr
+                                        },
+                                        areaFilter == a.id,
+                                    ) { areaFilter = if (areaFilter == a.id) null else a.id }
                                 }
                             }
                         }

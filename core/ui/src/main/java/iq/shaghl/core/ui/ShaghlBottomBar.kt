@@ -54,10 +54,10 @@ import dev.chrisbanes.haze.hazeEffect
  */
 @Immutable
 data class ShaghlNavBarStyle(
-    val height: Dp = 64.dp,
+    val height: Dp = 68.dp,
     val sideMargin: Dp = 16.dp,
     val bottomMargin: Dp = 8.dp,
-    val radius: Dp = 32.dp,
+    val radius: Dp = 34.dp,
     val glassTint: Color = Color(0x7528302E),   // rgba(40,48,46,.46) over the blur
     val fallbackTint: Color = Color(0xE61C2220),  // API < 31: no blur, a denser tint
     val blur: Dp = 28.dp,
@@ -67,7 +67,7 @@ data class ShaghlNavBarStyle(
     val lens: Color = Color(0x1AFFFFFF),
     val lensRim: Color = Color(0x47FFFFFF),
     val lensWidth: Dp = 56.dp,
-    val lensHeight: Dp = 48.dp,
+    val lensHeight: Dp = 52.dp,
     val iconSize: Dp = 26.dp,
     val selected: Color = ShaghlColors.BlueDark, // Shaghl brand blue, readable on dark glass
     val unselected: Color = Color(0xFFB7BCC5),
@@ -159,7 +159,7 @@ fun ShaghlBottomBar(
                             tab.badgeCount > 0 -> Box(
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
-                                    .offset(x = 10.dp, y = (-5).dp)
+                                    .offset(x = 4.dp, y = 0.dp)
                                     .height(16.dp)
                                     .wrapContentSize()
                                     .clip(CircleShape)
@@ -177,7 +177,7 @@ fun ShaghlBottomBar(
                             tab.badgeDot -> Box(
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
-                                    .offset(x = 3.dp, y = (-1).dp)
+                                    .offset(x = 1.dp, y = 1.dp)
                                     .size(7.dp)
                                     .clip(CircleShape)
                                     .background(ShaghlColors.BadgeRed),

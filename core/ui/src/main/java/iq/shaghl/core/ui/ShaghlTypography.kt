@@ -26,12 +26,12 @@ object ShaghlTypography {
     )
 
     @OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
-    // Headings: Almarai (user's pick, Google Fonts OFL), replacing Noto Kufi Arabic.
-    // Static weights: Bold covers 600/700, ExtraBold covers 900. Sizes/spacing unchanged.
+    // Headings: IBM Plex Arabic too (user's call, Dec 3 9:11 PM, replacing Almarai).
+    // Name kept so every heading style still points at it; weights map to Plex SemiBold/Bold.
     val KufiDisplay = FontFamily(
-        Font(R.font.almarai_bold, FontWeight.SemiBold),
-        Font(R.font.almarai_bold, FontWeight.Bold),
-        Font(R.font.almarai_extrabold, FontWeight.Black),
+        Font(R.font.plex_arabic_semibold, FontWeight.SemiBold),
+        Font(R.font.plex_arabic_bold, FontWeight.Bold),
+        Font(R.font.plex_arabic_bold, FontWeight.Black),
     )
 
     private val base = Typography()

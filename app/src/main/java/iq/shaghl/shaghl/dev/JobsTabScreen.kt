@@ -239,9 +239,8 @@ internal fun salaryShown(raw: String?, strings: DemoStrings): String? {
 @Composable
 internal fun PosterName(name: String?) {
     if (name.isNullOrBlank()) return
-    // Cover in the light-blue identity tint: min width 3 cm (~113dp), grows with the name,
-    // wraps to a second line at the card edge instead of clipping.
     // 4b: label "اسم الناشر:" + the name in a small rounded rectangle (not a pill).
+    // 4c: the rectangle wraps the name text only; no fixed or minimum width.
     Row(modifier = Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
             "اسم الناشر:",
@@ -252,14 +251,13 @@ internal fun PosterName(name: String?) {
         Surface(
             shape = RoundedCornerShape(8.dp),
             color = Color(0xFFE8F4FB),
-            modifier = Modifier.widthIn(min = 88.dp),
         ) {
             Text(
                 name,
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 16.sp, lineHeight = 24.sp),
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 16.sp, lineHeight = 20.sp),
                 color = MaterialTheme.colorScheme.primary,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 0.dp),
             )
         }
     }

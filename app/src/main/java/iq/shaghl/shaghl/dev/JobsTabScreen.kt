@@ -246,15 +246,11 @@ fun JobsTabScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             item {
-                                SelectableChip(strings.filterAll, typeFilter == null && !myOnly) { typeFilter = null; myOnly = false }
-                            }
-                            if (viewerId.isNotEmpty() && all.any { it.postedBy == viewerId }) {
-                                item { SelectableChip(strings.myJobsFilter, myOnly) { myOnly = !myOnly; typeFilter = null } }
+                                SelectableChip(strings.filterAll, typeFilter == null) { typeFilter = null }
                             }
                             items(listOf("full_time", "part_time", "daily", "temporary", "internship", "remote")) { t ->
                                 SelectableChip(jobTypeLabel(strings, t), typeFilter == t) {
                                     typeFilter = if (typeFilter == t) null else t
-                                    myOnly = false
                                 }
                             }
                         }
@@ -297,6 +293,16 @@ fun JobsTabScreen(
                                         areaFilter == a.id,
                                     ) { areaFilter = if (areaFilter == a.id) null else a.id }
                                 }
+                            }
+                        }
+                        // "My jobs": its own last row, only for accounts that have posted jobs.
+                        if (viewerId.isNotEmpty() && all.any { it.postedBy == viewerId }) {
+                            Spacer(Modifier.height(8.dp))
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                item { SelectableChip(strings.myJobsFilter, myOnly) { myOnly = !myOnly } }
                             }
                         }
                         Spacer(Modifier.height(6.dp))

@@ -29,6 +29,13 @@ private val LightScheme = lightColorScheme(
     outline = ShaghlColors.LightOutline,
     outlineVariant = ShaghlColors.LightSeparator,
     surfaceTint = androidx.compose.ui.graphics.Color.Transparent, // flat: no tint
+    // M3 default container roles are lavender; menus, dialogs, sheets and the refresh
+    // indicator read these, so pin them to the app's light blue.
+    surfaceContainerLowest = androidx.compose.ui.graphics.Color.White,
+    surfaceContainerLow = androidx.compose.ui.graphics.Color(0xFFF0F7FC),
+    surfaceContainer = androidx.compose.ui.graphics.Color(0xFFE8F4FB),
+    surfaceContainerHigh = androidx.compose.ui.graphics.Color(0xFFE8F4FB),
+    surfaceContainerHighest = ShaghlColors.LightSelectedPill,
 )
 
 private val DarkScheme = darkColorScheme(
@@ -52,6 +59,11 @@ private val DarkScheme = darkColorScheme(
     outline = ShaghlColors.DarkOutline,
     outlineVariant = ShaghlColors.DarkSeparator,
     surfaceTint = androidx.compose.ui.graphics.Color.Transparent,
+    surfaceContainerLowest = ShaghlColors.DarkBackground,
+    surfaceContainerLow = ShaghlColors.DarkSurface,
+    surfaceContainer = androidx.compose.ui.graphics.Color(0xFF14283A),
+    surfaceContainerHigh = androidx.compose.ui.graphics.Color(0xFF14283A),
+    surfaceContainerHighest = ShaghlColors.DarkSelectedPill,
 )
 
 /**

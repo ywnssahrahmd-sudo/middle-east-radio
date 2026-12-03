@@ -125,6 +125,7 @@ private fun MainShell(
     val strings = stringsFor(language)
     var overlay by remember { mutableStateOf<String?>(null) }
     var detailJob by remember { mutableStateOf<iq.shaghl.shaghl.dev.data.Job?>(null) }
+    var editJob by remember { mutableStateOf<iq.shaghl.shaghl.dev.data.Job?>(null) }
     var applyForJob by remember { mutableStateOf<iq.shaghl.shaghl.dev.data.Job?>(null) }
     val contentVm: ContentViewModel = viewModel()
     val tokenProvider: suspend () -> String? = { authVm?.validAccessToken() }
@@ -162,6 +163,20 @@ private fun MainShell(
         )
         return
     }
+    if (editJob != null) {
+        PostJobOverlayScreen(
+            strings = strings,
+            language = language,
+            viewModel = contentVm,
+            userId = sessionUserId,
+            token = tokenProvider,
+            refreshToken = tokenRefresher,
+            onBack = { editJob = null },
+            editJob = editJob,
+            onSaved = { detailJob = null },
+        )
+        return
+    }
     if (detailJob != null) {
         androidx.activity.compose.BackHandler { detailJob = null }
         JobDetailsOverlayScreen(
@@ -169,8 +184,14 @@ private fun MainShell(
             language = language,
             job = detailJob!!,
             applied = appliedJobIds.contains(detailJob!!.id),
+            viewerId = sessionUserId,
             onApply = { applyForJob = detailJob },
             onBack = { detailJob = null },
+            viewModel = contentVm,
+            token = tokenProvider,
+            refreshToken = tokenRefresher,
+            onEdit = { editJob = detailJob },
+            onDeleted = { detailJob = null },
         )
         return
     }
@@ -271,6 +292,7 @@ private fun MainShell(
                     accountTypeError = accountTypeError,
                     onRetryAccountType = { contentVm.loadAccountType(tokenProvider, tokenRefresher, sessionUserId) },
                     onPostJob = { overlay = "postJob" },
+                    viewerId = sessionUserId,
                     modifier = Modifier.padding(padding),
                 )
                 2 -> PostsTabScreen(

@@ -88,6 +88,7 @@ class ContentViewModel : ViewModel() {
         description: String,
         jobType: String,
         governorateId: Int,
+        areaId: Int?,
         salaryText: String?,
     ): Result<Unit> = try {
         withContext(Dispatchers.IO) {
@@ -97,11 +98,56 @@ class ContentViewModel : ViewModel() {
                 try { ContentApi.acceptTerms(bearer) } catch (_: Exception) { }
                 val companyId = if (companyName.isBlank()) null
                     else ContentApi.findOrCreateCompany(bearer, userId, companyName)
-                ContentApi.postJob(bearer, userId, companyId, title, description, jobType, governorateId, salaryText)
+                ContentApi.postJob(bearer, userId, companyId, title, description, jobType, governorateId, areaId, salaryText)
             }
         }
         loadJobs(token, refresh, refreshOnly = true)
         Result.success(Unit)
+    } catch (e: Exception) { Result.failure(e) }
+
+    suspend fun updateJob(
+        token: suspend () -> String?, refresh: suspend () -> String?, jobId: String,
+        title: String, description: String, jobType: String, governorateId: Int,
+        areaId: Int?, salaryText: String?,
+    ): Result<Unit> = try {
+        withContext(Dispatchers.IO) {
+            fetchWithRetry(token, refresh) {
+                ContentApi.updateJob(it, jobId, title, description, jobType, governorateId, areaId, salaryText)
+            }
+        }
+        loadJobs(token, refresh, refreshOnly = true)
+        Result.success(Unit)
+    } catch (e: Exception) { Result.failure(e) }
+
+    suspend fun deleteJob(
+        token: suspend () -> String?, refresh: suspend () -> String?, jobId: String,
+    ): Result<Unit> = try {
+        withContext(Dispatchers.IO) { fetchWithRetry(token, refresh) { ContentApi.deleteJob(it, jobId) } }
+        loadJobs(token, refresh, refreshOnly = true)
+        Result.success(Unit)
+    } catch (e: Exception) { Result.failure(e) }
+
+    suspend fun reportJob(
+        token: suspend () -> String?, refresh: suspend () -> String?,
+        userId: String, jobId: String, reason: String,
+    ): Result<Unit> = try {
+        withContext(Dispatchers.IO) {
+            fetchWithRetry(token, refresh) { ContentApi.reportJob(it, userId, jobId, reason) }
+        }
+        Result.success(Unit)
+    } catch (e: Exception) { Result.failure(e) }
+
+    /** Districts (أقضية) of one governorate, for the post-a-job form. */
+    suspend fun loadAreas(
+        token: suspend () -> String?,
+        refresh: suspend () -> String?,
+        governorateId: Int,
+    ): Result<List<iq.shaghl.shaghl.dev.data.Area>> = try {
+        Result.success(
+            withContext(Dispatchers.IO) {
+                fetchWithRetry(token, refresh) { ContentApi.listAreas(it, governorateId) }
+            }
+        )
     } catch (e: Exception) { Result.failure(e) }
 
     fun loadAppliedJobIds(token: suspend () -> String?, refresh: suspend () -> String?, userId: String) {

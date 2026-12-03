@@ -26,6 +26,19 @@ data class Job(
     val workHours: String?,
     val experienceYears: Int?,
     val skills: List<String>,
+    val postedBy: String? = null,
+    val areaId: Int? = null,
+    val areaNameAr: String? = null,
+    val areaNameCkb: String? = null,
+    val areaNameEn: String? = null,
+)
+
+/** One قضاء (district) row from /areas. */
+data class Area(
+    val id: Int,
+    val nameAr: String,
+    val nameCkb: String?,
+    val nameEn: String?,
 )
 
 data class ProfileResult(
@@ -106,12 +119,17 @@ private fun parseJob(j: JSONObject): Job {
         workHours = j.optNullableString("work_hours"),
         experienceYears = if (j.has("required_experience_years") && !j.isNull("required_experience_years")) j.getInt("required_experience_years") else null,
         skills = skills,
+        postedBy = j.optNullableString("posted_by"),
+        areaId = if (j.has("area_id") && !j.isNull("area_id")) j.getInt("area_id") else null,
+        areaNameAr = j.optJSONObject("areas")?.optNullableString("name_ar"),
+        areaNameCkb = j.optJSONObject("areas")?.optNullableString("name_ckb"),
+        areaNameEn = j.optJSONObject("areas")?.optNullableString("name_en"),
     )
 }
 
 /** Read-side content API against Supabase PostgREST (mirrors Flutter JobService/PostService). */
 object ContentApi {
-    private const val JOB_SELECT = "*,companies(name)"
+    private const val JOB_SELECT = "*,companies(name),areas(name_ar,name_ckb,name_en)"
 
     private val JSON = "application/json; charset=utf-8".toMediaType()
 
@@ -209,6 +227,42 @@ object ContentApi {
         write("POST", "/rpc/accept_terms", bearer, JSONObject())
     }
 
+    fun updateJob(
+        bearer: String, jobId: String, title: String, description: String, jobType: String,
+        governorateId: Int, areaId: Int?, salaryText: String?,
+    ) {
+        val body = JSONObject()
+            .put("title", title.trim())
+            .put("description", description.trim())
+            .put("job_type", jobType)
+            .put("governorate_id", governorateId)
+            .put("area_id", areaId ?: JSONObject.NULL)
+            .put("salary_text", if (salaryText.isNullOrBlank()) JSONObject.NULL else salaryText.trim())
+        write("PATCH", "/jobs?id=eq.$jobId", bearer, body)
+    }
+
+    fun deleteJob(bearer: String, jobId: String) = write("DELETE", "/jobs?id=eq.$jobId", bearer, null)
+
+    fun reportJob(bearer: String, reporterId: String, jobId: String, reason: String) {
+        val body = JSONObject()
+            .put("reporter_id", reporterId).put("target", "job")
+            .put("target_id", jobId).put("reason", reason.trim())
+        write("POST", "/reports", bearer, body)
+    }
+
+    /** Districts (أقضية) of one governorate, Arabic-name order. */
+    fun listAreas(bearer: String, governorateId: Int): List<Area> {
+        val arr = JSONArray(
+            get("/areas?governorate_id=eq.$governorateId&select=id,name_ar,name_ckb,name_en&order=name_ar", bearer)
+        )
+        val out = ArrayList<Area>()
+        for (i in 0 until arr.length()) {
+            val a = arr.getJSONObject(i)
+            out.add(Area(a.getInt("id"), a.getString("name_ar"), a.optNullableString("name_ckb"), a.optNullableString("name_en")))
+        }
+        return out
+    }
+
     /** The employer's own company row, created on first use (companies_insert: auth.uid()=owner_id). */
     fun findOrCreateCompany(bearer: String, ownerId: String, name: String): String {
         val enc = java.net.URLEncoder.encode(name.trim(), "UTF-8").replace("+", "%20")
@@ -233,6 +287,7 @@ object ContentApi {
         description: String,
         jobType: String,
         governorateId: Int,
+        areaId: Int?,
         salaryText: String?,
     ) {
         val body = JSONObject()
@@ -241,6 +296,7 @@ object ContentApi {
             .put("description", description.trim())
             .put("job_type", jobType)
             .put("governorate_id", governorateId)
+        if (areaId != null) body.put("area_id", areaId)
         if (companyId != null) body.put("company_id", companyId)
         if (!salaryText.isNullOrBlank()) body.put("salary_text", salaryText.trim())
         write("POST", "/jobs", bearer, body)

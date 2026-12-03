@@ -121,6 +121,7 @@ fun JobsTabScreen(
     accountTypeError: String?,
     onRetryAccountType: () -> Unit,
     onPostJob: () -> Unit,
+    viewerId: String = "",
     modifier: Modifier = Modifier,
 ) {
     var minShimmer by remember(visitKey) { mutableStateOf(true) }
@@ -134,6 +135,8 @@ fun JobsTabScreen(
     var query by remember { mutableStateOf("") }
     var typeFilter by remember { mutableStateOf<String?>(null) }
     var govFilter by remember { mutableStateOf<Int?>(null) }
+    var areaFilter by remember { mutableStateOf<Int?>(null) }
+    var myOnly by remember { mutableStateOf(false) }
 
     Box(modifier = modifier.fillMaxSize()) {
     Column(
@@ -168,6 +171,8 @@ fun JobsTabScreen(
                     val filtered = all.filter { j ->
                         (typeFilter == null || j.jobType == typeFilter) &&
                             (govFilter == null || j.governorateId == govFilter) &&
+                            (areaFilter == null || j.areaId == areaFilter) &&
+                            (!myOnly || j.postedBy == viewerId) &&
                             (
                                 query.isBlank() ||
                                     j.title.contains(query, ignoreCase = true) ||
@@ -201,10 +206,13 @@ fun JobsTabScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             item {
-                                JobsFilterChip(strings.filterAll, typeFilter == null) { typeFilter = null }
+                                SelectableChip(strings.filterAll, typeFilter == null) { typeFilter = null }
+                            }
+                            if (viewerId.isNotEmpty() && all.any { it.postedBy == viewerId }) {
+                                item { SelectableChip(strings.myJobsFilter, myOnly) { myOnly = !myOnly } }
                             }
                             items(listOf("full_time", "part_time", "daily", "temporary", "internship", "remote")) { t ->
-                                JobsFilterChip(jobTypeLabel(strings, t), typeFilter == t) {
+                                SelectableChip(jobTypeLabel(strings, t), typeFilter == t) {
                                     typeFilter = if (typeFilter == t) null else t
                                 }
                             }
@@ -216,11 +224,36 @@ fun JobsTabScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 item {
-                                    JobsFilterChip(strings.filterAll, govFilter == null) { govFilter = null }
+                                    SelectableChip(strings.filterAll, govFilter == null) {
+                                        govFilter = null; areaFilter = null
+                                    }
                                 }
                                 items(govs) { (id, name) ->
-                                    JobsFilterChip(name ?: "", govFilter == id) {
-                                        govFilter = if (govFilter == id) null else id
+                                    SelectableChip(name ?: "", govFilter == id) {
+                                        val next = if (govFilter == id) null else id
+                                        govFilter = next
+                                        if (next == null) areaFilter = null
+                                    }
+                                }
+                            }
+                            // قضاء row: only under a picked governorate, from jobs that have a district.
+                            val areasOfGov = all
+                                .filter { it.governorateId == govFilter && it.areaId != null }
+                                .mapNotNull { j -> j.areaId?.let { it to j.areaLabel(language) } }
+                                .distinctBy { it.first }
+                            if (govFilter != null && areasOfGov.size > 1) {
+                                Spacer(Modifier.height(8.dp))
+                                LazyRow(
+                                    contentPadding = PaddingValues(horizontal = 16.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    item {
+                                        SelectableChip(strings.filterAll, areaFilter == null) { areaFilter = null }
+                                    }
+                                    items(areasOfGov) { (id, name) ->
+                                        SelectableChip(name ?: "", areaFilter == id) {
+                                            areaFilter = if (areaFilter == id) null else id
+                                        }
                                     }
                                 }
                             }
@@ -229,7 +262,7 @@ fun JobsTabScreen(
                         if (filtered.isEmpty()) {
                             JobsEmptyFiltered(
                                 strings = strings,
-                                onBrowseAll = { query = ""; typeFilter = null; govFilter = null },
+                                onBrowseAll = { query = ""; typeFilter = null; govFilter = null; areaFilter = null; myOnly = false },
                             )
                         } else {
                             PullToRefreshBox(
@@ -294,22 +327,6 @@ fun JobsTabScreen(
     }
 }
 
-@Composable
-private fun JobsFilterChip(text: String, selected: Boolean, onClick: () -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.background,
-        modifier = Modifier.clickable(onClick = onClick),
-    ) {
-        Text(
-            text,
-            style = MaterialTheme.typography.labelMedium,
-            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        )
-    }
-}
-
 /** Empty search/filter result, per the mock: circled briefcase, title, hint, browse-all button. */
 @Composable
 private fun JobsEmptyFiltered(strings: DemoStrings, onBrowseAll: () -> Unit) {
@@ -365,7 +382,8 @@ internal fun JobCard(job: Job, strings: DemoStrings, language: ShaghlLanguage, o
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val gov = job.governorateLabel(language)
-                if (gov != null) {
+                val area = job.areaLabel(language)
+                if (gov != null || area != null) {
                     Icon(
                         ShaghlIcons.MapPin,
                         contentDescription = null,
@@ -374,7 +392,7 @@ internal fun JobCard(job: Job, strings: DemoStrings, language: ShaghlLanguage, o
                     )
                     Spacer(Modifier.width(3.dp))
                     Text(
-                        gov,
+                        listOfNotNull(gov, area).joinToString("، "),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

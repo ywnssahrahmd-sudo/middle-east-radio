@@ -39,6 +39,12 @@ import iq.shaghl.shaghl.dev.data.Job
 import kotlinx.coroutines.launch
 
 /** Governorate name in the active language (jobs embed governorates(name_ar,name_ckb,name_en)). */
+internal fun Job.areaLabel(language: ShaghlLanguage): String? = when (language) {
+    ShaghlLanguage.Arabic -> areaNameAr
+    ShaghlLanguage.Kurdish -> areaNameCkb ?: areaNameAr
+    ShaghlLanguage.English -> areaNameEn ?: areaNameAr
+}
+
 internal fun Job.governorateLabel(language: ShaghlLanguage): String? = when (language) {
     ShaghlLanguage.Arabic -> governorateNameAr
     ShaghlLanguage.Kurdish -> governorateNameCkb ?: governorateNameAr
@@ -52,10 +58,74 @@ fun JobDetailsOverlayScreen(
     language: ShaghlLanguage,
     job: Job,
     applied: Boolean,
+    viewerId: String,
     onApply: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    viewModel: ContentViewModel? = null,
+    token: suspend () -> String? = { null },
+    refreshToken: suspend () -> String? = { null },
+    onEdit: () -> Unit = {},
+    onDeleted: () -> Unit = {},
 ) {
+    val isOwn = job.postedBy != null && job.postedBy == viewerId
+    val scope = rememberCoroutineScope()
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    var confirmDelete by remember { mutableStateOf(false) }
+    var reporting by remember { mutableStateOf(false) }
+    var reportReason by remember { mutableStateOf("") }
+    var actionBusy by remember { mutableStateOf(false) }
+    var toast by remember { mutableStateOf<String?>(null) }
+    if (confirmDelete) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            text = { Text(strings.deleteJobConfirm) },
+            confirmButton = {
+                androidx.compose.material3.TextButton(enabled = !actionBusy, onClick = {
+                    actionBusy = true
+                    scope.launch {
+                        val r = viewModel?.deleteJob(token, refreshToken, job.id)
+                        actionBusy = false
+                        confirmDelete = false
+                        if (r != null && r.isSuccess) onDeleted()
+                        else toast = r?.exceptionOrNull()?.let { describeError(it as? Exception ?: Exception("delete")) }
+                    }
+                }) { Text(strings.deleteJob, color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { confirmDelete = false }) { Text(strings.jobCancel) }
+            },
+        )
+    }
+    if (reporting) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { reporting = false },
+            text = {
+                OutlinedTextField(
+                    value = reportReason,
+                    onValueChange = { reportReason = it },
+                    placeholder = { Text(strings.reportReasonHint) },
+                    minLines = 3,
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(enabled = !actionBusy && reportReason.isNotBlank(), onClick = {
+                    actionBusy = true
+                    scope.launch {
+                        val r = viewModel?.reportJob(token, refreshToken, viewerId, job.id, reportReason)
+                        actionBusy = false
+                        reporting = false
+                        toast = if (r != null && r.isSuccess) strings.reportSent
+                            else r?.exceptionOrNull()?.let { describeError(it as? Exception ?: Exception("report")) }
+                        if (r != null && r.isSuccess) reportReason = ""
+                    }
+                }) { Text(strings.reportJob) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { reporting = false }) { Text(strings.jobCancel) }
+            },
+        )
+    }
     BackHandler(onBack = onBack)
     Column(
         modifier = modifier.fillMaxSize()
@@ -83,7 +153,12 @@ fun JobDetailsOverlayScreen(
             }
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                JobInfoBox(strings.cityLabel, job.governorateLabel(language) ?: "-", Modifier.weight(1f))
+                JobInfoBox(
+                    strings.cityLabel,
+                    listOfNotNull(job.governorateLabel(language), job.areaLabel(language))
+                        .joinToString("، ").ifBlank { "-" },
+                    Modifier.weight(1f),
+                )
                 JobInfoBox(strings.monthlySalaryLabel, job.salaryText ?: "-", Modifier.weight(1f))
                 JobInfoBox(strings.jobTypeFieldLabel, jobTypeLabel(strings, job.jobType), Modifier.weight(1f))
             }
@@ -136,12 +211,54 @@ fun JobDetailsOverlayScreen(
             }
             Spacer(Modifier.height(24.dp))
         }
-        ShaghlPrimaryButton(
-            text = if (applied) strings.appliedAlready else strings.applyForJob,
-            enabled = !applied,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 12.dp),
-            onClick = onApply,
-        )
+        if (toast != null) {
+            Text(
+                toast!!,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 6.dp),
+                textAlign = TextAlign.Center,
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            androidx.compose.material3.TextButton(onClick = {
+                val text = listOfNotNull(
+                    job.title,
+                    job.companyName,
+                    listOfNotNull(job.governorateLabel(language), job.areaLabel(language)).joinToString("، ").ifBlank { null },
+                    job.salaryText,
+                ).joinToString("\n")
+                clipboard.setText(androidx.compose.ui.text.AnnotatedString(text))
+                toast = strings.linkCopied
+            }) { Text(strings.copyLink) }
+            if (isOwn) {
+                androidx.compose.material3.TextButton(onClick = onEdit) { Text(strings.editJob) }
+                androidx.compose.material3.TextButton(onClick = { confirmDelete = true }) {
+                    Text(strings.deleteJob, color = MaterialTheme.colorScheme.error)
+                }
+            } else {
+                androidx.compose.material3.TextButton(onClick = { reporting = true }) { Text(strings.reportJob) }
+            }
+        }
+        if (isOwn) {
+            Text(
+                strings.ownJobNotice,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 12.dp),
+                textAlign = TextAlign.Center,
+            )
+        } else {
+            ShaghlPrimaryButton(
+                text = if (applied) strings.appliedAlready else strings.applyForJob,
+                enabled = !applied,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 12.dp),
+                onClick = onApply,
+            )
+        }
     }
 }
 
@@ -271,6 +388,11 @@ fun ApplyJobOverlayScreen(
                 busy = true
                 error = null
                 scope.launch {
+                    if (job.postedBy != null && job.postedBy == userId) {
+                        busy = false
+                        error = strings.ownJobNotice
+                        return@launch
+                    }
                     val r = viewModel.applyToJob(token, refreshToken, userId, job.id, note)
                     busy = false
                     if (r.isSuccess || r.exceptionOrNull()?.message == "already_applied") {

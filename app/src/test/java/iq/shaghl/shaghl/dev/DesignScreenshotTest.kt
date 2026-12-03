@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import com.github.takahirom.roborazzi.captureRoboImage
 import iq.shaghl.core.ui.ShaghlLanguage
 import iq.shaghl.core.ui.ShaghlTheme
+import androidx.compose.ui.unit.dp
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -176,6 +177,59 @@ class DesignScreenshotTest {
             ShaghlTheme(ShaghlLanguage.Arabic, darkTheme = false) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     MainShellForTest()
+                }
+            }
+        }
+    }
+
+    private val sampleJob = iq.shaghl.shaghl.dev.data.Job(
+        id = "j1", title = "كاشير", description = "مطلوب كاشير لماركت", salaryText = "300,000 دينار",
+        jobType = "full_time", companyName = "ماركت الرحمن", governorateId = 1,
+        governorateNameAr = "بغداد", governorateNameCkb = "بەغدا", governorateNameEn = "Baghdad",
+        qualifications = null, workHours = null, experienceYears = null, skills = emptyList(),
+        postedBy = "owner", areaId = 223, areaNameAr = "الأعظمية", areaNameCkb = "الأعظمية", areaNameEn = "Adhamiyah",
+    )
+
+    @Test
+    fun jobdetails_own_arabic() {
+        captureRoboImage("app/build/outputs/roborazzi/jobdetails_own_ar.png") {
+            ShaghlTheme(ShaghlLanguage.Arabic, darkTheme = false) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    JobDetailsOverlayScreen(
+                        strings = stringsFor(ShaghlLanguage.Arabic), language = ShaghlLanguage.Arabic,
+                        job = sampleJob, applied = false, viewerId = "owner", onApply = {}, onBack = {},
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun jobdetails_other_arabic() {
+        captureRoboImage("app/build/outputs/roborazzi/jobdetails_other_ar.png") {
+            ShaghlTheme(ShaghlLanguage.Arabic, darkTheme = false) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    JobDetailsOverlayScreen(
+                        strings = stringsFor(ShaghlLanguage.Arabic), language = ShaghlLanguage.Arabic,
+                        job = sampleJob, applied = false, viewerId = "someone", onApply = {}, onBack = {},
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun containers_tint_swatch() {
+        captureRoboImage("app/build/outputs/roborazzi/containers_swatch.png") {
+            ShaghlTheme(ShaghlLanguage.Arabic, darkTheme = false) {
+                androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(16.dp)) {
+                    listOf(
+                        MaterialTheme.colorScheme.surfaceContainer,
+                        MaterialTheme.colorScheme.surfaceContainerHigh,
+                        MaterialTheme.colorScheme.surfaceContainerHighest,
+                    ).forEach { c ->
+                        Surface(color = c, modifier = Modifier.fillMaxSize().weight(1f).padding(4.dp)) {}
+                    }
                 }
             }
         }

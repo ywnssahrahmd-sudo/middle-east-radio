@@ -127,10 +127,10 @@ private fun HomeTopBar(title: String) {
     ) {
         // Start side (right in RTL): requests (paper plane) first, then notifications.
         // Requests uses the filled Cupertino plane so it reads as the distinctive action.
-        Icon(ShaghlIcons.PaperplaneFill, contentDescription = null,
+        Icon(ShaghlIcons.RequestsPlane, contentDescription = null,
             tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.6.dp))
         Spacer(Modifier.width(18.dp))
-        Icon(ShaghlIcons.BellFill, contentDescription = null,
+        Icon(ShaghlIcons.BellPh, contentDescription = null,
             tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.6.dp))
         Text(
             text = title,
@@ -139,10 +139,10 @@ private fun HomeTopBar(title: String) {
             textAlign = TextAlign.Center,
         )
         // End side (left in RTL): search + settings.
-        Icon(ShaghlIcons.Search, contentDescription = null,
+        Icon(ShaghlIcons.SearchPh, contentDescription = null,
             tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.6.dp))
         Spacer(Modifier.width(18.dp))
-        Icon(ShaghlIcons.GearSolid, contentDescription = null,
+        Icon(ShaghlIcons.GearPh, contentDescription = null,
             tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.6.dp))
     }
 }

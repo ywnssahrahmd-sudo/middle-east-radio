@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -121,6 +122,7 @@ private object PT {
     const val postTextHint = "بماذا تفكر؟ شارك تجربتك أو سؤالك مع مجتمع المنصة..."
     fun addMedia() = "إضافة صور أو فيديو (حتى ${PlatformRules.MAX_IMAGES_PER_POST} صور و ${PlatformRules.MAX_VIDEOS_PER_POST} فيديو)"
     const val needContent = "اكتب نصاً أو أضف صوراً/فيديو قبل النشر."
+    const val mediaPickFailed = "تعذّرت قراءة الملفات المختارة. جرّب اختيارها مرة أخرى."
     const val deletePost = "حذف المنشور"
     const val deleteComment = "حذف التعليق"
     fun remainingToday(remaining: Int) = "المتبقي اليوم: $remaining/${PlatformRules.MAX_DAILY_POSTS}"
@@ -814,6 +816,33 @@ private fun CommentRow(comment: PostComment, canDelete: Boolean, onDelete: () ->
 
 private data class PickedMedia(val uri: android.net.Uri, val isVideo: Boolean)
 
+/** 4d: read a picked media item for upload. Big camera photos are downscaled to max 1600px JPEG
+ *  so reading 9 of them into memory cannot OOM the app; videos pass through as-is. Falls back to
+ *  the raw bytes when decoding fails. */
+private fun readMediaForUpload(context: android.content.Context, pm: PickedMedia): Pair<ByteArray, String> {
+    val resolver = context.contentResolver
+    val mime = try { resolver.getType(pm.uri) } catch (_: Exception) { null } ?: if (pm.isVideo) "video/mp4" else "image/jpeg"
+    fun rawBytes(): ByteArray = resolver.openInputStream(pm.uri)?.use { it.readBytes() } ?: ByteArray(0)
+    if (pm.isVideo) return rawBytes() to mime
+    val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    try {
+        resolver.openInputStream(pm.uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
+    } catch (_: Exception) { }
+    val w = bounds.outWidth
+    val h = bounds.outHeight
+    if (w <= 0 || h <= 0) return rawBytes() to mime
+    var sample = 1
+    while (w / sample > 1600 || h / sample > 1600) sample *= 2
+    val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+    val bmp = try {
+        resolver.openInputStream(pm.uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, opts) }
+    } catch (_: Exception) { null } ?: return rawBytes() to mime
+    val out = java.io.ByteArrayOutputStream()
+    bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, out)
+    bmp.recycle()
+    return out.toByteArray() to "image/jpeg"
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PlatformCreate(
@@ -843,21 +872,31 @@ private fun PlatformCreate(
         ActivityResultContracts.OpenMultipleDocuments(),
     ) { uris: List<android.net.Uri> ->
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
-        var curImages = selected.count { !it.isVideo }
-        var curVideos = selected.count { it.isVideo }
-        val accepted = ArrayList<PickedMedia>()
-        var hitLimit = false
-        for (uri in uris) {
-            val mime = context.contentResolver.getType(uri).orEmpty()
-            val isVideo = mime.startsWith("video/")
-            if (isVideo) {
-                if (curVideos < PlatformRules.MAX_VIDEOS_PER_POST) { curVideos++; accepted.add(PickedMedia(uri, true)) } else hitLimit = true
-            } else {
-                if (curImages < PlatformRules.MAX_IMAGES_PER_POST) { curImages++; accepted.add(PickedMedia(uri, false)) } else hitLimit = true
+        // 4d: the whole callback is guarded — a SecurityException/IllegalArgumentException from a
+        // flaky file-provider on cheap devices used to crash the app right after picking.
+        try {
+            var curImages = selected.count { !it.isVideo }
+            var curVideos = selected.count { it.isVideo }
+            val accepted = ArrayList<PickedMedia>()
+            var hitLimit = false
+            for (uri in uris) {
+                // Keep read access beyond the picker's lifetime; best-effort, some providers refuse.
+                try {
+                    context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                } catch (_: Exception) { }
+                val mime = try { context.contentResolver.getType(uri).orEmpty() } catch (_: Exception) { "" }
+                val isVideo = mime.startsWith("video/")
+                if (isVideo) {
+                    if (curVideos < PlatformRules.MAX_VIDEOS_PER_POST) { curVideos++; accepted.add(PickedMedia(uri, true)) } else hitLimit = true
+                } else {
+                    if (curImages < PlatformRules.MAX_IMAGES_PER_POST) { curImages++; accepted.add(PickedMedia(uri, false)) } else hitLimit = true
+                }
             }
+            selected = selected + accepted
+            if (hitLimit) show(PT.mediaLimit())
+        } catch (e: Exception) {
+            show(PT.mediaPickFailed)
         }
-        selected = selected + accepted
-        if (hitLimit) show(PT.mediaLimit())
     }
 
     fun publish() {
@@ -868,14 +907,17 @@ private fun PlatformCreate(
         if (remaining <= 0) { show(PT.dailyLimitReached()); return }
         busy = true
         scope.launch {
-            val media = selected.map { pm ->
-                val bytes = context.contentResolver.openInputStream(pm.uri)?.use { it.readBytes() } ?: ByteArray(0)
-                val mime = context.contentResolver.getType(pm.uri) ?: if (pm.isVideo) "video/mp4" else "image/jpeg"
-                bytes to mime
+            // 4d: guard the whole coroutine — an uncaught exception here (expired URI permission,
+            // unreadable file, OOM while reading) crashed the app instead of showing an error.
+            try {
+                val media = selected.map { pm -> readMediaForUpload(context, pm) }
+                viewModel.publishPost(token, refreshToken, userId, text.ifBlank { null }, media)
+                    .onSuccess { busy = false; onPublished() }
+                    .onFailure { busy = false; show(describeError(it as? Exception ?: Exception())) }
+            } catch (e: Exception) {
+                busy = false
+                show(describeError(e))
             }
-            viewModel.publishPost(token, refreshToken, userId, text.ifBlank { null }, media)
-                .onSuccess { busy = false; onPublished() }
-                .onFailure { busy = false; show(describeError(it as? Exception ?: Exception())) }
         }
     }
 
@@ -943,7 +985,8 @@ private fun PlatformCreate(
                 )
                 Spacer(Modifier.height(8.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(selected, key = { it.uri.toString() }) { media ->
+                    // 4d: index in the key — picking the same image twice must not crash the LazyRow.
+                    itemsIndexed(selected, key = { index, media -> "$index:${media.uri}" }) { _, media ->
                         Box(modifier = Modifier.size(96.dp).clip(RoundedCornerShape(16.dp))) {
                             AsyncImage(
                                 model = media.uri,

@@ -9,7 +9,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 
-class HttpException(val code: Int) : Exception("HTTP $code")
+class HttpException(val code: Int, val body: String = "") : Exception("HTTP $code")
 
 data class Job(
     val id: String,
@@ -61,8 +61,33 @@ data class Post(
     val likedByMe: Boolean,
 )
 
+/** The 19 Iraqi governorates, probed live from /governorates (id order). Resolved client-side
+ *  so the jobs query stays byte-identical to the Flutter-proven select=*,companies(name). */
+private val GOVERNORATES: Map<Int, Triple<String, String, String>> = mapOf(
+    1 to Triple("بغداد", "بەغداد", "Baghdad"),
+    2 to Triple("نينوى", "نینەوەی", "Nineveh"),
+    3 to Triple("البصرة", "بەسرە", "Basra"),
+    4 to Triple("أربيل", "هەولێر", "Erbil"),
+    5 to Triple("السليمانية", "سلێمانی", "Sulaymaniyah"),
+    6 to Triple("دهوك", "دهۆك", "Duhok"),
+    7 to Triple("كركوك", "كەركووك", "Kirkuk"),
+    8 to Triple("الأنبار", "ئەنبار", "Anbar"),
+    9 to Triple("ديالى", "دیالە", "Diyala"),
+    10 to Triple("صلاح الدين", "سەلاحەددین", "Salahuddin"),
+    11 to Triple("بابل", "بابل", "Babylon"),
+    12 to Triple("كربلاء", "كەربەلا", "Karbala"),
+    13 to Triple("النجف", "نەجەف", "Najaf"),
+    14 to Triple("واسط", "واست", "Wasit"),
+    15 to Triple("ميسان", "میسان", "Maysan"),
+    16 to Triple("ذي قار", "زیقار", "Dhi Qar"),
+    17 to Triple("المثنى", "مەسەن", "Muthanna"),
+    18 to Triple("القادسية", "قادسیە", "Qadisiyah"),
+    19 to Triple("حلبجة", "هەڵەبجە", "Halabja"),
+)
+
 private fun parseJob(j: JSONObject): Job {
-    val gov = j.optJSONObject("governorates")
+    val govId = if (j.has("governorate_id") && !j.isNull("governorate_id")) j.getInt("governorate_id") else null
+    val gov = govId?.let { GOVERNORATES[it] }
     val skills = ArrayList<String>()
     val rs = j.optJSONArray("required_skills")
     if (rs != null) for (k in 0 until rs.length()) skills.add(rs.getString(k))
@@ -73,10 +98,10 @@ private fun parseJob(j: JSONObject): Job {
         salaryText = j.optNullableString("salary_text"),
         jobType = j.optString("job_type", "full_time"),
         companyName = j.optJSONObject("companies")?.optNullableString("name"),
-        governorateId = if (j.has("governorate_id") && !j.isNull("governorate_id")) j.getInt("governorate_id") else null,
-        governorateNameAr = gov?.optNullableString("name_ar"),
-        governorateNameCkb = gov?.optNullableString("name_ckb"),
-        governorateNameEn = gov?.optNullableString("name_en"),
+        governorateId = govId,
+        governorateNameAr = gov?.first,
+        governorateNameCkb = gov?.second,
+        governorateNameEn = gov?.third,
         qualifications = j.optNullableString("qualifications"),
         workHours = j.optNullableString("work_hours"),
         experienceYears = if (j.has("required_experience_years") && !j.isNull("required_experience_years")) j.getInt("required_experience_years") else null,
@@ -86,7 +111,7 @@ private fun parseJob(j: JSONObject): Job {
 
 /** Read-side content API against Supabase PostgREST (mirrors Flutter JobService/PostService). */
 object ContentApi {
-    private const val JOB_SELECT = "*,companies(name),governorates(name_ar,name_ckb,name_en)"
+    private const val JOB_SELECT = "*,companies(name)"
 
     private val JSON = "application/json; charset=utf-8".toMediaType()
 
@@ -107,7 +132,7 @@ object ContentApi {
             .build()
         ResilientHttp.client.newCall(req).execute().use { res ->
             val text = res.body?.string().orEmpty()
-            if (!res.isSuccessful) throw HttpException(res.code)
+            if (!res.isSuccessful) throw HttpException(res.code, text.take(400))
             return text
         }
     }
@@ -125,7 +150,7 @@ object ContentApi {
             else -> throw IllegalArgumentException(method)
         }
         ResilientHttp.client.newCall(b.build()).execute().use { res ->
-            if (!res.isSuccessful) throw HttpException(res.code)
+            if (!res.isSuccessful) throw HttpException(res.code, (res.body?.string().orEmpty()).take(400))
         }
     }
 

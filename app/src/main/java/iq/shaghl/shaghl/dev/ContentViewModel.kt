@@ -22,7 +22,14 @@ data class ListState<T>(
 )
 
 private fun describeError(e: Exception): String = when (e) {
-    is HttpException -> "HTTP ${e.code}"
+    is HttpException -> {
+        // PostgREST error bodies name the exact problem (bad column, filter, RLS...).
+        val msg = try {
+            org.json.JSONObject(e.body).optString("message")
+        } catch (_: Exception) { "" }
+        val detail = msg.ifBlank { e.body }.take(160)
+        if (detail.isBlank()) "HTTP ${e.code}" else "HTTP ${e.code}: $detail"
+    }
     else -> e.javaClass.simpleName + ": " + (e.message ?: "?")
 }
 

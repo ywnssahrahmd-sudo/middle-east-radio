@@ -65,18 +65,18 @@ fun ProfileTabScreen(
     if (confirmSignOut) {
         AlertDialog(
             onDismissRequest = { confirmSignOut = false },
-            title = { Text(strings.signOutConfirmTitle) },
+            title = { Text(strings.signOutConfirmTitle, style = MaterialTheme.typography.titleMedium) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmSignOut = false
                     haptics.lightTap()
                     onSignOut()
                 }) {
-                    Text(strings.signOutConfirmYes, color = MaterialTheme.colorScheme.error)
+                    Text(strings.signOutConfirmYes, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirmSignOut = false }) { Text(strings.cancelLabel) }
+                TextButton(onClick = { confirmSignOut = false }) { Text(strings.cancelLabel, style = MaterialTheme.typography.bodyMedium) }
             },
         )
     }
@@ -138,7 +138,7 @@ fun ProfileTabScreen(
         Text(
             text = strings.authSignOut,
             color = MaterialTheme.colorScheme.error,
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 6.dp)

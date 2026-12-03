@@ -1,0 +1,116 @@
+package iq.shaghl.shaghl.dev.auth
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
+
+/** Thrown by [AuthViewModel] ops when a signup/login must continue on the OTP screen. */
+class OtpRequired(val email: String, val recovery: Boolean) : Exception()
+
+class AuthViewModel(app: Application) : AndroidViewModel(app) {
+    private val store = SessionStore(app)
+
+    private val _session = MutableStateFlow<AuthSession?>(null)
+    val session: StateFlow<AuthSession?> = _session
+
+    private val _busy = MutableStateFlow(false)
+    val busy: StateFlow<Boolean> = _busy
+
+    private val _restored = MutableStateFlow(false)
+    val restored: StateFlow<Boolean> = _restored
+
+    /** Restores/refreshes the stored session once at app start. */
+    suspend fun restore() = withContext(Dispatchers.IO) {
+        val s = store.load() ?: return@withContext
+        val now = System.currentTimeMillis() / 1000
+        if (s.expiresAtEpochSec > now + 60) {
+            _session.value = s
+        } else {
+            try {
+                val r = AuthApi.refresh(s.refreshToken)
+                store.save(r); _session.value = r
+            } catch (_: Exception) {
+                store.clear()
+            }
+        }
+        _restored.value = true
+    }
+
+    private suspend fun <T> run(block: () -> T): T = withContext(Dispatchers.IO) {
+        _busy.value = true
+        try { block() } finally { _busy.value = false }
+    }
+
+    suspend fun signIn(email: String, password: String): Result<Unit> = try {
+        val s = run { AuthApi.signIn(email, password) }
+        store.save(s); _session.value = s; Result.success(Unit)
+    } catch (e: AuthException) {
+        if (e.code == "email_not_confirmed") Result.failure(OtpRequired(email, recovery = false))
+        else Result.failure(e)
+    } catch (e: IOException) { Result.failure(e) }
+
+    /** Success with no session means: confirmation code sent -> OTP screen. */
+    suspend fun signUp(name: String, email: String, password: String): Result<Unit> = try {
+        val s = run { AuthApi.signUp(name, email, password) }
+        if (s != null) { store.save(s); _session.value = s; Result.success(Unit) }
+        else Result.failure(OtpRequired(email, recovery = false))
+    } catch (e: AuthException) { Result.failure(e) }
+      catch (e: IOException) { Result.failure(e) }
+
+    suspend fun verifyOtp(email: String, token: String, recovery: Boolean): Result<Unit> = try {
+        val s = run { if (recovery) AuthApi.verifyRecoveryOtp(email, token) else AuthApi.verifySignupOtp(email, token) }
+        if (recovery) {
+            // Keep the recovery session only for the password update call.
+            Result.success(Unit).also { pendingRecoveryToken = s.accessToken }
+        } else {
+            store.save(s); _session.value = s; Result.success(Unit)
+        }
+    } catch (e: AuthException) { Result.failure(e) }
+      catch (e: IOException) { Result.failure(e) }
+
+    @Volatile private var pendingRecoveryToken: String? = null
+
+    suspend fun resendOtp(email: String, recovery: Boolean): Result<Unit> = try {
+        run { if (recovery) AuthApi.requestPasswordRecovery(email) else AuthApi.resendSignupOtp(email) }
+        Result.success(Unit)
+    } catch (e: AuthException) { Result.failure(e) }
+      catch (e: IOException) { Result.failure(e) }
+
+    suspend fun requestRecovery(email: String): Result<Unit> = try {
+        run { AuthApi.requestPasswordRecovery(email) }
+        Result.failure(OtpRequired(email, recovery = true))
+    } catch (e: AuthException) { Result.failure(e) }
+      catch (e: IOException) { Result.failure(e) }
+
+    suspend fun updatePassword(newPassword: String): Result<Unit> = try {
+        val t = pendingRecoveryToken ?: return Result.failure(AuthException("no_recovery", "no recovery session"))
+        run { AuthApi.updatePassword(t, newPassword) }
+        pendingRecoveryToken = null
+        Result.success(Unit)
+    } catch (e: AuthException) { Result.failure(e) }
+      catch (e: IOException) { Result.failure(e) }
+
+    suspend fun signInWithGoogle(idToken: String): Result<Unit> = try {
+        val s = run { AuthApi.signInWithGoogleIdToken(idToken) }
+        store.save(s); _session.value = s; Result.success(Unit)
+    } catch (e: AuthException) { Result.failure(e) }
+      catch (e: IOException) { Result.failure(e) }
+
+    fun signOut() {
+        val s = _session.value
+        _session.value = null
+        store.clear()
+        if (s != null) {
+            Thread { AuthApi.signOut(s.accessToken) }.start()
+        }
+    }
+
+    suspend fun fetchFullName(): String = withContext(Dispatchers.IO) {
+        val s = _session.value ?: return@withContext ""
+        try { AuthApi.fetchFullName(s.accessToken, s.userId) } catch (_: Exception) { "" }
+    }
+}

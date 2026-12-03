@@ -1,0 +1,32 @@
+package iq.shaghl.shaghl.dev.auth
+
+import android.content.Context
+
+/** SharedPreferences-backed session persistence (plain, no encryption: test build). */
+class SessionStore(context: Context) {
+    private val prefs = context.getSharedPreferences("shaghl_auth", Context.MODE_PRIVATE)
+
+    fun load(): AuthSession? {
+        val at = prefs.getString("access_token", null) ?: return null
+        val rt = prefs.getString("refresh_token", null) ?: return null
+        return AuthSession(
+            accessToken = at,
+            refreshToken = rt,
+            expiresAtEpochSec = prefs.getLong("expires_at", 0L),
+            userId = prefs.getString("user_id", "").orEmpty(),
+            email = prefs.getString("email", "").orEmpty(),
+        )
+    }
+
+    fun save(session: AuthSession) {
+        prefs.edit()
+            .putString("access_token", session.accessToken)
+            .putString("refresh_token", session.refreshToken)
+            .putLong("expires_at", session.expiresAtEpochSec)
+            .putString("user_id", session.userId)
+            .putString("email", session.email)
+            .apply()
+    }
+
+    fun clear() = prefs.edit().clear().apply()
+}

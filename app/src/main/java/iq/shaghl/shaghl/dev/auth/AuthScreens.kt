@@ -1,0 +1,425 @@
+package iq.shaghl.shaghl.dev.auth
+
+import androidx.activity.ComponentActivity
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.credentials.CredentialManager
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialException
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import iq.shaghl.core.ui.ShaghlMotion
+import iq.shaghl.core.ui.ShaghlPrimaryButton
+import iq.shaghl.core.ui.ShaghlTextField
+import iq.shaghl.core.ui.ShaghlTonalButton
+import iq.shaghl.shaghl.dev.DemoStrings
+import iq.shaghl.shaghl.dev.R
+import java.io.IOException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+private sealed interface AuthRoute {
+    data object Login : AuthRoute
+    data object Signup : AuthRoute
+    data object Forgot : AuthRoute
+    data class Otp(val email: String, val recovery: Boolean) : AuthRoute
+    data object NewPassword : AuthRoute
+}
+
+/** Maps a failure to a user-facing string; OtpRequired is handled by navigation, never here. */
+private fun authErrorText(t: Throwable, s: DemoStrings): String = when (t) {
+    is AuthException -> when (t.code) {
+        "invalid_grant", "invalid_credentials", "validation_failed", "bad_code_verifier" -> s.authErrorCreds
+        else -> s.authErrorGeneric
+    }
+    is IOException -> s.authErrorNetwork
+    else -> s.authErrorGeneric
+}
+
+private fun String.toWesternDigits(): String = map { c ->
+    when (c) {
+        in '٠'..'٩' -> '0' + (c - '٠')
+        in '۰'..'۹' -> '0' + (c - '۰')
+        else -> c
+    }
+}.joinToString("")
+
+@Composable
+fun AuthFlow(vm: AuthViewModel, strings: DemoStrings) {
+    var route by remember { mutableStateOf<AuthRoute>(AuthRoute.Login) }
+    var notice by remember { mutableStateOf<String?>(null) }
+    AnimatedContent(
+        targetState = route,
+        transitionSpec = { ShaghlMotion.page() },
+        label = "auth-nav",
+    ) { r ->
+        when (r) {
+            is AuthRoute.Login -> LoginScreen(
+                vm, strings, notice,
+                onSignup = { route = AuthRoute.Signup; notice = null },
+                onForgot = { route = AuthRoute.Forgot; notice = null },
+                onOtp = { email, recovery -> route = AuthRoute.Otp(email, recovery); notice = null },
+                onNoticeShown = { notice = null },
+            )
+            is AuthRoute.Signup -> SignupScreen(
+                vm, strings,
+                onLogin = { route = AuthRoute.Login },
+                onOtp = { email -> route = AuthRoute.Otp(email, recovery = false) },
+            )
+            is AuthRoute.Forgot -> ForgotScreen(
+                vm, strings,
+                onBack = { route = AuthRoute.Login },
+                onOtp = { email -> route = AuthRoute.Otp(email, recovery = true) },
+            )
+            is AuthRoute.Otp -> OtpScreen(
+                vm, strings, r.email, r.recovery,
+                onRecoveryVerified = { route = AuthRoute.NewPassword },
+            )
+            is AuthRoute.NewPassword -> NewPasswordScreen(
+                vm, strings,
+                onDone = {
+                    notice = strings.authPasswordUpdated
+                    route = AuthRoute.Login
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun AuthScaffold(strings: DemoStrings, title: String, busy: Boolean, content: @Composable () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 22.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Spacer(Modifier.height(56.dp))
+        Image(
+            painter = painterResource(R.drawable.shaghl_logo),
+            contentDescription = null,
+            modifier = Modifier.size(72.dp),
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(strings.appName, style = MaterialTheme.typography.titleLarge)
+        Spacer(Modifier.height(26.dp))
+        Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+        if (busy) {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
+        }
+        Spacer(Modifier.height(20.dp))
+        content()
+    }
+}
+
+@Composable
+private fun ErrorText(text: String?) {
+    if (text != null) {
+        Text(
+            text = text,
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun ConsentRow(strings: DemoStrings) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 22.dp),
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        Text(strings.authConsentPrefix + " ", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(strings.authTerms, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary,
+            modifier = Modifier.clickable { /* links arrive with the content phase */ })
+        Text(" " + strings.authAnd + " ", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(strings.authPrivacy, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary,
+            modifier = Modifier.clickable { })
+    }
+}
+
+@Composable
+private fun GoogleButton(vm: AuthViewModel, strings: DemoStrings, onError: (String) -> Unit) {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val activity = context as? ComponentActivity
+    val credentialManager = remember { CredentialManager.create(context) }
+    ShaghlTonalButton(
+        text = strings.authGoogle,
+        onClick = {
+            if (activity == null) { onError(strings.authErrorGoogle); return@ShaghlTonalButton }
+            scope.launch {
+                try {
+                    val option = GetGoogleIdOption.Builder()
+                        .setServerClientId(AuthApi.GOOGLE_SERVER_CLIENT_ID)
+                        .setFilterByAuthorizedAccounts(false)
+                        .build()
+                    val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
+                    val result = credentialManager.getCredential(activity, request)
+                    val google = GoogleIdTokenCredential.createFrom(result.credential.data)
+                    val r = vm.signInWithGoogle(google.idToken)
+                    r.exceptionOrNull()?.let { onError(authErrorText(it, strings)) }
+                } catch (e: GetCredentialException) {
+                    onError(strings.authErrorGoogle)
+                } catch (e: Exception) {
+                    onError(authErrorText(e, strings))
+                }
+            }
+        },
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+private fun LoginScreen(
+    vm: AuthViewModel, strings: DemoStrings, notice: String?,
+    onSignup: () -> Unit, onForgot: () -> Unit, onOtp: (String, Boolean) -> Unit,
+    onNoticeShown: () -> Unit,
+) {
+    val busy by vm.busy.collectAsState()
+    val scope = rememberCoroutineScope()
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(notice) { if (notice != null) { error = null } }
+    AuthScaffold(strings, strings.authLoginTitle, busy) {
+        if (notice != null) {
+            Text(notice, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp), textAlign = TextAlign.Center)
+        }
+        ShaghlTextField(email, { email = it }, strings.authEmail, keyboardType = KeyboardType.Email)
+        Spacer(Modifier.height(12.dp))
+        ShaghlTextField(password, { password = it }, strings.authPassword, isPassword = true)
+        ErrorText(error)
+        Spacer(Modifier.height(18.dp))
+        ShaghlPrimaryButton(
+            text = strings.authLogin,
+            enabled = !busy,
+            modifier = Modifier.fillMaxWidth(),
+            onClick = {
+                val e = email.trim()
+                when {
+                    !android.util.Patterns.EMAIL_ADDRESS.matcher(e).matches() -> error = strings.authErrorEmail
+                    password.length < 6 -> error = strings.authErrorPassword
+                    else -> scope.launch {
+                        val r = vm.signIn(e, password)
+                        r.exceptionOrNull()?.let { t ->
+                            if (t is OtpRequired) onOtp(t.email, t.recovery) else error = authErrorText(t, strings)
+                        }
+                    }
+                }
+            },
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(strings.authForgotPassword, color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.clickable(onClick = onForgot).padding(6.dp))
+        Spacer(Modifier.height(6.dp))
+        Text(strings.authOr, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(6.dp))
+        GoogleButton(vm, strings) { error = it }
+        Spacer(Modifier.height(18.dp))
+        Row(horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
+            Text(strings.authNoAccount + " ", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(strings.authSignup, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.clickable(onClick = onSignup))
+        }
+        ConsentRow(strings)
+    }
+}
+
+@Composable
+private fun SignupScreen(vm: AuthViewModel, strings: DemoStrings, onLogin: () -> Unit, onOtp: (String) -> Unit) {
+    val busy by vm.busy.collectAsState()
+    val scope = rememberCoroutineScope()
+    var name by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    AuthScaffold(strings, strings.authSignupTitle, busy) {
+        ShaghlTextField(name, { name = it }, strings.authFullName)
+        Spacer(Modifier.height(12.dp))
+        ShaghlTextField(email, { email = it }, strings.authEmail, keyboardType = KeyboardType.Email)
+        Spacer(Modifier.height(12.dp))
+        ShaghlTextField(password, { password = it }, strings.authPassword, isPassword = true)
+        ErrorText(error)
+        Spacer(Modifier.height(18.dp))
+        ShaghlPrimaryButton(
+            text = strings.authSignup,
+            enabled = !busy,
+            modifier = Modifier.fillMaxWidth(),
+            onClick = {
+                val e = email.trim()
+                when {
+                    name.isBlank() -> error = strings.authErrorName
+                    !android.util.Patterns.EMAIL_ADDRESS.matcher(e).matches() -> error = strings.authErrorEmail
+                    password.length < 6 -> error = strings.authErrorPassword
+                    else -> scope.launch {
+                        val r = vm.signUp(name.trim(), e, password)
+                        r.exceptionOrNull()?.let { t ->
+                            if (t is OtpRequired) onOtp(t.email) else error = authErrorText(t, strings)
+                        }
+                    }
+                }
+            },
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(strings.authOr, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(10.dp))
+        GoogleButton(vm, strings) { error = it }
+        Spacer(Modifier.height(18.dp))
+        Row(horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
+            Text(strings.authHaveAccount + " ", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(strings.authLogin, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.clickable(onClick = onLogin))
+        }
+        ConsentRow(strings)
+    }
+}
+
+@Composable
+private fun ForgotScreen(vm: AuthViewModel, strings: DemoStrings, onBack: () -> Unit, onOtp: (String) -> Unit) {
+    val busy by vm.busy.collectAsState()
+    val scope = rememberCoroutineScope()
+    var email by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    AuthScaffold(strings, strings.authForgotTitle, busy) {
+        ShaghlTextField(email, { email = it }, strings.authEmail, keyboardType = KeyboardType.Email)
+        ErrorText(error)
+        Spacer(Modifier.height(18.dp))
+        ShaghlPrimaryButton(
+            text = strings.authSendCode,
+            enabled = !busy,
+            modifier = Modifier.fillMaxWidth(),
+            onClick = {
+                val e = email.trim()
+                if (!android.util.Patterns.EMAIL_ADDRESS.matcher(e).matches()) { error = strings.authErrorEmail; return@ShaghlPrimaryButton }
+                scope.launch {
+                    val r = vm.requestRecovery(e)
+                    r.exceptionOrNull()?.let { t ->
+                        if (t is OtpRequired) onOtp(t.email) else error = authErrorText(t, strings)
+                    }
+                }
+            },
+        )
+        Spacer(Modifier.height(14.dp))
+        Text(strings.authLogin, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.clickable(onClick = onBack))
+    }
+}
+
+@Composable
+private fun OtpScreen(
+    vm: AuthViewModel, strings: DemoStrings, email: String, recovery: Boolean,
+    onRecoveryVerified: () -> Unit,
+) {
+    val busy by vm.busy.collectAsState()
+    val scope = rememberCoroutineScope()
+    var code by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var resendIn by remember { mutableIntStateOf(60) }
+    LaunchedEffect(Unit) {
+        while (resendIn > 0) { delay(1000); resendIn-- }
+    }
+    AuthScaffold(strings, strings.authOtpTitle, busy) {
+        Text(strings.authOtpSentTo, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+        Text(email, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.fillMaxWidth().padding(top = 4.dp), textAlign = TextAlign.Center)
+        Spacer(Modifier.height(18.dp))
+        ShaghlTextField(
+            value = code,
+            onValueChange = { input -> code = input.toWesternDigits().filter { it.isDigit() }.take(6) },
+            label = strings.authOtpTitle,
+            keyboardType = KeyboardType.NumberPassword,
+        )
+        ErrorText(error)
+        Spacer(Modifier.height(18.dp))
+        ShaghlPrimaryButton(
+            text = strings.authVerify,
+            enabled = !busy && code.length == 6,
+            modifier = Modifier.fillMaxWidth(),
+            onClick = {
+                scope.launch {
+                    val r = vm.verifyOtp(email, code, recovery)
+                    r.exceptionOrNull()?.let { error = authErrorText(it, strings) }
+                    if (r.isSuccess && recovery) onRecoveryVerified()
+                }
+            },
+        )
+        Spacer(Modifier.height(14.dp))
+        Text(
+            text = if (resendIn > 0) "${strings.authResendIn} $resendIn" else strings.authResend,
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (resendIn > 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+            modifier = Modifier.clickable(enabled = resendIn == 0 && !busy) {
+                scope.launch {
+                    resendIn = 60
+                    val r = vm.resendOtp(email, recovery)
+                    r.exceptionOrNull()?.let { error = authErrorText(it, strings) }
+                }
+            }.padding(6.dp),
+        )
+    }
+}
+
+@Composable
+private fun NewPasswordScreen(vm: AuthViewModel, strings: DemoStrings, onDone: () -> Unit) {
+    val busy by vm.busy.collectAsState()
+    val scope = rememberCoroutineScope()
+    var password by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    AuthScaffold(strings, strings.authNewPassword, busy) {
+        ShaghlTextField(password, { password = it }, strings.authNewPassword, isPassword = true)
+        ErrorText(error)
+        Spacer(Modifier.height(18.dp))
+        ShaghlPrimaryButton(
+            text = strings.authUpdatePassword,
+            enabled = !busy,
+            modifier = Modifier.fillMaxWidth(),
+            onClick = {
+                if (password.length < 6) { error = strings.authErrorPassword; return@ShaghlPrimaryButton }
+                scope.launch {
+                    val r = vm.updatePassword(password)
+                    if (r.isSuccess) onDone() else error = authErrorText(r.exceptionOrNull()!!, strings)
+                }
+            },
+        )
+    }
+}

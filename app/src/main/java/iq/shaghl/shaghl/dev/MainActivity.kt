@@ -27,6 +27,10 @@ import iq.shaghl.core.ui.ShaghlMotion
 import iq.shaghl.core.ui.ShimmerPostsCover
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import iq.shaghl.shaghl.dev.auth.AuthFlow
+import iq.shaghl.shaghl.dev.auth.AuthViewModel
 import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
@@ -48,14 +52,23 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background,
                 ) {
-                    if (showSplash) {
+                    val authVm: AuthViewModel = viewModel()
+                    val session by authVm.session.collectAsStateWithLifecycle()
+                    val restored by authVm.restored.collectAsStateWithLifecycle()
+                    LaunchedEffect(Unit) { authVm.restore() }
+                    if (showSplash || !restored) {
                         SplashScreen(stringsFor(language), darkMode)
+                    } else if (session == null) {
+                        AuthFlow(authVm, stringsFor(language))
                     } else {
                         MainShell(
                             language = language,
                             onLanguageChange = { language = it },
                             darkMode = darkMode,
                             onDarkModeChange = { darkMode = it },
+                            accountEmail = session!!.email,
+                            fetchAccountName = { authVm.fetchFullName() },
+                            onSignOut = { authVm.signOut() },
                         )
                     }
                 }
@@ -73,6 +86,9 @@ internal fun MainShellForTest() {
         onLanguageChange = { language = it },
         darkMode = darkMode,
         onDarkModeChange = { darkMode = it },
+        accountEmail = "demo@shaghl.iq",
+        fetchAccountName = { "Demo User" },
+        onSignOut = {},
     )
 }
 
@@ -82,6 +98,9 @@ private fun MainShell(
     onLanguageChange: (ShaghlLanguage) -> Unit,
     darkMode: Boolean,
     onDarkModeChange: (Boolean) -> Unit,
+    accountEmail: String,
+    fetchAccountName: suspend () -> String,
+    onSignOut: () -> Unit,
 ) {
     val strings = stringsFor(language)
     var selectedTab by remember { mutableIntStateOf(0) }
@@ -129,6 +148,9 @@ private fun MainShell(
                     darkMode = darkMode,
                     onDarkModeChange = onDarkModeChange,
                     visitKey = visitCounter,
+                    accountEmail = accountEmail,
+                    fetchAccountName = fetchAccountName,
+                    onSignOut = onSignOut,
                     modifier = Modifier.padding(padding),
                 )
             }

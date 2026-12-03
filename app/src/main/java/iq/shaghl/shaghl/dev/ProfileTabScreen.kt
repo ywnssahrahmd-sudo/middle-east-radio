@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -30,6 +31,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import iq.shaghl.core.ui.SHIMMER_CONTENT_FADE_IN_MS
 import iq.shaghl.core.ui.SHIMMER_SWEEP_MS
+import iq.shaghl.core.ui.ShaghlCard
+import iq.shaghl.core.ui.ShaghlIcons
 import iq.shaghl.core.ui.ShaghlLanguage
 import iq.shaghl.core.ui.ShimmerProfileCover
 import kotlinx.coroutines.delay
@@ -47,9 +50,14 @@ fun ProfileTabScreen(
     darkMode: Boolean,
     onDarkModeChange: (Boolean) -> Unit,
     visitKey: Int,
+    accountEmail: String = "",
+    fetchAccountName: suspend () -> String = { "" },
+    onSignOut: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val haptics = rememberShaghlHaptics()
+    var accountName by remember(visitKey) { mutableStateOf("") }
+    LaunchedEffect(visitKey) { accountName = fetchAccountName() }
     var loading by remember(visitKey) { mutableStateOf(true) }
     LaunchedEffect(visitKey) {
         delay(SHIMMER_SWEEP_MS.toLong())
@@ -77,6 +85,49 @@ fun ProfileTabScreen(
         Column(
             modifier = Modifier.verticalScroll(rememberScrollState()),
         ) {
+        Spacer(Modifier.height(8.dp))
+
+        // Account card (phase 2): real name from profiles + email + sign out.
+        SettingsGroupLabel(strings.accountSection)
+        ShaghlCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
+            Row(
+                modifier = Modifier.padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                androidx.compose.material3.Icon(
+                    ShaghlIcons.ProfileFill, contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(40.dp),
+                )
+                Spacer(Modifier.size(12.dp))
+                Column {
+                    Text(
+                        text = accountName.ifBlank { "—" },
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        text = accountEmail,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        Text(
+            text = strings.authSignOut,
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 6.dp)
+                .clickable {
+                    haptics.lightTap()
+                    onSignOut()
+                }
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            textAlign = TextAlign.Center,
+        )
+
         Spacer(Modifier.height(8.dp))
 
         SettingsGroupLabel(strings.languageLabel)

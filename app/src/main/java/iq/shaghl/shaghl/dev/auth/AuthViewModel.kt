@@ -23,21 +23,29 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
     private val _restored = MutableStateFlow(false)
     val restored: StateFlow<Boolean> = _restored
 
-    /** Restores/refreshes the stored session once at app start. */
+    /** Idempotent escape hatch so the splash gate can never wait forever. */
+    fun markRestored() { _restored.value = true }
+
+    /** Restores/refreshes the stored session once at app start. NEVER blocks the UI:
+     *  the splash gate must open on any outcome within a few seconds. */
     suspend fun restore() = withContext(Dispatchers.IO) {
-        val s = store.load() ?: return@withContext
-        val now = System.currentTimeMillis() / 1000
-        if (s.expiresAtEpochSec > now + 60) {
-            _session.value = s
-        } else {
-            try {
-                val r = AuthApi.refresh(s.refreshToken)
-                store.save(r); _session.value = r
-            } catch (_: Exception) {
-                store.clear()
+        try {
+            val s = store.load() ?: return@withContext
+            val now = System.currentTimeMillis() / 1000
+            if (s.expiresAtEpochSec > now + 60) {
+                _session.value = s
+            } else {
+                try {
+                    val r = kotlinx.coroutines.withTimeout(3_500) { AuthApi.refresh(s.refreshToken) }
+                    store.save(r); _session.value = r
+                } catch (_: Exception) {
+                    // Offline/timeout/bad network: enter with the cached session anyway.
+                    _session.value = s
+                }
             }
+        } finally {
+            _restored.value = true
         }
-        _restored.value = true
     }
 
     private suspend fun <T> run(block: () -> T): T = withContext(Dispatchers.IO) {

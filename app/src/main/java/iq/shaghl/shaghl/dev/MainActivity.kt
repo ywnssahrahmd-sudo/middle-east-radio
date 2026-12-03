@@ -55,7 +55,11 @@ class MainActivity : ComponentActivity() {
                     val authVm: AuthViewModel = viewModel()
                     val session by authVm.session.collectAsStateWithLifecycle()
                     val restored by authVm.restored.collectAsStateWithLifecycle()
-                    LaunchedEffect(Unit) { authVm.restore() }
+                    LaunchedEffect(Unit) {
+                        // Absolute cap: the splash must open even if restore hangs on the network.
+                        kotlinx.coroutines.withTimeoutOrNull(4_000) { authVm.restore() }
+                        authVm.markRestored()
+                    }
                     if (showSplash || !restored) {
                         SplashScreen(stringsFor(language), darkMode)
                     } else if (session == null) {

@@ -21,11 +21,15 @@ private class IraqiFriendlyDns : okhttp3.Dns {
         .readTimeout(8, TimeUnit.SECONDS)
         .build()
 
+    private val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
+
     override fun lookup(hostname: String): List<InetAddress> {
         try {
-            return okhttp3.Dns.SYSTEM.lookup(hostname)
+            // System DNS with a hard 4s cap: some Iraqi ISPs hang the lookup instead of failing it.
+            return executor.submit<List<InetAddress>> { okhttp3.Dns.SYSTEM.lookup(hostname) }
+                .get(4, TimeUnit.SECONDS)
         } catch (e: Exception) {
-            if (!hostname.endsWith("supabase.co")) throw e
+            if (!hostname.endsWith("supabase.co")) throw java.net.UnknownHostException(hostname)
         }
         val req = Request.Builder()
             .url("https://1.1.1.1/dns-query?name=$hostname&type=A")

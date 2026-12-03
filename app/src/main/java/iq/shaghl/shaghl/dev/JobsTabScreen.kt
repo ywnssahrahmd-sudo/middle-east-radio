@@ -1,5 +1,15 @@
 package iq.shaghl.shaghl.dev
 
+import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.AccountBox
+import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -85,6 +95,53 @@ internal fun CompanyAvatar(companyName: String?, size: androidx.compose.ui.unit.
             color = Color.White,
         )
     }
+}
+
+private data class JobCategory(val icon: androidx.compose.ui.graphics.vector.ImageVector, val color: Color, val words: List<String>)
+
+private val JobCategories: List<JobCategory> by lazy {
+    listOf(
+        JobCategory(Icons.Filled.ShoppingCart, Color(0xFF1E9E62), listOf("كاشير", "بائع", "مبيع", "محل", "ماركت", "تسويق", "cashier", "sales", "seller", "shop", "market", "فرۆش")),
+        JobCategory(Icons.Filled.LocationOn, Color(0xFFE5732B), listOf("سائق", "توصيل", "دلفري", "مندوب", "driver", "delivery", "courier", "شوفێر")),
+        JobCategory(Icons.Filled.Build, Color(0xFF6C5CE7), listOf("فني", "صيانة", "ميكانيك", "كهرب", "نجار", "حداد", "سباك", "بناء", "عامل", "technician", "mechanic", "electric", "plumb", "builder", "worker", "carpent")),
+        JobCategory(Icons.Filled.AccountBox, Color(0xFF0880BF), listOf("محاسب", "اداري", "إداري", "سكرتير", "موظف", "accountant", "admin", "office", "secretary", "clerk")),
+        JobCategory(Icons.Filled.Face, Color(0xFFD6336C), listOf("معلم", "مدرس", "مدرّس", "teacher", "tutor", "ماموستا", "instructor")),
+        JobCategory(Icons.Filled.Favorite, Color(0xFFE5484D), listOf("طبيب", "دكتور", "ممرض", "صيدل", "مسعف", "doctor", "nurse", "pharm", "medical")),
+        JobCategory(Icons.Filled.Lock, Color(0xFF3D4A5C), listOf("حارس", "أمن", "امن", "security", "guard")),
+        JobCategory(Icons.Filled.Home, Color(0xFFB97A0F), listOf("تنظيف", "نظافة", "طباخ", "طبخ", "مطعم", "شيف", "عاملة", "cleaner", "cook", "chef", "restaurant", "housekeep")),
+        JobCategory(Icons.Filled.Call, Color(0xFF14A3A3), listOf("خدمة عملاء", "كول", "استقبال", "call", "support", "reception", "customer")),
+        JobCategory(Icons.Filled.Settings, Color(0xFF4C6EF5), listOf("مبرمج", "برمج", "مطور", "تقني", "مهندس", "developer", "programmer", "engineer", "software", "it ")),
+    )
+}
+
+/** The job's square: a category icon picked from keywords in the title (ar/ckb/en); the first
+ *  letter on the company color when nothing matches. Offline, no backend. */
+@Composable
+internal fun JobSquare(job: Job, size: androidx.compose.ui.unit.Dp = 52.dp) {
+    val title = job.title.lowercase()
+    val cat = JobCategories.firstOrNull { c -> c.words.any { title.contains(it) } }
+    if (cat == null) {
+        CompanyAvatar(job.companyName ?: job.title, size)
+    } else {
+        Box(
+            modifier = Modifier.size(size).clip(RoundedCornerShape(size / 3)).background(cat.color),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(cat.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(size * 0.5f))
+        }
+    }
+}
+
+/** Poster account name, medium size, shown above the job title (no photo). */
+@Composable
+internal fun PosterName(name: String?) {
+    if (name.isNullOrBlank()) return
+    Text(
+        name,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(bottom = 8.dp),
+    )
 }
 
 /** Poster (account that published the job): round photo (initial if none) + name. */
@@ -424,8 +481,9 @@ internal fun JobCard(
 ) {
     iq.shaghl.core.ui.ShaghlCard {
         Column(modifier = Modifier.padding(it).clickable(onClick = onClick)) {
+            PosterName(job.posterName)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CompanyAvatar(job.companyName)
+                JobSquare(job)
                 Spacer(Modifier.width(12.dp))
                 Column {
                     Text(job.title, style = MaterialTheme.typography.titleMedium)
@@ -442,9 +500,7 @@ internal fun JobCard(
                     menu()
                 }
             }
-            Spacer(Modifier.height(10.dp))
-            PosterRow(job.posterName, job.posterAvatarUrl)
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val gov = job.governorateLabel(language)
                 val area = job.areaLabel(language)

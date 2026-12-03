@@ -41,6 +41,7 @@ internal fun JobActionsMenu(
     token: suspend () -> String?,
     refreshToken: suspend () -> String?,
     onEdit: (Job) -> Unit,
+    onDeleted: () -> Unit = {},
 ) {
     val isOwn = job.postedBy != null && job.postedBy == viewerId
     val ctx = LocalContext.current
@@ -96,6 +97,7 @@ internal fun JobActionsMenu(
                         val r = viewModel.deleteJob(token, refreshToken, job.id)
                         busy = false
                         confirmDelete = false
+                        if (r.isSuccess) onDeleted()
                         if (r.isFailure) {
                             Toast.makeText(ctx, describeError(r.exceptionOrNull() as? Exception ?: Exception("delete")), Toast.LENGTH_LONG).show()
                         }
@@ -111,7 +113,7 @@ internal fun JobActionsMenu(
             text = {
                 OutlinedTextField(
                     value = reason,
-                    onValueChange = { reason = it },
+                    onValueChange = { reason = it.take(2000) },
                     placeholder = { Text(strings.reportReasonHint) },
                     minLines = 3,
                 )

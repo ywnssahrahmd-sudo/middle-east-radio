@@ -209,7 +209,7 @@ fun PostJobOverlayScreen(
             PostJobFieldLabel(strings.postJobDescriptionLabel)
             OutlinedTextField(
                 value = description,
-                onValueChange = { description = it },
+                onValueChange = { description = it.take(2000) },
                 placeholder = { Text(strings.postJobDescriptionHint) },
                 minLines = 5,
                 modifier = Modifier.fillMaxWidth(),

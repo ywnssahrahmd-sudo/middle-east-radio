@@ -19,7 +19,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="ywnssahrahmd-sudo.github.io" android:pathPrefix="/middle-east-radio/shaghl/job" />
+                <data android:scheme="https" android:host="ywnssahrahmd-sudo.github.io" android:pathPrefix="/middle-east-radio/shaghl/j" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

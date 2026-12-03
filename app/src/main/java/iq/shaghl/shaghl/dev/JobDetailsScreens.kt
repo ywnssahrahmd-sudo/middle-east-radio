@@ -69,76 +69,24 @@ fun JobDetailsOverlayScreen(
     onDeleted: () -> Unit = {},
 ) {
     val isOwn = job.postedBy != null && job.postedBy == viewerId
-    val scope = rememberCoroutineScope()
-    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
-    var confirmDelete by remember { mutableStateOf(false) }
-    var reporting by remember { mutableStateOf(false) }
-    var reportReason by remember { mutableStateOf("") }
-    var actionBusy by remember { mutableStateOf(false) }
-    var toast by remember { mutableStateOf<String?>(null) }
-    if (confirmDelete) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            text = { Text(strings.deleteJobConfirm) },
-            confirmButton = {
-                androidx.compose.material3.TextButton(enabled = !actionBusy, onClick = {
-                    actionBusy = true
-                    scope.launch {
-                        val r = viewModel?.deleteJob(token, refreshToken, job.id)
-                        actionBusy = false
-                        confirmDelete = false
-                        if (r != null && r.isSuccess) onDeleted()
-                        else toast = r?.exceptionOrNull()?.let { describeError(it as? Exception ?: Exception("delete")) }
-                    }
-                }) { Text(strings.deleteJob, color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { confirmDelete = false }) { Text(strings.jobCancel) }
-            },
-        )
-    }
-    if (reporting) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { reporting = false },
-            text = {
-                OutlinedTextField(
-                    value = reportReason,
-                    onValueChange = { reportReason = it },
-                    placeholder = { Text(strings.reportReasonHint) },
-                    minLines = 3,
-                )
-            },
-            confirmButton = {
-                androidx.compose.material3.TextButton(enabled = !actionBusy && reportReason.isNotBlank(), onClick = {
-                    actionBusy = true
-                    scope.launch {
-                        val r = viewModel?.reportJob(token, refreshToken, viewerId, job.id, reportReason)
-                        actionBusy = false
-                        reporting = false
-                        toast = if (r != null && r.isSuccess) strings.reportSent
-                            else r?.exceptionOrNull()?.let { describeError(it as? Exception ?: Exception("report")) }
-                        if (r != null && r.isSuccess) reportReason = ""
-                    }
-                }) { Text(strings.reportJob) }
-            },
-            dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { reporting = false }) { Text(strings.jobCancel) }
-            },
-        )
-    }
     BackHandler(onBack = onBack)
     Column(
         modifier = modifier.fillMaxSize()
             .background(MaterialTheme.colorScheme.surface)
             .systemBarsPadding(),
     ) {
-        OverlayHeader(strings.jobDetailsTitle, onBack)
+        OverlayHeader(strings.jobDetailsTitle, onBack, trailing = if (viewModel != null) {
+            {
+                JobActionsMenu(job, strings, viewerId, viewModel, token, refreshToken, { onEdit() }, onDeleted = onDeleted)
+            }
+        } else null)
         Column(
             modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp),
         ) {
+            PosterName(job.posterName)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CompanyAvatar(job.companyName, size = 64.dp)
+                JobSquare(job, size = 64.dp)
                 Spacer(Modifier.width(14.dp))
                 Column {
                     Text(job.title, style = MaterialTheme.typography.headlineSmall)
@@ -152,7 +100,6 @@ fun JobDetailsOverlayScreen(
                 }
             }
             Spacer(Modifier.height(12.dp))
-            PosterRow(job.posterName, job.posterAvatarUrl, size = 32.dp)
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 JobInfoBox(
@@ -212,45 +159,6 @@ fun JobDetailsOverlayScreen(
                 }
             }
             Spacer(Modifier.height(24.dp))
-        }
-        if (toast != null) {
-            Text(
-                toast!!,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 6.dp),
-                textAlign = TextAlign.Center,
-            )
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            androidx.compose.material3.TextButton(onClick = {
-                clipboard.setText(androidx.compose.ui.text.AnnotatedString(JobLink.url(job.id)))
-                toast = strings.linkCopied
-            }) { Text(strings.copyLink) }
-            val ctx = androidx.compose.ui.platform.LocalContext.current
-            androidx.compose.material3.TextButton(onClick = {
-                val text = listOfNotNull(
-                    job.title,
-                    job.companyName,
-                    listOfNotNull(job.governorateLabel(language), job.areaLabel(language)).joinToString("، ").ifBlank { null },
-                    job.salaryText,
-                    JobLink.url(job.id),
-                ).joinToString("\n")
-                val send = android.content.Intent(android.content.Intent.ACTION_SEND)
-                    .setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text)
-                ctx.startActivity(android.content.Intent.createChooser(send, null))
-            }) { Text(strings.shareJob) }
-            if (isOwn) {
-                androidx.compose.material3.TextButton(onClick = onEdit) { Text(strings.editJob) }
-                androidx.compose.material3.TextButton(onClick = { confirmDelete = true }) {
-                    Text(strings.deleteJob, color = MaterialTheme.colorScheme.error)
-                }
-            } else {
-                androidx.compose.material3.TextButton(onClick = { reporting = true }) { Text(strings.reportJob) }
-            }
         }
         if (!isOwn) {
             ShaghlPrimaryButton(
@@ -358,7 +266,7 @@ fun ApplyJobOverlayScreen(
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = note,
-                    onValueChange = { note = it },
+                    onValueChange = { note = it.take(2000) },
                     placeholder = { Text(strings.coverMessageHint) },
                     minLines = 5,
                     modifier = Modifier.fillMaxWidth(),

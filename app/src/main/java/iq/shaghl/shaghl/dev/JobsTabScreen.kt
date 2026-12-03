@@ -91,12 +91,53 @@ internal fun CompanyAvatar(companyName: String?, size: androidx.compose.ui.unit.
     }
 }
 
-private data class JobCategory(val photo: Int, val icon: androidx.compose.ui.graphics.vector.ImageVector, val color: Color, val words: List<String>)
+internal data class JobCategory(val photo: Int, val icon: androidx.compose.ui.graphics.vector.ImageVector, val color: Color, val words: List<String>)
 
 /** Arabic spelling variants folded together so "أسنان"/"اسنان", "صيدلة"/"صيدله" both match. */
 private fun normTitle(s: String): String = s.lowercase()
     .replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ى', 'ي').replace('ة', 'ه')
     .replace("ـ", "")
+
+private val kwWordSep = Regex("\\s+")
+private val kwEdgePunct = Regex("^[^\\p{L}]+|[^\\p{L}]+$")
+
+/** Drops the Arabic definite article so "الطبيب" still matches "طبيب". */
+private fun kwStripArticle(w: String): String {
+    if (w.startsWith("وال") && w.length > 4) return w.substring(1)
+    if (w.startsWith("ال") && w.length > 3) return w.substring(2)
+    return w
+}
+
+/** Word-aware keyword match (replaces raw substring): a single-word keyword must start at a word
+ *  start (after dropping ال) and may run into the word's suffix (صيدلي، مبرمجة، صيانة); a keyword
+ *  ending in a space ("lab ") requires the exact word; a multi-word keyword matches as a phrase
+ *  starting at a word start. Fixes "طبي" firing inside "تطبيقات". */
+internal fun keywordMatches(titleNorm: String, kwNorm: String): Boolean {
+    val tokens = titleNorm.split(kwWordSep).filter { it.isNotEmpty() }
+        .map { kwStripArticle(it.replace(kwEdgePunct, "")) }
+    val kw = kwNorm.trim()
+    if (kw.isEmpty()) return false
+    if (' ' !in kw) {
+        if (kwNorm.endsWith(" ")) return tokens.any { it == kw }
+        val k = kwStripArticle(kw)
+        return tokens.any { k.isNotEmpty() && it.startsWith(k) }
+    }
+    val phrase = kw.split(kwWordSep).filter { it.isNotEmpty() }.joinToString(" ") { kwStripArticle(it) }
+    val text = tokens.joinToString(" ")
+    var i = text.indexOf(phrase)
+    while (i >= 0) {
+        if (i == 0 || text[i - 1] == ' ') return true
+        i = text.indexOf(phrase, i + 1)
+    }
+    return false
+}
+
+/** The first matching category, or null. Ordered: specific trades before generic ones,
+ *  catch-all "عامل/worker" last. */
+internal fun categoryForTitle(title: String): JobCategory? {
+    val t = normTitle(title)
+    return JobCategories.firstOrNull { c -> c.words.any { keywordMatches(t, it) } }
+}
 
 /** Ordered: the first category whose keyword is in the title wins, so specific trades come before
  *  generic ones and the catch-all "عامل/worker" is last. Keywords are ar / ckb / en. */
@@ -173,8 +214,7 @@ private val JobCategories: List<JobCategory> by lazy {
  *  letter on the company color when nothing matches. Offline, no backend. */
 @Composable
 internal fun JobSquare(job: Job, size: androidx.compose.ui.unit.Dp = 52.dp) {
-    val title = remember(job.title) { normTitle(job.title) }
-    val cat = JobCategories.firstOrNull { c -> c.words.any { title.contains(it) } }
+    val cat = remember(job.title) { categoryForTitle(job.title) }
     if (cat == null) {
         CompanyAvatar(job.companyName ?: job.title, size)
     } else {
@@ -542,14 +582,14 @@ internal fun JobsServerEmpty(strings: DemoStrings, canPost: Boolean, onPostJob: 
         verticalArrangement = Arrangement.Center,
     ) {
         Box(
-            modifier = Modifier.size(96.dp).clip(CircleShape).background(Color(0xFFE8F4FB)),
+            modifier = Modifier.size(86.dp).clip(CircleShape).background(Color(0xFFE8F4FB)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 ShaghlIcons.Jobs,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(44.dp),
+                modifier = Modifier.size(40.dp),
             )
         }
         Spacer(Modifier.height(18.dp))
@@ -560,7 +600,16 @@ internal fun JobsServerEmpty(strings: DemoStrings, canPost: Boolean, onPostJob: 
         )
         if (canPost) {
             Spacer(Modifier.height(18.dp))
-            iq.shaghl.core.ui.ShaghlPrimaryButton(text = strings.postFirstJob, onClick = onPostJob)
+            // 3e: user asked for a larger "انشر أول وظيفة" button (local variant,
+            // shared ShaghlPrimaryButton untouched): 40dp -> 48dp tall, 14sp -> 16sp text.
+            androidx.compose.material3.Button(
+                onClick = onPostJob,
+                modifier = Modifier.height(48.dp),
+                shape = iq.shaghl.core.ui.ShaghlButtonShape,
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 28.dp, vertical = 12.dp),
+            ) {
+                Text(strings.postFirstJob, style = MaterialTheme.typography.titleMedium)
+            }
         }
     }
 }

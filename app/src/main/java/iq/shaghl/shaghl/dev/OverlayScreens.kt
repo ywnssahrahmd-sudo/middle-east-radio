@@ -71,7 +71,7 @@ internal fun OverlayHeader(title: String, onBack: () -> Unit, trailing: (@Compos
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            modifier = Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onBack),
+            modifier = Modifier.size(48.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(21.dp)).clickable(onClick = onBack),
             contentAlignment = Alignment.Center,
         ) {
             Icon(

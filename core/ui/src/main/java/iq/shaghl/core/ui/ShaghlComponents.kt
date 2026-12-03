@@ -45,14 +45,17 @@ import androidx.compose.ui.unit.dp
  * core/designsystem/component/Components.kt, package renamed): stock M3 filled
  * Button (pill, ripple, theme primary) and FilledTonalButton (secondaryContainer).
  */
+/** Rounded rectangle, corner radius about 44% of a 48dp button (the user's shape language). */
+val ShaghlButtonShape = RoundedCornerShape(21.dp)
+
 @Composable
 fun ShaghlPrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    Button(onClick, modifier, enabled = enabled) { Text(text, style = MaterialTheme.typography.labelLarge) }
+    Button(onClick, modifier, enabled = enabled, shape = ShaghlButtonShape) { Text(text, style = MaterialTheme.typography.labelLarge) }
 }
 
 @Composable
 fun ShaghlTonalButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    androidx.compose.material3.FilledTonalButton(onClick, modifier, enabled = enabled) { Text(text, style = MaterialTheme.typography.labelLarge) }
+    androidx.compose.material3.FilledTonalButton(onClick, modifier, enabled = enabled, shape = ShaghlButtonShape) { Text(text, style = MaterialTheme.typography.labelLarge) }
 }
 
 @Composable

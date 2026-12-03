@@ -189,7 +189,7 @@ private fun AuthScaffold(
             // Same enlarged back affordance as the pushed screens: 48dp touch target, 28dp arrow.
             Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
                 Box(
-                    modifier = Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onBack),
+                    modifier = Modifier.size(48.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(21.dp)).clickable(onClick = onBack),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -296,6 +296,7 @@ private fun GoogleButton(vm: AuthViewModel, strings: DemoStrings, onError: (Stri
     val activity = context as? ComponentActivity
     val credentialManager = remember { CredentialManager.create(context) }
     OutlinedButton(
+        shape = iq.shaghl.core.ui.ShaghlButtonShape,
         onClick = {
             if (activity == null) { onError(strings.authErrorGoogle); return@OutlinedButton }
             val nonce = GoogleNonce.generate()

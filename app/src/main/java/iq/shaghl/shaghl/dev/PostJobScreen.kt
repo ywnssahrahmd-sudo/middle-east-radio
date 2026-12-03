@@ -302,7 +302,7 @@ private fun PostJobFieldLabel(text: String) {
 @Composable
 internal fun SelectableChip(text: String, selected: Boolean, onClick: () -> Unit) {
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(16.dp),
         color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
             else MaterialTheme.colorScheme.background,
         modifier = Modifier
@@ -310,7 +310,7 @@ internal fun SelectableChip(text: String, selected: Boolean, onClick: () -> Unit
                 if (selected) Modifier.border(
                     1.dp,
                     MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
-                    RoundedCornerShape(18.dp),
+                    RoundedCornerShape(16.dp),
                 ) else Modifier
             )
             .clickable(onClick = onClick),

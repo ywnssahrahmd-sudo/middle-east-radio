@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -162,12 +163,23 @@ internal fun salaryShown(raw: String?, strings: DemoStrings): String? {
 @Composable
 internal fun PosterName(name: String?) {
     if (name.isNullOrBlank()) return
-    Text(
-        name,
-        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 21.sp, lineHeight = 31.5.sp),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(bottom = 8.dp),
-    )
+    // Cover in the light-blue identity tint: min width 3 cm (~113dp), grows with the name,
+    // wraps to a second line at the card edge instead of clipping.
+    Box(modifier = Modifier.padding(bottom = 8.dp)) {
+        Surface(
+            shape = RoundedCornerShape(21.dp),
+            color = Color(0xFFE8F4FB),
+            modifier = Modifier.widthIn(min = 113.dp),
+        ) {
+            Text(
+                name,
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 21.sp, lineHeight = 31.5.sp),
+                color = MaterialTheme.colorScheme.primary,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+            )
+        }
+    }
 }
 
 /** Poster (account that published the job): round photo (initial if none) + name. */
@@ -207,7 +219,7 @@ internal fun JobTypeChip(strings: DemoStrings, jobType: String) {
         "full_time" -> Color(0xFFE8F4FB) to Color(0xFF0880BF)
         else -> MaterialTheme.colorScheme.surfaceContainerHighest to MaterialTheme.colorScheme.onSurfaceVariant
     }
-    Surface(shape = RoundedCornerShape(10.dp), color = bg) {
+    Surface(shape = RoundedCornerShape(11.dp), color = bg) {
         Text(
             jobTypeLabel(strings, jobType),
             style = MaterialTheme.typography.labelMedium,
@@ -446,6 +458,7 @@ fun JobsTabScreen(
     if ((accountType == "employer" || accountType == "company") && !noJobsAtAll) {
         ExtendedFloatingActionButton(
             onClick = onPostJob,
+            shape = RoundedCornerShape(25.dp),
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
         ) {
             Icon(Icons.Filled.Add, contentDescription = null)
@@ -559,7 +572,13 @@ internal fun JobCard(
     menu: (@Composable () -> Unit)? = null,
 ) {
     iq.shaghl.core.ui.ShaghlCard {
-        Column(modifier = Modifier.padding(it).clickable(onClick = onClick)) {
+        Column(
+            modifier = Modifier.padding(it).clickable(
+                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            ),
+        ) {
             PosterName(job.posterName)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 JobSquare(job)

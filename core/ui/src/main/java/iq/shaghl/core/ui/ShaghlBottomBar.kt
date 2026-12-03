@@ -57,7 +57,7 @@ data class ShaghlNavBarStyle(
     val height: Dp = 68.dp,
     val sideMargin: Dp = 16.dp,
     val bottomMargin: Dp = 8.dp,
-    val radius: Dp = 34.dp,
+    val radius: Dp = 30.dp,
     val glassTint: Color = Color(0x7528302E),   // rgba(40,48,46,.46) over the blur
     val fallbackTint: Color = Color(0xE61C2220),  // API < 31: no blur, a denser tint
     val blur: Dp = 28.dp,
@@ -126,7 +126,7 @@ fun ShaghlBottomBar(
         tabs.forEachIndexed { index, tab ->
             val sel = index == selectedIndex
             Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                val lensShape = RoundedCornerShape(style.lensHeight / 2)
+                val lensShape = RoundedCornerShape(style.lensHeight * 0.44f)
                 Column(
                     Modifier
                         .size(style.lensWidth, style.lensHeight)

@@ -23,7 +23,7 @@ class DesignScreenshotTest {
         captureRoboImage("app/build/outputs/roborazzi/home_light_ar.png") {
             ShaghlTheme(ShaghlLanguage.Arabic, darkTheme = false) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    HomeScreen(stringsFor(ShaghlLanguage.Arabic))
+                    HomeScreen(stringsFor(ShaghlLanguage.Arabic), 0)
                 }
             }
         }
@@ -34,7 +34,7 @@ class DesignScreenshotTest {
         captureRoboImage("app/build/outputs/roborazzi/home_dark_ar.png") {
             ShaghlTheme(ShaghlLanguage.Arabic, darkTheme = true) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    HomeScreen(stringsFor(ShaghlLanguage.Arabic))
+                    HomeScreen(stringsFor(ShaghlLanguage.Arabic), 0)
                 }
             }
         }
@@ -45,7 +45,42 @@ class DesignScreenshotTest {
         captureRoboImage("app/build/outputs/roborazzi/home_light_ckb.png") {
             ShaghlTheme(ShaghlLanguage.Kurdish, darkTheme = false) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    HomeScreen(stringsFor(ShaghlLanguage.Kurdish))
+                    HomeScreen(stringsFor(ShaghlLanguage.Kurdish), 0)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun jobs_error_arabic() {
+        captureRoboImage("app/build/outputs/roborazzi/jobs_error_ar.png") {
+            ShaghlTheme(ShaghlLanguage.Arabic, darkTheme = false) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    JobsTabScreen(
+                        strings = stringsFor(ShaghlLanguage.Arabic),
+                        visitKey = 1,
+                        viewModel = ContentViewModel(),
+                        token = { null },
+                        refreshToken = { null },
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun posts_error_arabic() {
+        captureRoboImage("app/build/outputs/roborazzi/posts_error_ar.png") {
+            ShaghlTheme(ShaghlLanguage.Arabic, darkTheme = false) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    PostsTabScreen(
+                        strings = stringsFor(ShaghlLanguage.Arabic),
+                        visitKey = 1,
+                        viewModel = ContentViewModel(),
+                        userId = "demo",
+                        token = { null },
+                        refreshToken = { null },
+                    )
                 }
             }
         }

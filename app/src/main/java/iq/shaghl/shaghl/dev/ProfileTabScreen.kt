@@ -16,12 +16,23 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import iq.shaghl.core.ui.SHIMMER_CONTENT_FADE_IN_MS
+import iq.shaghl.core.ui.SHIMMER_SWEEP_MS
 import iq.shaghl.core.ui.ShaghlLanguage
+import iq.shaghl.core.ui.ShimmerProfileCover
+import kotlinx.coroutines.delay
 import iq.shaghl.core.ui.rememberShaghlHaptics
 
 /**
@@ -35,21 +46,37 @@ fun ProfileTabScreen(
     onLanguageChange: (ShaghlLanguage) -> Unit,
     darkMode: Boolean,
     onDarkModeChange: (Boolean) -> Unit,
+    visitKey: Int,
     modifier: Modifier = Modifier,
 ) {
     val haptics = rememberShaghlHaptics()
+    var loading by remember(visitKey) { mutableStateOf(true) }
+    LaunchedEffect(visitKey) {
+        delay(SHIMMER_SWEEP_MS.toLong())
+        loading = false
+    }
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .verticalScroll(rememberScrollState()),
+            .background(MaterialTheme.colorScheme.background),
     ) {
         Text(
-            text = strings.tabProfile,
+            text = strings.tabProfileTitle,
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
             textAlign = TextAlign.Center,
         )
+        Crossfade(
+            targetState = loading,
+            animationSpec = tween(durationMillis = SHIMMER_CONTENT_FADE_IN_MS),
+            label = "tab-cover",
+        ) { isLoading ->
+            if (isLoading) {
+                ShimmerProfileCover(runKey = visitKey)
+            } else {
+        Column(
+            modifier = Modifier.verticalScroll(rememberScrollState()),
+        ) {
         Spacer(Modifier.height(8.dp))
 
         SettingsGroupLabel(strings.languageLabel)
@@ -104,6 +131,9 @@ fun ProfileTabScreen(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
             textAlign = TextAlign.Center,
         )
+        }
+            }
+        }
     }
 }
 

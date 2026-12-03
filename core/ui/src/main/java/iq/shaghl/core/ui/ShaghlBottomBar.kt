@@ -83,6 +83,8 @@ data class ShaghlTab(
     val badgeCount: Int = 0,
     /** Small red dot badge (e.g. pending requests on profile). */
     val badgeDot: Boolean = false,
+    /** Per-tab glyph scale (user asked the person icon 5% larger). */
+    val iconScale: Float = 1f,
 )
 
 @Composable
@@ -153,7 +155,7 @@ fun ShaghlBottomBar(
                             if (sel) tab.iconFilled else tab.iconOutline,
                             contentDescription = tab.label,
                             tint = c,
-                            modifier = Modifier.size(style.iconSize),
+                            modifier = Modifier.size(style.iconSize * tab.iconScale),
                         )
                         when {
                             tab.badgeCount > 0 -> Box(

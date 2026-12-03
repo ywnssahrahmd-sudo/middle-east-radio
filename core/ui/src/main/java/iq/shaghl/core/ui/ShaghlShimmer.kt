@@ -25,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -133,5 +134,112 @@ fun ShimmerListCover(runKey: Any = Unit, rows: Int = 7, modifier: Modifier = Mod
     ) {
         Spacer(Modifier.height(8.dp))
         repeat(rows) { SkeletonCardRow(progress) }
+    }
+}
+
+/** One post card skeleton for the Platform feed: header (avatar + 2 bars),
+ *  image block, and an action bar row. */
+@Composable
+fun SkeletonPostCard(progress: Float, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surface,
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                SkeletonBox(progress, modifier = Modifier.size(40.dp), shape = CircleShape)
+                Column(
+                    modifier = Modifier.padding(top = 3.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SkeletonBox(progress, modifier = Modifier.height(12.dp).fillMaxWidth(0.4f))
+                    SkeletonBox(progress, modifier = Modifier.height(10.dp).fillMaxWidth(0.25f))
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            SkeletonBox(progress, modifier = Modifier.fillMaxWidth().height(150.dp), shape = RoundedCornerShape(12.dp))
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                SkeletonBox(progress, modifier = Modifier.width(56.dp).height(12.dp))
+                SkeletonBox(progress, modifier = Modifier.width(56.dp).height(12.dp))
+                SkeletonBox(progress, modifier = Modifier.width(56.dp).height(12.dp))
+            }
+        }
+    }
+}
+
+/** Posts-feed loading cover for the Platform tab: one 0.6s sweep, then stops. */
+@Composable
+fun ShimmerPostsCover(runKey: Any = Unit, cards: Int = 3, modifier: Modifier = Modifier) {
+    val progress = rememberOneShotShimmer(runKey)
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+    ) {
+        Spacer(Modifier.height(6.dp))
+        repeat(cards) { SkeletonPostCard(progress) }
+    }
+}
+
+/** Profile-shaped loading cover: avatar, name, stats row, then section bars. */
+@Composable
+fun ShimmerProfileCover(runKey: Any = Unit, modifier: Modifier = Modifier) {
+    val progress = rememberOneShotShimmer(runKey)
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .padding(horizontal = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Spacer(Modifier.height(18.dp))
+        SkeletonBox(progress, modifier = Modifier.size(84.dp), shape = CircleShape)
+        Spacer(Modifier.height(14.dp))
+        SkeletonBox(progress, modifier = Modifier.height(16.dp).fillMaxWidth(0.45f))
+        Spacer(Modifier.height(9.dp))
+        SkeletonBox(progress, modifier = Modifier.height(12.dp).fillMaxWidth(0.3f))
+        Spacer(Modifier.height(22.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+        ) {
+            repeat(3) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    SkeletonBox(progress, modifier = Modifier.width(44.dp).height(17.dp))
+                    Spacer(Modifier.height(7.dp))
+                    SkeletonBox(progress, modifier = Modifier.width(60.dp).height(11.dp))
+                }
+            }
+        }
+        Spacer(Modifier.height(26.dp))
+        repeat(3) {
+            SkeletonBox(progress, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(12.dp))
+            Spacer(Modifier.height(10.dp))
+        }
+    }
+}
+
+/** Home-shaped loading cover: greeting bar, wide action cards, then list rows. */
+@Composable
+fun ShimmerHomeCover(runKey: Any = Unit, modifier: Modifier = Modifier) {
+    val progress = rememberOneShotShimmer(runKey)
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .padding(horizontal = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Spacer(Modifier.height(16.dp))
+        SkeletonBox(progress, modifier = Modifier.height(18.dp).fillMaxWidth(0.5f))
+        Spacer(Modifier.height(9.dp))
+        SkeletonBox(progress, modifier = Modifier.height(13.dp).fillMaxWidth(0.7f))
+        Spacer(Modifier.height(24.dp))
+        repeat(3) {
+            SkeletonBox(progress, modifier = Modifier.fillMaxWidth().height(72.dp), shape = RoundedCornerShape(16.dp))
+            Spacer(Modifier.height(14.dp))
+        }
     }
 }

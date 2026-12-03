@@ -35,7 +35,13 @@ import kotlinx.coroutines.delay
  * is a placeholder empty state.
  */
 @Composable
-fun ListTabScreen(title: String, strings: DemoStrings, visitKey: Int, modifier: Modifier = Modifier) {
+fun ListTabScreen(
+    title: String,
+    strings: DemoStrings,
+    visitKey: Int,
+    modifier: Modifier = Modifier,
+    skeleton: @Composable (runKey: Int) -> Unit = { ShimmerListCover(runKey = it) },
+) {
     var loading by remember(visitKey) { mutableStateOf(true) }
     LaunchedEffect(visitKey) {
         delay(SHIMMER_SWEEP_MS.toLong())
@@ -61,7 +67,7 @@ fun ListTabScreen(title: String, strings: DemoStrings, visitKey: Int, modifier: 
             label = "tab-cover",
         ) { isLoading ->
             if (isLoading) {
-                ShimmerListCover(runKey = visitKey)
+                skeleton(visitKey)
             } else {
                 ShaghlEmptyState(message = strings.placeholderTab)
             }

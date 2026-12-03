@@ -24,6 +24,7 @@ import iq.shaghl.core.ui.ShaghlLanguage
 import iq.shaghl.core.ui.ShaghlTab
 import iq.shaghl.core.ui.ShaghlTheme
 import iq.shaghl.core.ui.ShaghlMotion
+import iq.shaghl.core.ui.ShimmerPostsCover
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.delay
@@ -93,7 +94,7 @@ private fun MainShell(
         ShaghlTab(strings.tabJobs, ShaghlIcons.Jobs, ShaghlIcons.JobsFill),
         ShaghlTab(strings.tabPlatform, ShaghlIcons.Platform, ShaghlIcons.PlatformFill),
         ShaghlTab(strings.tabMessages, ShaghlIcons.Messages, ShaghlIcons.MessagesFill, badgeCount = 3),
-        ShaghlTab(strings.tabProfile, ShaghlIcons.Profile, ShaghlIcons.ProfileFill, badgeDot = true),
+        ShaghlTab(strings.tabProfile, ShaghlIcons.Profile, ShaghlIcons.ProfileFill, badgeDot = true, iconScale = 1.05f),
     )
 
     Scaffold(
@@ -117,9 +118,9 @@ private fun MainShell(
             modifier = Modifier.hazeSource(haze),
         ) { tab ->
             when (tab) {
-                0 -> HomeScreen(strings, modifier = Modifier.padding(padding))
+                0 -> HomeScreen(strings, visitCounter, modifier = Modifier.padding(padding))
                 1 -> ListTabScreen(strings.tabJobs, strings, visitCounter, modifier = Modifier.padding(padding))
-                2 -> ListTabScreen(strings.tabPlatform, strings, visitCounter, modifier = Modifier.padding(padding))
+                2 -> ListTabScreen(strings.tabPlatform, strings, visitCounter, modifier = Modifier.padding(padding), skeleton = { ShimmerPostsCover(runKey = it) })
                 3 -> ListTabScreen(strings.tabMessages, strings, visitCounter, modifier = Modifier.padding(padding))
                 4 -> ProfileTabScreen(
                     strings = strings,
@@ -127,6 +128,7 @@ private fun MainShell(
                     onLanguageChange = onLanguageChange,
                     darkMode = darkMode,
                     onDarkModeChange = onDarkModeChange,
+                    visitKey = visitCounter,
                     modifier = Modifier.padding(padding),
                 )
             }

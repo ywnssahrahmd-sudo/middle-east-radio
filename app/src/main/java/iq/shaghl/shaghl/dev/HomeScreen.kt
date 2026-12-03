@@ -19,11 +19,22 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.Search
+import iq.shaghl.core.ui.SHIMMER_CONTENT_FADE_IN_MS
+import iq.shaghl.core.ui.SHIMMER_SWEEP_MS
 import iq.shaghl.core.ui.ShaghlIcons
+import iq.shaghl.core.ui.ShimmerHomeCover
+import kotlinx.coroutines.delay
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,14 +49,29 @@ import androidx.compose.ui.unit.dp
  * side. Buttons are visual only; real screens arrive in later phases.
  */
 @Composable
-fun HomeScreen(strings: DemoStrings, modifier: Modifier = Modifier) {
+fun HomeScreen(strings: DemoStrings, visitKey: Int, modifier: Modifier = Modifier) {
+    var loading by remember(visitKey) { mutableStateOf(true) }
+    LaunchedEffect(visitKey) {
+        delay(SHIMMER_SWEEP_MS.toLong())
+        loading = false
+    }
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .verticalScroll(rememberScrollState()),
+            .background(MaterialTheme.colorScheme.background),
     ) {
         HomeTopBar(strings.appName)
+        Crossfade(
+            targetState = loading,
+            animationSpec = tween(durationMillis = SHIMMER_CONTENT_FADE_IN_MS),
+            label = "tab-cover",
+        ) { isLoading ->
+            if (isLoading) {
+                ShimmerHomeCover(runKey = visitKey)
+            } else {
+        Column(
+            modifier = Modifier.verticalScroll(rememberScrollState()),
+        ) {
         Spacer(Modifier.height(18.dp))
         Text(
             text = strings.welcome,
@@ -84,6 +110,9 @@ fun HomeScreen(strings: DemoStrings, modifier: Modifier = Modifier) {
             filled = false,
         )
         Spacer(Modifier.height(24.dp))
+        }
+            }
+        }
     }
 }
 

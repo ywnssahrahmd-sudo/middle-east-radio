@@ -20,6 +20,28 @@ data class Job(
     val companyName: String?,
 )
 
+data class ProfileResult(
+    val id: String,
+    val fullName: String,
+    val profession: String?,
+    val avatarUrl: String?,
+)
+
+data class ApplicationItem(
+    val id: String,
+    val jobTitle: String?,
+    val companyName: String?,
+    val status: String,
+)
+
+data class AppNotification(
+    val id: Long,
+    val kind: String,
+    val title: String,
+    val body: String?,
+    val isRead: Boolean,
+)
+
 data class Post(
     val id: String,
     val body: String?,
@@ -65,6 +87,7 @@ object ContentApi {
             .header("Authorization", "Bearer $bearer")
         when (method) {
             "POST" -> b.post((body ?: JSONObject()).toString().toRequestBody(JSON))
+            "PATCH" -> b.patch((body ?: JSONObject()).toString().toRequestBody(JSON))
             "DELETE" -> b.delete()
             else -> throw IllegalArgumentException(method)
         }
@@ -134,6 +157,107 @@ object ContentApi {
             )
         }
         return out
+    }
+
+    /** Mirrors Flutter JobService.searchJobs: title/description ilike, active only. */
+    fun searchJobs(bearer: String, q: String): List<Job> {
+        val t = q.replace(Regex("[%,()*]"), " ").trim()
+        if (t.isEmpty()) return emptyList()
+        val enc = java.net.URLEncoder.encode(t, "UTF-8")
+        val arr = JSONArray(
+            get(
+                "/jobs?is_active=eq.true&or=(title.ilike.*\$enc*,description.ilike.*\$enc*)" +
+                    "&order=created_at.desc&limit=30&select=*,companies(name)",
+                bearer,
+            )
+        )
+        val out = ArrayList<Job>()
+        for (i in 0 until arr.length()) {
+            val j = arr.getJSONObject(i)
+            out.add(
+                Job(
+                    id = j.getString("id"),
+                    title = j.optString("title"),
+                    description = j.optString("description"),
+                    salaryText = j.optNullableString("salary_text"),
+                    jobType = j.optString("job_type", "full_time"),
+                    companyName = j.optJSONObject("companies")?.optNullableString("name"),
+                )
+            )
+        }
+        return out
+    }
+
+    /** Mirrors Flutter ProfileService.searchProfiles: name/bio ilike. */
+    fun searchProfiles(bearer: String, q: String): List<ProfileResult> {
+        val t = q.replace(Regex("[%,()*]"), " ").trim()
+        if (t.isEmpty()) return emptyList()
+        val enc = java.net.URLEncoder.encode(t, "UTF-8")
+        val arr = JSONArray(
+            get("/profiles?or=(full_name.ilike.*\$enc*,bio.ilike.*\$enc*)&limit=30&select=id,full_name,profession,avatar_url", bearer)
+        )
+        val out = ArrayList<ProfileResult>()
+        for (i in 0 until arr.length()) {
+            val p = arr.getJSONObject(i)
+            out.add(
+                ProfileResult(
+                    id = p.getString("id"),
+                    fullName = p.optString("full_name"),
+                    profession = p.optNullableString("profession"),
+                    avatarUrl = p.optNullableString("avatar_url"),
+                )
+            )
+        }
+        return out
+    }
+
+    /** Mirrors Flutter JobService.myApplications: own applications with job/company names. */
+    fun listApplications(bearer: String): List<ApplicationItem> {
+        val arr = JSONArray(
+            get("/applications?order=created_at.desc&limit=50&select=*,jobs(title,companies(name))", bearer)
+        )
+        val out = ArrayList<ApplicationItem>()
+        for (i in 0 until arr.length()) {
+            val a = arr.getJSONObject(i)
+            val job = a.optJSONObject("jobs")
+            out.add(
+                ApplicationItem(
+                    id = a.getString("id"),
+                    jobTitle = job?.optNullableString("title"),
+                    companyName = job?.optJSONObject("companies")?.optNullableString("name"),
+                    status = a.optString("status", "under_review"),
+                )
+            )
+        }
+        return out
+    }
+
+    /** Mirrors Flutter EngagementService.listNotifications (RLS scopes to the viewer). */
+    fun listNotifications(bearer: String): List<AppNotification> {
+        val arr = JSONArray(get("/notifications?order=created_at.desc&limit=100&select=*", bearer))
+        val out = ArrayList<AppNotification>()
+        for (i in 0 until arr.length()) {
+            val n = arr.getJSONObject(i)
+            out.add(
+                AppNotification(
+                    id = n.getLong("id"),
+                    kind = n.optString("kind"),
+                    title = n.optString("title"),
+                    body = n.optNullableString("body"),
+                    isRead = !n.isNull("read_at"),
+                )
+            )
+        }
+        return out
+    }
+
+    /** Mirrors Flutter EngagementService.markAllNotificationsRead. */
+    fun markAllNotificationsRead(bearer: String) {
+        val now = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", java.util.Locale.US)
+            .apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
+            .format(java.util.Date())
+        write("PATCH", "/notifications?read_at=is.null", bearer,
+            JSONObject().put("read_at", now))
     }
 
     fun setLiked(bearer: String, userId: String, postId: String, liked: Boolean) {

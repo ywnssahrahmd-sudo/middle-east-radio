@@ -104,7 +104,7 @@ fun JobsTabScreen(
 }
 
 @Composable
-private fun JobCard(job: Job, strings: DemoStrings) {
+internal fun JobCard(job: Job, strings: DemoStrings) {
     iq.shaghl.core.ui.ShaghlCard {
         Column(modifier = Modifier.padding(it)) {
             Text(job.title, style = MaterialTheme.typography.titleSmall)

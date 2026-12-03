@@ -2,6 +2,7 @@ package iq.shaghl.shaghl.dev
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,7 +51,15 @@ import androidx.compose.ui.unit.sp
  * side. Buttons are visual only; real screens arrive in later phases.
  */
 @Composable
-fun HomeScreen(strings: DemoStrings, visitKey: Int, modifier: Modifier = Modifier) {
+fun HomeScreen(
+    strings: DemoStrings,
+    visitKey: Int,
+    modifier: Modifier = Modifier,
+    onOpenRequests: () -> Unit = {},
+    onOpenNotifications: () -> Unit = {},
+    onOpenSearch: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
+) {
     var loading by remember(visitKey) { mutableStateOf(true) }
     LaunchedEffect(visitKey) {
         delay(SHIMMER_SWEEP_MS.toLong())
@@ -61,7 +70,7 @@ fun HomeScreen(strings: DemoStrings, visitKey: Int, modifier: Modifier = Modifie
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
-        HomeTopBar(strings.appName)
+        HomeTopBar(strings.appName, onOpenRequests, onOpenNotifications, onOpenSearch, onOpenSettings)
         Crossfade(
             targetState = loading,
             animationSpec = tween(durationMillis = SHIMMER_CONTENT_FADE_IN_MS),
@@ -118,7 +127,13 @@ fun HomeScreen(strings: DemoStrings, visitKey: Int, modifier: Modifier = Modifie
 }
 
 @Composable
-private fun HomeTopBar(title: String) {
+private fun HomeTopBar(
+    title: String,
+    onOpenRequests: () -> Unit,
+    onOpenNotifications: () -> Unit,
+    onOpenSearch: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -129,10 +144,12 @@ private fun HomeTopBar(title: String) {
         // Start side (right in RTL): requests (paper plane) first, then notifications.
         // Requests uses the filled Cupertino plane so it reads as the distinctive action.
         Icon(ShaghlIcons.RequestsPlane, contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.6.dp))
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(26.6.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenRequests))
         Spacer(Modifier.width(18.dp))
         Icon(ShaghlIcons.BellPh, contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.6.dp))
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(26.6.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenNotifications))
         Text(
             text = title,
             style = MaterialTheme.typography.titleLarge,
@@ -141,10 +158,12 @@ private fun HomeTopBar(title: String) {
         )
         // End side (left in RTL): search + settings.
         Icon(ShaghlIcons.SearchPh, contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.6.dp))
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(26.6.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenSearch))
         Spacer(Modifier.width(18.dp))
         Icon(ShaghlIcons.GearPh, contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.6.dp))
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(26.6.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenSettings))
     }
 }
 

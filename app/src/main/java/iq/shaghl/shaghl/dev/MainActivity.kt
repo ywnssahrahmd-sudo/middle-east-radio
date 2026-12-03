@@ -119,6 +119,7 @@ private fun MainShell(
     authVm: AuthViewModel?,
 ) {
     val strings = stringsFor(language)
+    var overlay by remember { mutableStateOf<String?>(null) }
     val contentVm: ContentViewModel = viewModel()
     val tokenProvider: suspend () -> String? = { authVm?.validAccessToken() }
     val tokenRefresher: suspend () -> String? = { authVm?.forceRefreshToken() }
@@ -135,6 +136,51 @@ private fun MainShell(
         ShaghlTab(strings.tabProfile, ShaghlIcons.Profile, ShaghlIcons.ProfileFill, badgeDot = true, iconScale = 1.05f),
     )
 
+    if (overlay != null) {
+        androidx.activity.compose.BackHandler { overlay = null }
+        val ovl = overlay!!
+        val close = { overlay = null }
+        when (ovl) {
+            "settings" -> SettingsOverlayScreen(
+                strings = strings,
+                language = language,
+                darkMode = darkMode,
+                onDarkModeChange = onDarkModeChange,
+                onLanguagePicked = { lang ->
+                    onLanguageChange(lang)
+                    overlay = null
+                    selectedTab = 0 // same rule as the profile tab: language switch returns Home
+                    visitCounter++
+                },
+                onOpenNotifications = { overlay = "notifications" },
+                onOpenApplications = { overlay = "applications" },
+                onBack = close,
+                modifier = Modifier,
+            )
+            "search" -> SearchOverlayScreen(
+                strings = strings,
+                viewModel = contentVm,
+                token = tokenProvider,
+                refreshToken = tokenRefresher,
+                onBack = close,
+            )
+            "notifications" -> NotificationsOverlayScreen(
+                strings = strings,
+                viewModel = contentVm,
+                token = tokenProvider,
+                refreshToken = tokenRefresher,
+                onBack = close,
+            )
+            "applications" -> ApplicationsOverlayScreen(
+                strings = strings,
+                viewModel = contentVm,
+                token = tokenProvider,
+                refreshToken = tokenRefresher,
+                onBack = close,
+            )
+        }
+        return
+    }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
@@ -156,7 +202,14 @@ private fun MainShell(
             modifier = Modifier.hazeSource(haze),
         ) { tab ->
             when (tab) {
-                0 -> HomeScreen(strings, visitCounter, modifier = Modifier.padding(padding))
+                0 -> HomeScreen(
+                    strings, visitCounter,
+                    modifier = Modifier.padding(padding),
+                    onOpenRequests = { overlay = "applications" },
+                    onOpenNotifications = { overlay = "notifications" },
+                    onOpenSearch = { overlay = "search" },
+                    onOpenSettings = { overlay = "settings" },
+                )
                 1 -> JobsTabScreen(
                     strings = strings,
                     visitKey = visitCounter,

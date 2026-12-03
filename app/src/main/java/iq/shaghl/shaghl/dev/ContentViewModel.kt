@@ -19,6 +19,13 @@ data class ListState<T>(
     val refreshing: Boolean = false,
 )
 
+data class SearchState(
+    val busy: Boolean = false,
+    val searched: Boolean = false,
+    val profiles: List<iq.shaghl.shaghl.dev.data.ProfileResult> = emptyList(),
+    val jobs: List<Job> = emptyList(),
+)
+
 class ContentViewModel : ViewModel() {
     private val _jobs = MutableStateFlow(ListState<Job>())
     val jobs: StateFlow<ListState<Job>> = _jobs
@@ -58,6 +65,85 @@ class ContentViewModel : ViewModel() {
                 } else {
                     _posts.value = ListState(error = true)
                 }
+            }
+        }
+    }
+
+    private val _notifications = MutableStateFlow(ListState<iq.shaghl.shaghl.dev.data.AppNotification>())
+    val notifications: StateFlow<ListState<iq.shaghl.shaghl.dev.data.AppNotification>> = _notifications
+
+    private val _applications = MutableStateFlow(ListState<iq.shaghl.shaghl.dev.data.ApplicationItem>())
+    val applications: StateFlow<ListState<iq.shaghl.shaghl.dev.data.ApplicationItem>> = _applications
+
+    private val _search = MutableStateFlow(SearchState())
+    val search: StateFlow<SearchState> = _search
+
+    fun loadNotifications(token: suspend () -> String?, refresh: suspend () -> String?, refreshOnly: Boolean = false) {
+        viewModelScope.launch {
+            _notifications.value = _notifications.value.copy(error = false, refreshing = refreshOnly)
+            try {
+                val rows = withContext(Dispatchers.IO) {
+                    fetchWithRetry(token, refresh) { ContentApi.listNotifications(it) }
+                }
+                _notifications.value = ListState(data = rows)
+            } catch (e: Exception) {
+                if (refreshOnly && _notifications.value.data != null) {
+                    _notifications.value = _notifications.value.copy(refreshing = false)
+                } else {
+                    _notifications.value = ListState(error = true)
+                }
+            }
+        }
+    }
+
+    fun markAllNotificationsRead(token: suspend () -> String?, refresh: suspend () -> String?) {
+        val current = _notifications.value.data
+        if (current != null) {
+            _notifications.value = _notifications.value.copy(data = current.map { it.copy(isRead = true) })
+        }
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    fetchWithRetry(token, refresh) { ContentApi.markAllNotificationsRead(it); 0 }
+                }
+            } catch (e: Exception) {
+                if (current != null) _notifications.value = _notifications.value.copy(data = current)
+            }
+        }
+    }
+
+    fun loadApplications(token: suspend () -> String?, refresh: suspend () -> String?, refreshOnly: Boolean = false) {
+        viewModelScope.launch {
+            _applications.value = _applications.value.copy(error = false, refreshing = refreshOnly)
+            try {
+                val rows = withContext(Dispatchers.IO) {
+                    fetchWithRetry(token, refresh) { ContentApi.listApplications(it) }
+                }
+                _applications.value = ListState(data = rows)
+            } catch (e: Exception) {
+                if (refreshOnly && _applications.value.data != null) {
+                    _applications.value = _applications.value.copy(refreshing = false)
+                } else {
+                    _applications.value = ListState(error = true)
+                }
+            }
+        }
+    }
+
+    fun runSearch(q: String, token: suspend () -> String?, refresh: suspend () -> String?) {
+        val t = q.trim()
+        if (t.isEmpty()) return
+        _search.value = SearchState(busy = true, searched = true)
+        viewModelScope.launch {
+            try {
+                val (profiles, jobs) = withContext(Dispatchers.IO) {
+                    val p = fetchWithRetry(token, refresh) { ContentApi.searchProfiles(it, t) }
+                    val j = fetchWithRetry(token, refresh) { ContentApi.searchJobs(it, t) }
+                    p to j
+                }
+                _search.value = SearchState(busy = false, searched = true, profiles = profiles, jobs = jobs)
+            } catch (e: Exception) {
+                _search.value = SearchState(busy = false, searched = true)
             }
         }
     }

@@ -1,0 +1,450 @@
+package iq.shaghl.shaghl.dev
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
+import iq.shaghl.core.ui.SHIMMER_CONTENT_FADE_IN_MS
+import iq.shaghl.core.ui.SHIMMER_SWEEP_MS
+import iq.shaghl.core.ui.ShaghlCard
+import iq.shaghl.core.ui.ShaghlEmptyState
+import iq.shaghl.core.ui.ShaghlErrorState
+import iq.shaghl.core.ui.ShaghlIcons
+import iq.shaghl.core.ui.ShaghlLanguage
+import iq.shaghl.core.ui.ShimmerListCover
+import iq.shaghl.shaghl.dev.data.AppNotification
+import iq.shaghl.shaghl.dev.data.ApplicationItem
+import kotlinx.coroutines.delay
+
+/** Header bar for pushed screens: back arrow at the start side, centered title. */
+@Composable
+private fun OverlayHeader(title: String, onBack: () -> Unit, trailing: (@Composable () -> Unit)? = null) {
+    Row(
+        modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onBack),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(28.dp),
+            )
+        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier.weight(1f),
+            textAlign = TextAlign.Center,
+        )
+        Box(modifier = Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+            trailing?.invoke()
+        }
+    }
+}
+
+/** الإعدادات — sections modeled on the Flutter settings screen, only what works today. */
+@Composable
+fun SettingsOverlayScreen(
+    strings: DemoStrings,
+    language: ShaghlLanguage,
+    darkMode: Boolean,
+    onDarkModeChange: (Boolean) -> Unit,
+    onLanguagePicked: (ShaghlLanguage) -> Unit,
+    onOpenNotifications: () -> Unit,
+    onOpenApplications: () -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var langDialog by remember { mutableStateOf(false) }
+    BackHandler(onBack = onBack)
+    Column(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        OverlayHeader(strings.settings, onBack)
+        Spacer(Modifier.height(8.dp))
+        SettingsSectionLabel(strings.accountSection)
+        SettingsTile(icon = { Icon(ShaghlIcons.BellPh, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp)) },
+            label = strings.notifications, onClick = onOpenNotifications)
+        SettingsTile(icon = { Icon(ShaghlIcons.RequestsPlane, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp)) },
+            label = strings.myApplications, onClick = onOpenApplications)
+        SettingsSectionLabel(strings.languageLabel)
+        SettingsTile(icon = { Icon(ShaghlIcons.GearPh, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp)) },
+            label = strings.languageLabel,
+            value = when (language) {
+                ShaghlLanguage.Arabic -> "العربية"
+                ShaghlLanguage.Kurdish -> "کوردی"
+                ShaghlLanguage.English -> "English"
+            },
+            onClick = { langDialog = true })
+        ShaghlCard(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(it),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(strings.darkModeLabel, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                Switch(checked = darkMode, onCheckedChange = onDarkModeChange)
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+        Text(
+            strings.aboutVersion,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            textAlign = TextAlign.Center,
+        )
+    }
+    if (langDialog) {
+        AlertDialog(
+            onDismissRequest = { langDialog = false },
+            confirmButton = {},
+            title = { Text(strings.languageLabel) },
+            text = {
+                Column {
+                    for (lang in ShaghlLanguage.entries) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                                .clickable {
+                                    onLanguagePicked(lang)
+                                    langDialog = false
+                                }
+                                .padding(vertical = 6.dp),
+                        ) {
+                            RadioButton(selected = language == lang, onClick = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                when (lang) {
+                                    ShaghlLanguage.Arabic -> "العربية"
+                                    ShaghlLanguage.Kurdish -> "کوردی"
+                                    ShaghlLanguage.English -> "English"
+                                },
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                        }
+                    }
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun SettingsSectionLabel(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+    )
+}
+
+@Composable
+private fun SettingsTile(
+    icon: @Composable () -> Unit,
+    label: String,
+    value: String? = null,
+    onClick: () -> Unit,
+) {
+    ShaghlCard(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { padding ->
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                .clickable(onClick = onClick)
+                .padding(padding),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            icon()
+            Spacer(Modifier.width(12.dp))
+            Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            if (value != null) {
+                Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/** بحث — profiles + jobs search, mirroring Flutter SearchScreen. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SearchOverlayScreen(
+    strings: DemoStrings,
+    viewModel: ContentViewModel,
+    token: suspend () -> String?,
+    refreshToken: suspend () -> String?,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    BackHandler(onBack = onBack)
+    var query by remember { mutableStateOf("") }
+    val state by viewModel.search.collectAsStateWithLifecycle()
+
+    Column(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        OverlayHeader(strings.search, onBack)
+        Box(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+            androidx.compose.material3.OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                label = { Text(strings.searchHint) },
+                modifier = Modifier.fillMaxWidth(),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                textStyle = MaterialTheme.typography.bodyLarge,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { viewModel.runSearch(query, token, refreshToken) }),
+                trailingIcon = {
+                    Box(
+                        modifier = Modifier.size(44.dp).clip(CircleShape)
+                            .clickable { viewModel.runSearch(query, token, refreshToken) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(ShaghlIcons.SearchPh, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+                    }
+                },
+            )
+        }
+        when {
+            state.busy -> ShimmerListCover(runKey = 1)
+            state.searched && state.profiles.isEmpty() && state.jobs.isEmpty() ->
+                ShaghlEmptyState(strings.noResults)
+            else -> LazyColumn(
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                items(state.profiles, key = { "p" + it.id }) { p ->
+                    ShaghlCard {
+                        Row(modifier = Modifier.padding(it), verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier.size(40.dp).clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (p.avatarUrl != null) {
+                                    AsyncImage(p.avatarUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                } else {
+                                    Icon(ShaghlIcons.Profile, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
+                                }
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Column {
+                                Text(p.fullName, style = MaterialTheme.typography.titleSmall)
+                                if (p.profession != null) {
+                                    Text(p.profession, style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                }
+                items(state.jobs, key = { "j" + it.id }) { job -> JobCard(job, strings) }
+            }
+        }
+    }
+}
+
+/** الإشعارات — viewer's notifications, mirroring Flutter NotificationsScreen (colleague requests excluded for now). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NotificationsOverlayScreen(
+    strings: DemoStrings,
+    viewModel: ContentViewModel,
+    token: suspend () -> String?,
+    refreshToken: suspend () -> String?,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    BackHandler(onBack = onBack)
+    LaunchedEffect(Unit) { viewModel.loadNotifications(token, refreshToken) }
+    val state by viewModel.notifications.collectAsStateWithLifecycle()
+    var minShimmer by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) { delay(SHIMMER_SWEEP_MS.toLong()); minShimmer = false }
+
+    Column(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        OverlayHeader(
+            strings.notifications,
+            onBack,
+            trailing = if (state.data?.any { !it.isRead } == true) {
+                { Text(
+                    strings.markAllRead,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.clickable { viewModel.markAllNotificationsRead(token, refreshToken) },
+                ) }
+            } else null,
+        )
+        val loading = minShimmer || (state.data == null && !state.error)
+        Crossfade(targetState = loading, animationSpec = tween(SHIMMER_CONTENT_FADE_IN_MS), label = "notif-cover") { isLoading ->
+            when {
+                isLoading -> ShimmerListCover(runKey = 1)
+                state.error -> ShaghlErrorState(strings.authErrorNetwork, strings.retryLabel,
+                    onRetry = { viewModel.loadNotifications(token, refreshToken) })
+                state.data.isNullOrEmpty() -> ShaghlEmptyState(strings.noNotificationsYet)
+                else -> PullToRefreshBox(
+                    isRefreshing = state.refreshing,
+                    onRefresh = { viewModel.loadNotifications(token, refreshToken, refreshOnly = true) },
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    LazyColumn(
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        items(state.data!!, key = { it.id }) { n -> NotificationCard(n) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NotificationCard(n: AppNotification) {
+    val icon = when (n.kind) {
+        "application_new", "application_status", "job_match" -> ShaghlIcons.Jobs
+        "message_new" -> ShaghlIcons.Messages
+        "comment_new", "like_new" -> ShaghlIcons.Platform
+        "verification_update" -> ShaghlIcons.Profile
+        else -> ShaghlIcons.BellPh
+    }
+    ShaghlCard {
+        Row(modifier = Modifier.padding(it), verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                icon, contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(24.dp),
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    n.title,
+                    style = if (n.isRead) MaterialTheme.typography.titleSmall
+                    else MaterialTheme.typography.titleSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
+                )
+                if (n.body != null) {
+                    Text(n.body, style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            if (!n.isRead) {
+                Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+            }
+        }
+    }
+}
+
+/** طلباتي — own applications with live status, mirroring Flutter MyApplicationsScreen. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ApplicationsOverlayScreen(
+    strings: DemoStrings,
+    viewModel: ContentViewModel,
+    token: suspend () -> String?,
+    refreshToken: suspend () -> String?,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    BackHandler(onBack = onBack)
+    LaunchedEffect(Unit) { viewModel.loadApplications(token, refreshToken) }
+    val state by viewModel.applications.collectAsStateWithLifecycle()
+    var minShimmer by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) { delay(SHIMMER_SWEEP_MS.toLong()); minShimmer = false }
+
+    Column(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        OverlayHeader(strings.myApplications, onBack)
+        val loading = minShimmer || (state.data == null && !state.error)
+        Crossfade(targetState = loading, animationSpec = tween(SHIMMER_CONTENT_FADE_IN_MS), label = "apps-cover") { isLoading ->
+            when {
+                isLoading -> ShimmerListCover(runKey = 1)
+                state.error -> ShaghlErrorState(strings.authErrorNetwork, strings.retryLabel,
+                    onRetry = { viewModel.loadApplications(token, refreshToken) })
+                state.data.isNullOrEmpty() -> ShaghlEmptyState(strings.noApplicationsYet)
+                else -> PullToRefreshBox(
+                    isRefreshing = state.refreshing,
+                    onRefresh = { viewModel.loadApplications(token, refreshToken, refreshOnly = true) },
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    LazyColumn(
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        items(state.data!!, key = { it.id }) { a -> ApplicationCard(a, strings) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ApplicationCard(a: ApplicationItem, strings: DemoStrings) {
+    ShaghlCard {
+        Row(modifier = Modifier.padding(it), verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(a.jobTitle ?: "", style = MaterialTheme.typography.titleSmall)
+                if (a.companyName != null) {
+                    Text(a.companyName, style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            InfoChip(
+                when (a.status) {
+                    "seen" -> strings.statusSeen
+                    "contacted" -> strings.statusContacted
+                    "accepted" -> strings.statusAccepted
+                    "rejected" -> strings.statusRejected
+                    else -> strings.statusUnderReview
+                }
+            )
+        }
+    }
+}

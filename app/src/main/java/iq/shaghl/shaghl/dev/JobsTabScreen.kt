@@ -118,6 +118,8 @@ fun JobsTabScreen(
     refreshToken: suspend () -> String?,
     onOpenDetails: (Job) -> Unit,
     accountType: String?,
+    accountTypeError: String?,
+    onRetryAccountType: () -> Unit,
     onPostJob: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -259,6 +261,34 @@ fun JobsTabScreen(
             Icon(Icons.Filled.Add, contentDescription = null)
             Spacer(Modifier.width(6.dp))
             Text(strings.postJobEntry)
+        }
+    }
+    // The account-type fetch failed: the entry can't be decided, so say why on screen
+    // (the user screenshots the exact reason) with a retry.
+    if (accountType == null && accountTypeError != null) {
+        Surface(
+            color = MaterialTheme.colorScheme.errorContainer,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp).fillMaxWidth(),
+        ) {
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                Text(
+                    strings.accountTypeLoadFailed,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                )
+                Text(
+                    accountTypeError,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                )
+                Text(
+                    strings.retryLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.clickable(onClick = onRetryAccountType).padding(vertical = 6.dp),
+                )
+            }
         }
     }
     }

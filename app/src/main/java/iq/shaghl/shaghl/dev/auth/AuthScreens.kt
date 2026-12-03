@@ -73,6 +73,30 @@ private sealed interface AuthRoute {
     data class NewPassword(val email: String) : AuthRoute
 }
 
+/** Survives activity recreation AND process death: switching to the mail app for the code
+ *  (MIUI kills backgrounded apps) must not drop the user back to the login page. */
+private val AuthRouteSaver = androidx.compose.runtime.saveable.Saver<AuthRoute, String>(
+    save = { route ->
+        when (route) {
+            is AuthRoute.Login -> "login"
+            is AuthRoute.Signup -> "signup"
+            is AuthRoute.Forgot -> "forgot"
+            is AuthRoute.Otp -> "otp|${route.email}|${route.recovery}|${route.fromSignup}"
+            is AuthRoute.NewPassword -> "newpass|${route.email}"
+        }
+    },
+    restore = { str ->
+        val p = str.split("|")
+        when (p[0]) {
+            "signup" -> AuthRoute.Signup
+            "forgot" -> AuthRoute.Forgot
+            "otp" -> AuthRoute.Otp(p.getOrElse(1) { "" }, p.getOrElse(2) { "false" }.toBoolean(), p.getOrElse(3) { "false" }.toBoolean())
+            "newpass" -> AuthRoute.NewPassword(p.getOrElse(1) { "" })
+            else -> AuthRoute.Login
+        }
+    },
+)
+
 /** Maps a failure to a user-facing string; OtpRequired is handled by navigation, never here. */
 internal fun authErrorText(t: Throwable, s: DemoStrings): String = when (t) {
     is AuthException -> when (t.code) {
@@ -94,7 +118,9 @@ private fun String.toWesternDigits(): String = map { c ->
 
 @Composable
 fun AuthFlow(vm: AuthViewModel, strings: DemoStrings) {
-    var route by remember { mutableStateOf<AuthRoute>(AuthRoute.Login) }
+    var route by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = AuthRouteSaver) {
+        mutableStateOf<AuthRoute>(AuthRoute.Login)
+    }
     var notice by remember { mutableStateOf<String?>(null) }
     AnimatedContent(
         targetState = route,

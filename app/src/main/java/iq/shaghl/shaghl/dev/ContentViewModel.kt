@@ -52,13 +52,28 @@ class ContentViewModel : ViewModel() {
     private val _accountType = MutableStateFlow<String?>(null)
     val accountType: StateFlow<String?> = _accountType
 
+    /** Exact reason the account-type fetch failed (dev build diagnosis), shown on the jobs tab. */
+    private val _accountTypeError = MutableStateFlow<String?>(null)
+    val accountTypeError: StateFlow<String?> = _accountTypeError
+
     fun loadAccountType(token: suspend () -> String?, refresh: suspend () -> String?, userId: String) {
         viewModelScope.launch {
-            try {
-                _accountType.value = withContext(Dispatchers.IO) {
-                    fetchWithRetry(token, refresh) { ContentApi.myAccountType(it, userId) }
+            _accountTypeError.value = null
+            var lastError: Exception? = null
+            // Two attempts: a cold-start blip on Iraqi 4G must not hide the post-a-job entry.
+            for (attempt in 1..2) {
+                try {
+                    _accountType.value = withContext(Dispatchers.IO) {
+                        fetchWithRetry(token, refresh) { ContentApi.myAccountType(it, userId) }
+                    }
+                    return@launch
+                } catch (e: Exception) {
+                    lastError = e
+                    if (attempt == 1) kotlinx.coroutines.delay(2_000)
                 }
-            } catch (e: Exception) { /* leave null: the post-a-job entry stays hidden */ }
+            }
+            // Both attempts failed: the entry stays hidden and the jobs tab shows why.
+            _accountTypeError.value = describeError(lastError ?: Exception("unknown"))
         }
     }
 

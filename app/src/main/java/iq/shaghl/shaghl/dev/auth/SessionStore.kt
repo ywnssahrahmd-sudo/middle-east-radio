@@ -29,4 +29,10 @@ class SessionStore(context: Context) {
     }
 
     fun clear() = prefs.edit().clear().apply()
+
+    /** A fresh account verified but never finished picking its account type. Persisted so the
+     *  account-type gate survives process death (MIUI kills backgrounded apps aggressively). */
+    var pendingAccountType: Boolean
+        get() = prefs.getBoolean("pending_account_type", false)
+        set(value) = prefs.edit().putBoolean("pending_account_type", value).apply()
 }

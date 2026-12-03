@@ -131,6 +131,7 @@ private fun MainShell(
     val tokenRefresher: suspend () -> String? = { authVm?.forceRefreshToken() }
     val appliedJobIds by contentVm.appliedJobIds.collectAsStateWithLifecycle()
     val accountType by contentVm.accountType.collectAsStateWithLifecycle()
+    val accountTypeError by contentVm.accountTypeError.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { contentVm.loadAppliedJobIds(tokenProvider, tokenRefresher, sessionUserId) }
     LaunchedEffect(Unit) { contentVm.loadAccountType(tokenProvider, tokenRefresher, sessionUserId) }
     var selectedTab by remember { mutableIntStateOf(0) }
@@ -267,6 +268,8 @@ private fun MainShell(
                     refreshToken = tokenRefresher,
                     onOpenDetails = { detailJob = it },
                     accountType = accountType,
+                    accountTypeError = accountTypeError,
+                    onRetryAccountType = { contentVm.loadAccountType(tokenProvider, tokenRefresher, sessionUserId) },
                     onPostJob = { overlay = "postJob" },
                     modifier = Modifier.padding(padding),
                 )

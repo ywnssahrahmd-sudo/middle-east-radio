@@ -65,6 +65,8 @@ class DesignScreenshotTest {
                         refreshToken = { null },
                         onOpenDetails = {},
                         accountType = "company",
+                        accountTypeError = null,
+                        onRetryAccountType = {},
                         onPostJob = {},
                     )
                 }
@@ -85,6 +87,29 @@ class DesignScreenshotTest {
                         token = { null },
                         refreshToken = { null },
                         onBack = {},
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun jobs_accounttype_error_arabic() {
+        captureRoboImage("app/build/outputs/roborazzi/jobs_acctype_error_ar.png") {
+            ShaghlTheme(ShaghlLanguage.Arabic, darkTheme = false) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    JobsTabScreen(
+                        strings = stringsFor(ShaghlLanguage.Arabic),
+                        language = ShaghlLanguage.Arabic,
+                        visitKey = 1,
+                        viewModel = ContentViewModel(),
+                        token = { null },
+                        refreshToken = { null },
+                        onOpenDetails = {},
+                        accountType = null,
+                        accountTypeError = "HTTP 400: test detail",
+                        onRetryAccountType = {},
+                        onPostJob = {},
                     )
                 }
             }

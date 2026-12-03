@@ -183,6 +183,19 @@ object AuthApi {
         return sessionFrom(json, "")
     }
 
+    /** Liveness check for a restored session: 4xx = the account is gone (deleted server-side)
+     *  or the token is dead; IOException = just offline, keep the cached session. */
+    fun getUser(accessToken: String) {
+        val req = Request.Builder()
+            .url("$SUPABASE_URL/auth/v1/user")
+            .header("apikey", ANON_KEY)
+            .header("Authorization", "Bearer $accessToken")
+            .build()
+        client.newCall(req).execute().use { res ->
+            if (!res.isSuccessful) throw AuthException("user_gone", "HTTP ${res.code}")
+        }
+    }
+
     fun signOut(accessToken: String) {
         try {
             val b = Request.Builder()

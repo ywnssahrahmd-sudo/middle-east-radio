@@ -96,7 +96,9 @@ fun AccountTypeScreen(
                 scope.launch {
                     error = null
                     vm.setAccountType(type).exceptionOrNull()?.let {
-                        error = authErrorText(it, strings)
+                        // Friendly line + the exact reason, so a screenshot diagnoses the failure.
+                        error = authErrorText(it, strings) + "\n" +
+                            iq.shaghl.shaghl.dev.describeError(it as? Exception ?: Exception(it))
                     }
                 }
             },

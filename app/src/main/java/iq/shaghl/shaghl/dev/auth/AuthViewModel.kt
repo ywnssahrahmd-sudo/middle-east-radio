@@ -46,18 +46,38 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
             val now = System.currentTimeMillis() / 1000
             if (s.expiresAtEpochSec > now + 60) {
                 _session.value = s
+                // A fresh-looking token can still belong to an account deleted server-side
+                // (the JWT verifies by signature only). Ask the server; 4xx = gone.
+                try {
+                    AuthApi.getUser(s.accessToken)
+                } catch (e: AuthException) {
+                    clearDeadSession()
+                    return@withContext
+                } catch (_: IOException) { /* offline: trust the cached session */ }
             } else {
                 try {
                     val r = kotlinx.coroutines.withTimeout(3_500) { AuthApi.refresh(s.refreshToken) }
                     store.save(r); _session.value = r
+                } catch (e: AuthException) {
+                    // Refresh REJECTED (deleted account / revoked refresh token): sign out cleanly.
+                    // A 5xx is transient: keep the cached session in that case.
+                    if (e.code.startsWith("http_5")) _session.value = s else clearDeadSession()
                 } catch (_: Exception) {
                     // Offline/timeout/bad network: enter with the cached session anyway.
                     _session.value = s
                 }
             }
+            _needsAccountType.value = store.pendingAccountType
         } finally {
             _restored.value = true
         }
+    }
+
+    /** The server rejected the account (deleted/revoked): drop the session locally. */
+    private fun clearDeadSession() {
+        store.clear()
+        _session.value = null
+        _needsAccountType.value = false
     }
 
     private suspend fun <T> run(block: () -> T): T = withContext(Dispatchers.IO) {
@@ -87,8 +107,11 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
             // Keep the recovery session only for the password update call.
             Result.success(Unit).also { pendingRecoveryToken = s.accessToken }
         } else {
-            store.save(s); _session.value = s
+            // Set the gate BEFORE the session so the main shell never flashes first, and persist
+            // it: process death between OTP and the pick must not strand the account type-less.
+            store.pendingAccountType = true
             _needsAccountType.value = true // fresh signup: pick account type before entering
+            store.save(s); _session.value = s
             Result.success(Unit)
         }
     } catch (e: AuthException) { Result.failure(e) }
@@ -118,9 +141,11 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
 
     suspend fun signInWithGoogle(idToken: String, rawNonce: String): Result<Unit> = try {
         val s = run { AuthApi.signInWithGoogleIdToken(idToken, rawNonce) }
-        store.save(s); _session.value = s
         val age = System.currentTimeMillis() / 1000 - s.userCreatedAtEpochSec
-        _needsAccountType.value = s.userCreatedAtEpochSec > 0 && age in 0..900 // brand-new Google account
+        val isNew = s.userCreatedAtEpochSec > 0 && age in 0..900 // brand-new Google account
+        if (isNew) store.pendingAccountType = true
+        _needsAccountType.value = store.pendingAccountType
+        store.save(s); _session.value = s
         Result.success(Unit)
     } catch (e: AuthException) { Result.failure(e) }
       catch (e: IOException) { noteNetwork(e); Result.failure(e) }
@@ -133,6 +158,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         // Migration 0007 terms gate: brand-new Google accounts have no terms_accepted metadata,
         // so accept here (best-effort; the publish/apply calls retry this too).
         try { iq.shaghl.shaghl.dev.data.ContentApi.acceptTerms(token) } catch (_: Exception) { }
+        store.pendingAccountType = false
         _needsAccountType.value = false
         Result.success(Unit)
     } catch (e: AuthException) { Result.failure(e) }
@@ -157,8 +183,12 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
             val r = AuthApi.refresh(s.refreshToken)
             store.save(r); _session.value = r
             r.accessToken
+        } catch (e: AuthException) {
+            // Refresh rejected: the account is gone. Sign out so the user re-authenticates.
+            clearDeadSession()
+            null
         } catch (_: Exception) {
-            s.accessToken // try the stale token anyway; the server decides
+            s.accessToken // offline: try the stale token anyway; the server decides
         }
     }
 
@@ -169,6 +199,9 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
             val r = AuthApi.refresh(s.refreshToken)
             store.save(r); _session.value = r
             r.accessToken
+        } catch (e: AuthException) {
+            clearDeadSession()
+            null
         } catch (_: Exception) { null }
     }
 

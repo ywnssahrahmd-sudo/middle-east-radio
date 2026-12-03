@@ -151,6 +151,8 @@ fun JobDetailsOverlayScreen(
                     }
                 }
             }
+            Spacer(Modifier.height(12.dp))
+            PosterRow(job.posterName, job.posterAvatarUrl, size = 32.dp)
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 JobInfoBox(
@@ -250,15 +252,7 @@ fun JobDetailsOverlayScreen(
                 androidx.compose.material3.TextButton(onClick = { reporting = true }) { Text(strings.reportJob) }
             }
         }
-        if (isOwn) {
-            Text(
-                strings.ownJobNotice,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 12.dp),
-                textAlign = TextAlign.Center,
-            )
-        } else {
+        if (!isOwn) {
             ShaghlPrimaryButton(
                 text = if (applied) strings.appliedAlready else strings.applyForJob,
                 enabled = !applied,

@@ -308,6 +308,7 @@ private fun MainShell(
                     onRetryAccountType = { contentVm.loadAccountType(tokenProvider, tokenRefresher, sessionUserId) },
                     onPostJob = { overlay = "postJob" },
                     viewerId = sessionUserId,
+                    onEditJob = { editJob = it },
                     modifier = Modifier.padding(padding),
                 )
                 2 -> PostsTabScreen(

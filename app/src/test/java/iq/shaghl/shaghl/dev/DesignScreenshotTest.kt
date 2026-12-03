@@ -187,7 +187,7 @@ class DesignScreenshotTest {
         jobType = "full_time", companyName = "ماركت الرحمن", governorateId = 1,
         governorateNameAr = "بغداد", governorateNameCkb = "بەغدا", governorateNameEn = "Baghdad",
         qualifications = null, workHours = null, experienceYears = null, skills = emptyList(),
-        postedBy = "owner", areaId = 223, areaNameAr = "الأعظمية", areaNameCkb = "الأعظمية", areaNameEn = "Adhamiyah",
+        postedBy = "owner", posterName = "منصة شغل الرسمي", areaId = 223, areaNameAr = "الأعظمية", areaNameCkb = "الأعظمية", areaNameEn = "Adhamiyah",
     )
 
     @Test
@@ -229,6 +229,23 @@ class DesignScreenshotTest {
                         MaterialTheme.colorScheme.surfaceContainerHighest,
                     ).forEach { c ->
                         Surface(color = c, modifier = Modifier.fillMaxSize().weight(1f).padding(4.dp)) {}
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun jobcard_menu_icon() {
+        captureRoboImage("app/build/outputs/roborazzi/jobcard_menu_ar.png") {
+            ShaghlTheme(ShaghlLanguage.Arabic, darkTheme = false) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    androidx.compose.foundation.layout.Box(Modifier.padding(16.dp)) {
+                        val vm = ContentViewModel()
+                        JobCard(
+                            sampleJob, stringsFor(ShaghlLanguage.Arabic), ShaghlLanguage.Arabic, onClick = {},
+                            menu = { JobActionsMenu(sampleJob, stringsFor(ShaghlLanguage.Arabic), "owner", vm, { null }, { null }, {}) },
+                        )
                     }
                 }
             }

@@ -31,6 +31,8 @@ data class Job(
     val areaNameAr: String? = null,
     val areaNameCkb: String? = null,
     val areaNameEn: String? = null,
+    val posterName: String? = null,
+    val posterAvatarUrl: String? = null,
 )
 
 /** One قضاء (district) row from /areas. */
@@ -124,12 +126,14 @@ private fun parseJob(j: JSONObject): Job {
         areaNameAr = j.optJSONObject("areas")?.optNullableString("name_ar"),
         areaNameCkb = j.optJSONObject("areas")?.optNullableString("name_ckb"),
         areaNameEn = j.optJSONObject("areas")?.optNullableString("name_en"),
+        posterName = j.optJSONObject("profiles")?.optNullableString("full_name"),
+        posterAvatarUrl = j.optJSONObject("profiles")?.optNullableString("avatar_url"),
     )
 }
 
 /** Read-side content API against Supabase PostgREST (mirrors Flutter JobService/PostService). */
 object ContentApi {
-    private const val JOB_SELECT = "*,companies(name),areas(name_ar,name_ckb,name_en)"
+    private const val JOB_SELECT = "*,companies(name),areas(name_ar,name_ckb,name_en),profiles!posted_by(full_name,avatar_url)"
 
     private val JSON = "application/json; charset=utf-8".toMediaType()
 

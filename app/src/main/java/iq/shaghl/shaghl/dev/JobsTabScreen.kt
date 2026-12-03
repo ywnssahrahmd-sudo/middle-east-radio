@@ -87,6 +87,34 @@ internal fun CompanyAvatar(companyName: String?, size: androidx.compose.ui.unit.
     }
 }
 
+/** Poster (account that published the job): round photo (initial if none) + name. */
+@Composable
+internal fun PosterRow(name: String?, avatarUrl: String?, size: androidx.compose.ui.unit.Dp = 24.dp) {
+    if (name.isNullOrBlank()) return
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier.size(size).clip(androidx.compose.foundation.shape.CircleShape)
+                .background(companyAvatarColor(name)),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (!avatarUrl.isNullOrBlank()) {
+                coil.compose.AsyncImage(
+                    avatarUrl, null, Modifier.fillMaxSize(),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                )
+            } else {
+                Text(name.first().toString(), style = MaterialTheme.typography.labelMedium, color = Color.White)
+            }
+        }
+        Spacer(Modifier.width(8.dp))
+        Text(
+            name,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
 /** Job-type chip tinted by kind, per the mock (blue full-time, green remote, orange part-time). */
 @Composable
 internal fun JobTypeChip(strings: DemoStrings, jobType: String) {
@@ -122,6 +150,7 @@ fun JobsTabScreen(
     onRetryAccountType: () -> Unit,
     onPostJob: () -> Unit,
     viewerId: String = "",
+    onEditJob: (Job) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var minShimmer by remember(visitKey) { mutableStateOf(true) }
@@ -206,14 +235,15 @@ fun JobsTabScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             item {
-                                SelectableChip(strings.filterAll, typeFilter == null) { typeFilter = null }
+                                SelectableChip(strings.filterAll, typeFilter == null && !myOnly) { typeFilter = null; myOnly = false }
                             }
                             if (viewerId.isNotEmpty() && all.any { it.postedBy == viewerId }) {
-                                item { SelectableChip(strings.myJobsFilter, myOnly) { myOnly = !myOnly } }
+                                item { SelectableChip(strings.myJobsFilter, myOnly) { myOnly = !myOnly; typeFilter = null } }
                             }
                             items(listOf("full_time", "part_time", "daily", "temporary", "internship", "remote")) { t ->
                                 SelectableChip(jobTypeLabel(strings, t), typeFilter == t) {
                                     typeFilter = if (typeFilter == t) null else t
+                                    myOnly = false
                                 }
                             }
                         }
@@ -275,7 +305,13 @@ fun JobsTabScreen(
                                     verticalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
                                     items(filtered, key = { it.id }) { job ->
-                                        JobCard(job, strings, language, onClick = { onOpenDetails(job) })
+                                        JobCard(
+                                            job, strings, language,
+                                            onClick = { onOpenDetails(job) },
+                                            menu = {
+                                                JobActionsMenu(job, strings, viewerId, viewModel, token, refreshToken, onEditJob)
+                                            },
+                                        )
                                     }
                                 }
                             }
@@ -362,7 +398,13 @@ private fun JobsEmptyFiltered(strings: DemoStrings, onBrowseAll: () -> Unit) {
 }
 
 @Composable
-internal fun JobCard(job: Job, strings: DemoStrings, language: ShaghlLanguage, onClick: () -> Unit) {
+internal fun JobCard(
+    job: Job,
+    strings: DemoStrings,
+    language: ShaghlLanguage,
+    onClick: () -> Unit,
+    menu: (@Composable () -> Unit)? = null,
+) {
     iq.shaghl.core.ui.ShaghlCard {
         Column(modifier = Modifier.padding(it).clickable(onClick = onClick)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -378,8 +420,14 @@ internal fun JobCard(job: Job, strings: DemoStrings, language: ShaghlLanguage, o
                         )
                     }
                 }
+                if (menu != null) {
+                    Spacer(Modifier.weight(1f))
+                    menu()
+                }
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
+            PosterRow(job.posterName, job.posterAvatarUrl)
+            Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val gov = job.governorateLabel(language)
                 val area = job.areaLabel(language)

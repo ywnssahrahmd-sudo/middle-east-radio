@@ -1,0 +1,1458 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>[معاينة] منصة شغل (Shaghl) — واجهة قسم الوظائف</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --primary: #0880BF;
+      --primary-hover: #066CA3;
+      --primary-soft: #EBF6FC;
+      --bg-page: #F2F5F8;
+      --bg-white: #FFFFFF;
+      --bg-subtle: #F8FAFC;
+      --text-main: #0F172A;
+      --text-secondary: #475569;
+      --text-muted: #94A3B8;
+      --border-hairline: #E2E8F0;
+      --success: #0D9488;
+      --success-soft: #CCFBF1;
+      --radius-card: 16px;
+      --radius-pill: 999px;
+      --font-heading: 'IBM Plex Sans Arabic', sans-serif;
+      --font-body: 'IBM Plex Sans Arabic', sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: var(--font-body);
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px 16px 36px;
+    }
+
+    /* Top Prototype Switcher Bar (Outside Phone Frame) */
+    .prototype-toolbar {
+      width: 100%;
+      max-width: 760px;
+      background: var(--bg-white);
+      border: 1px solid var(--border-hairline);
+      border-radius: 16px;
+      padding: 12px 16px;
+      margin-bottom: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+    }
+
+    .toolbar-label {
+      font-family: var(--font-heading);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .toolbar-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--primary);
+      display: inline-block;
+    }
+
+    .toolbar-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .toolbar-btn {
+      font-family: var(--font-body);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 7px 13px;
+      border-radius: 10px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-white);
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .toolbar-btn:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .toolbar-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #FFFFFF;
+      font-weight: 600;
+    }
+
+    /* iOS Mobile Shell */
+    .phone-frame {
+      width: 100%;
+      max-width: 402px;
+      height: 820px;
+      background: var(--bg-white);
+      border-radius: 42px;
+      border: 8px solid #1E293B;
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.14);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    /* iOS Status Bar */
+    .ios-status-bar {
+      height: 44px;
+      padding: 12px 24px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-white);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-main);
+      flex-shrink: 0;
+      position: relative;
+    }
+
+    .dynamic-island {
+      width: 104px;
+      height: 26px;
+      background: #0F172A;
+      border-radius: 999px;
+      position: absolute;
+      left: 50%;
+      top: 10px;
+      transform: translateX(-50%);
+    }
+
+    .status-icons {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Screen Container */
+    .screen {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      overflow: hidden;
+      background: var(--bg-white);
+    }
+
+    .screen.active {
+      display: flex;
+    }
+
+    /* Navigation Header */
+    .nav-header {
+      padding: 12px 20px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-white);
+      border-bottom: 1px solid var(--border-hairline);
+      flex-shrink: 0;
+    }
+
+    .nav-header.no-border {
+      border-bottom: none;
+      padding-bottom: 8px;
+    }
+
+    .nav-title {
+      font-family: var(--font-heading);
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--text-main);
+      letter-spacing: -0.2px;
+    }
+
+    .nav-title-sm {
+      font-family: var(--font-heading);
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-white);
+      color: var(--text-main);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      background: var(--bg-subtle);
+    }
+
+    .post-cta-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 12px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      border: none;
+      font-family: var(--font-body);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .post-cta-pill:hover {
+      background: #D9EFFA;
+    }
+
+    /* Scrollable Content Area */
+    .scroll-area {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 20px 28px;
+      scrollbar-width: none;
+    }
+
+    .scroll-area::-webkit-scrollbar {
+      display: none;
+    }
+
+    /* Search Bar */
+    .search-wrapper {
+      padding: 4px 20px 12px;
+      background: var(--bg-white);
+      flex-shrink: 0;
+    }
+
+    .search-box {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-hairline);
+      border-radius: 14px;
+      padding: 11px 14px;
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+
+    .search-box:focus-within {
+      border-color: var(--primary);
+      background: var(--bg-white);
+    }
+
+    .search-box input {
+      border: none;
+      background: transparent;
+      outline: none;
+      width: 100%;
+      font-family: var(--font-body);
+      font-size: 14px;
+      color: var(--text-main);
+    }
+
+    .search-box input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .clear-search {
+      display: none;
+      border: none;
+      background: #E2E8F0;
+      color: var(--text-secondary);
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      font-size: 12px;
+      cursor: pointer;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .clear-search.visible {
+      display: inline-flex;
+    }
+
+    /* Filter Chips */
+    .filters-section {
+      padding: 0 20px 12px;
+      border-bottom: 1px solid var(--border-hairline);
+      background: var(--bg-white);
+      flex-shrink: 0;
+    }
+
+    .chips-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding-bottom: 2px;
+    }
+
+    .chips-row::-webkit-scrollbar {
+      display: none;
+    }
+
+    .chip-divider {
+      width: 1px;
+      height: 20px;
+      background: var(--border-hairline);
+      flex-shrink: 0;
+      margin: 0 2px;
+    }
+
+    .filter-chip {
+      font-family: var(--font-body);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 7px 14px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-white);
+      color: var(--text-secondary);
+      white-space: nowrap;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      flex-shrink: 0;
+    }
+
+    .filter-chip:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .filter-chip.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #FFFFFF;
+      font-weight: 600;
+    }
+
+    /* Results Count */
+    .results-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    /* Job Cards */
+    .jobs-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .job-card {
+      background: var(--bg-white);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-card);
+      padding: 16px;
+      cursor: pointer;
+      transition: border-color 0.18s ease, transform 0.12s ease;
+    }
+
+    .job-card:hover {
+      border-color: var(--primary);
+    }
+
+    .job-card:active {
+      transform: scale(0.99);
+    }
+
+    .card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .company-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .company-logo {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-family: var(--font-heading);
+      font-weight: 800;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      border: 1px solid rgba(8, 128, 191, 0.14);
+    }
+
+    .job-title {
+      font-family: var(--font-heading);
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.4;
+      margin-bottom: 3px;
+    }
+
+    .company-name {
+      font-size: 13.5px;
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+
+    .job-type-badge {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: var(--radius-pill);
+      background: var(--primary-soft);
+      color: var(--primary);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .card-bottom {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 12px;
+      border-top: 1px solid #F1F5F9;
+      font-size: 13px;
+    }
+
+    .meta-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: var(--text-secondary);
+    }
+
+    .salary-text {
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    /* Empty State */
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 56px 24px;
+    }
+
+    .empty-icon-circle {
+      width: 76px;
+      height: 76px;
+      border-radius: 24px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 18px;
+    }
+
+    .empty-title {
+      font-family: var(--font-heading);
+      font-size: 19px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 8px;
+    }
+
+    .empty-desc {
+      font-size: 14px;
+      color: var(--text-secondary);
+      line-height: 1.7;
+      margin-bottom: 22px;
+      max-width: 260px;
+    }
+
+    /* Screen 2: Job Details */
+    .details-hero {
+      padding: 18px 0 20px;
+      border-bottom: 1px solid var(--border-hairline);
+      margin-bottom: 20px;
+    }
+
+    .details-logo {
+      width: 56px;
+      height: 56px;
+      border-radius: 16px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-family: var(--font-heading);
+      font-size: 20px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 14px;
+      border: 1px solid rgba(8, 128, 191, 0.16);
+    }
+
+    .details-title {
+      font-family: var(--font-heading);
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--text-main);
+      line-height: 1.35;
+      margin-bottom: 6px;
+    }
+
+    .details-company {
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      margin-bottom: 16px;
+    }
+
+    .details-info-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .info-box {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-hairline);
+      border-radius: 14px;
+      padding: 12px;
+    }
+
+    .info-box.full {
+      grid-column: span 2;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .info-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 3px;
+    }
+
+    .info-value {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .section-block {
+      margin-bottom: 22px;
+    }
+
+    .section-heading {
+      font-family: var(--font-heading);
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 10px;
+    }
+
+    .section-paragraph {
+      font-size: 14.5px;
+      color: var(--text-secondary);
+      line-height: 1.85;
+      white-space: pre-line;
+    }
+
+    /* Sticky Bottom Action Bar */
+    .bottom-bar {
+      padding: 14px 20px 24px;
+      background: var(--bg-white);
+      border-top: 1px solid var(--border-hairline);
+      flex-shrink: 0;
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 15px 20px;
+      border-radius: 16px;
+      border: none;
+      background: var(--primary);
+      color: #FFFFFF;
+      font-family: var(--font-heading);
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.18s ease, transform 0.12s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-primary:active {
+      transform: scale(0.99);
+    }
+
+    .btn-outline {
+      padding: 11px 18px;
+      border-radius: 14px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-white);
+      color: var(--text-main);
+      font-family: var(--font-body);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Screen 3: Apply Screen */
+    .summary-card {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-card);
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+
+    .form-group {
+      margin-bottom: 18px;
+    }
+
+    .form-label {
+      display: block;
+      font-family: var(--font-heading);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 8px;
+    }
+
+    .form-label span {
+      font-family: var(--font-body);
+      font-weight: 400;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .form-input,
+    .form-select,
+    .form-textarea {
+      width: 100%;
+      font-family: var(--font-body);
+      font-size: 14.5px;
+      color: var(--text-main);
+      background: var(--bg-white);
+      border: 1px solid var(--border-hairline);
+      border-radius: 14px;
+      padding: 13px 14px;
+      outline: none;
+      transition: border-color 0.2s ease;
+    }
+
+    .form-input:focus,
+    .form-select:focus,
+    .form-textarea:focus {
+      border-color: var(--primary);
+    }
+
+    .form-textarea {
+      min-height: 130px;
+      resize: none;
+      line-height: 1.7;
+    }
+
+    .helper-hint {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin-top: 8px;
+      line-height: 1.6;
+    }
+
+    /* Job Type Picker Pills in Form */
+    .type-picker-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .type-option {
+      padding: 11px 8px;
+      border-radius: 12px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-white);
+      color: var(--text-secondary);
+      font-family: var(--font-body);
+      font-size: 13px;
+      font-weight: 600;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+
+    .type-option.active {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    /* iOS Home Indicator */
+    .home-indicator-wrap {
+      height: 18px;
+      background: var(--bg-white);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .home-indicator {
+      width: 124px;
+      height: 4px;
+      border-radius: 999px;
+      background: #CBD5E1;
+    }
+
+    /* Toast / Confirmation Overlay */
+    .toast-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.35);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      z-index: 50;
+    }
+
+    .toast-overlay.visible {
+      display: flex;
+    }
+
+    .toast-modal {
+      background: var(--bg-white);
+      border-radius: 22px;
+      padding: 26px 22px;
+      text-align: center;
+      width: 100%;
+      max-width: 300px;
+      box-shadow: 0 20px 40px rgba(15, 23, 42, 0.18);
+    }
+
+    .toast-check {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: var(--success-soft);
+      color: var(--success);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 14px;
+    }
+
+    .toast-title {
+      font-family: var(--font-heading);
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--text-main);
+      margin-bottom: 6px;
+    }
+
+    .toast-desc {
+      font-size: 13.5px;
+      color: var(--text-secondary);
+      line-height: 1.6;
+      margin-bottom: 18px;
+    }
+
+    @media (max-width: 440px) {
+      body {
+        padding: 10px 8px 20px;
+      }
+      .phone-frame {
+        height: 780px;
+        border-radius: 34px;
+        border-width: 6px;
+      }
+    }
+
+    .owner-big{font-size:17px !important;font-weight:800;}
+    .job-title-line{font-size:13px;margin-top:2px;}
+    .owner-big-d{font-size:24px !important;font-weight:800;}
+    .job-title-label{font-size:13.5px;color:var(--text-secondary);margin-top:8px;}
+    .salary-wrap{position:relative;}
+    .salary-wrap .form-input{padding-left:52px;}
+    .salary-suffix{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--text-muted);font-weight:600;font-size:14px;}
+    .empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;margin:auto;}
+    #jobsListContainer .empty-state{min-height:420px;}
+
+    .filter-chip.active::before,.type-option.active::before{content:"✓ ";font-weight:700;}
+    .filter-chip.active{background:var(--primary-soft) !important;color:var(--primary) !important;border-color:var(--primary) !important;}
+    .toolbar-btn.active{background:var(--primary-soft);color:var(--primary);border-color:var(--primary);}
+    h1,h2,h3,.nav-title,.nav-title-sm,.section-heading,.form-label{font-family:'IBM Plex Sans Arabic',sans-serif !important;}
+  </style>
+</head>
+<body>
+
+  <!-- External Prototype Navigation Switcher -->
+  <div class="prototype-toolbar">
+    <div class="toolbar-label">
+      <span class="toolbar-dot"></span>
+      <span>شاشات قسم الوظائف — تطبيق شغل</span>
+    </div>
+    <div class="toolbar-tabs">
+      <button class="toolbar-btn active" data-target="screen-list" onclick="switchToolbarScreen('screen-list')">1. قائمة الوظائف</button>
+      <button class="toolbar-btn" data-target="screen-details" onclick="switchToolbarScreen('screen-details')">2. تفاصيل الوظيفة</button>
+      <button class="toolbar-btn" data-target="screen-apply" onclick="switchToolbarScreen('screen-apply')">3. التقديم</button>
+      <button class="toolbar-btn" data-target="screen-post" onclick="switchToolbarScreen('screen-post')">4. نشر وظيفة</button>
+      <button class="toolbar-btn" data-target="screen-empty" onclick="switchToolbarScreen('screen-empty')">حالة الفراغ</button>
+    </div>
+  </div>
+
+  <!-- iOS Mobile Frame -->
+  <div class="phone-frame">
+    <!-- Status Bar -->
+    <div class="ios-status-bar">
+      <span>9:41</span>
+      <div class="dynamic-island"></div>
+      <div class="status-icons">
+        <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor">
+          <rect x="0" y="7" width="3" height="5" rx="1"/>
+          <rect x="4.3" y="5" width="3" height="7" rx="1"/>
+          <rect x="8.6" y="2.5" width="3" height="9.5" rx="1"/>
+          <rect x="13" y="0" width="3" height="12" rx="1"/>
+        </svg>
+        <svg width="22" height="12" viewBox="0 0 22 12" fill="none">
+          <rect x="0.5" y="0.5" width="18" height="11" rx="3" stroke="currentColor"/>
+          <rect x="2" y="2" width="14" height="8" rx="1.5" fill="currentColor"/>
+          <path d="M20 4V8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+      </div>
+    </div>
+
+    <!-- SCREEN 1: JOBS LIST -->
+    <section id="screen-list" class="screen active">
+      <header class="nav-header no-border">
+        <h1 class="nav-title">الوظائف</h1>
+        <button class="post-cta-pill" onclick="goToScreen('screen-post')">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+          <span>انشر وظيفة</span>
+        </button>
+      </header>
+
+      <!-- Search Bar -->
+      <div class="search-wrapper">
+        <div class="search-box">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" stroke-width="2" stroke-linecap="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input type="text" id="searchInput" placeholder="ابحث عن وظيفة أو شركة..." oninput="handleSearchInput()" />
+          <button class="clear-search" id="clearSearchBtn" onclick="clearSearch()" title="مسح البحث">×</button>
+        </div>
+      </div>
+
+      <!-- Horizontal Scrollable Filter Chips -->
+      <div class="filters-section">
+        <div class="chips-row" id="filterChipsRow">
+          <button class="filter-chip active" data-filter-group="type" data-value="الكل" onclick="selectTypeFilter('الكل', this)">الكل</button>
+          <button class="filter-chip" data-filter-group="type" data-value="دوام كامل" onclick="selectTypeFilter('دوام كامل', this)">دوام كامل</button>
+          <button class="filter-chip" data-filter-group="type" data-value="دوام جزئي" onclick="selectTypeFilter('دوام جزئي', this)">دوام جزئي</button>
+          <button class="filter-chip" data-filter-group="type" data-value="عن بُعد" onclick="selectTypeFilter('عن بُعد', this)">عن بُعد</button>
+          <span class="chip-divider"></span>
+          <button class="filter-chip" data-filter-group="city" data-value="بغداد" onclick="selectCityFilter('بغداد', this)">بغداد</button>
+          <button class="filter-chip" data-filter-group="city" data-value="أربيل" onclick="selectCityFilter('أربيل', this)">أربيل</button>
+          <button class="filter-chip" data-filter-group="city" data-value="البصرة" onclick="selectCityFilter('البصرة', this)">البصرة</button>
+          <button class="filter-chip" data-filter-group="city" data-value="السليمانية" onclick="selectCityFilter('السليمانية', this)">السليمانية</button>
+          <button class="filter-chip" data-filter-group="city" data-value="الموصل" onclick="selectCityFilter('الموصل', this)">الموصل</button>
+        </div>
+      </div>
+
+      <!-- Vertical List of Job Cards -->
+      <div class="scroll-area">
+        <div class="results-meta" id="resultsMeta">
+          <span id="jobsCountLabel">5 وظائف متاحة</span>
+        </div>
+        <div id="jobsListContainer" class="jobs-list"></div>
+      </div>
+    </section>
+
+    <!-- SCREEN 2: JOB DETAILS -->
+    <section id="screen-details" class="screen">
+      <header class="nav-header">
+        <button class="icon-btn" onclick="goToScreen('screen-list')" aria-label="رجوع">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="9 18 15 12 9 6"></polyline>
+          </svg>
+        </button>
+        <span class="nav-title-sm">تفاصيل الوظيفة</span>
+        <div style="width: 38px;"></div>
+      </header>
+
+      <div class="scroll-area" id="jobDetailsBody"></div>
+
+      <div class="bottom-bar">
+        <button class="btn-primary" onclick="openApplyScreen()">
+          <span>قدّم على الوظيفة</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- SCREEN 3: APPLY SCREEN -->
+    <section id="screen-apply" class="screen">
+      <header class="nav-header">
+        <button class="icon-btn" onclick="goToScreen('screen-details')" aria-label="رجوع">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="9 18 15 12 9 6"></polyline>
+          </svg>
+        </button>
+        <span class="nav-title-sm">التقديم على الوظيفة</span>
+        <div style="width: 38px;"></div>
+      </header>
+
+      <div class="scroll-area">
+        <!-- Small Job Summary at Top -->
+        <div class="summary-card" id="applySummaryCard"></div>
+
+        <!-- Optional Note Text Area -->
+        <div class="form-group">
+          <label class="form-label" for="applicantNote">
+            رسالة أو ملاحظة لصاحب العمل <span>(اختياري)</span>
+          </label>
+          <textarea
+            id="applicantNote"
+            class="form-textarea"
+            placeholder="اكتب نبذة مختصرة عن خبرتك أو سبب اهتمامك بهذه الوظيفة..."
+          ></textarea>
+          <p class="helper-hint">سيتم إرسال ملفك الشخصي المسجّل في تطبيق شغل مباشرة مع هذا الطلب.</p>
+        </div>
+      </div>
+
+      <div class="bottom-bar">
+        <button class="btn-primary" onclick="submitApplication()">
+          <span>إرسال الطلب</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- SCREEN 4: POST-A-JOB SCREEN FOR EMPLOYERS -->
+    <section id="screen-post" class="screen">
+      <header class="nav-header">
+        <button class="icon-btn" onclick="goToScreen('screen-list')" aria-label="رجوع">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="9 18 15 12 9 6"></polyline>
+          </svg>
+        </button>
+        <span class="nav-title-sm">نشر وظيفة</span>
+        <div style="width: 38px;"></div>
+      </header>
+
+      <div class="scroll-area">
+        <div class="form-group">
+          <label class="form-label" for="postOwner">اسم صاحب الإعلان</label>
+          <input id="postOwner" class="form-input" type="text" placeholder="الاسم الكامل" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="postProfession">المهنة</label>
+          <select id="postProfession" class="form-select">
+            <option value="">اختر المهنة</option>
+            <option>محاسب</option><option>مهندس</option><option>طبيب</option><option>طبيب أسنان</option><option>صيدلاني</option><option>ممرض</option><option>معلم</option><option>سائق</option><option>كهربائي</option><option>سباك</option><option>نجار</option><option>حداد</option><option>مبرمج</option><option>مصمم</option><option>مندوب مبيعات</option><option>كاشير</option><option>طباخ</option><option>حلاق</option><option>عامل بناء</option><option>حارس أمن</option><option>خدمة عملاء</option><option>أخرى</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="postTitle">المسمى الوظيفي</label>
+          <input id="postTitle" class="form-input" type="text" placeholder="مثال: محاسب مالي، مصمم جرافيك" />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="postCompany">اسم الشركة <span>(اختياري)</span></label>
+          <input id="postCompany" class="form-input" type="text" placeholder="مثال: شركة دجلة للتجارة" />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="postCity">المدينة</label>
+          <select id="postCity" class="form-select">
+            <option value="بغداد">بغداد</option>
+            <option value="أربيل">أربيل</option>
+            <option value="البصرة">البصرة</option>
+            <option value="السليمانية">السليمانية</option>
+            <option value="الموصل">الموصل</option>
+            <option value="النجف">النجف</option>
+            <option value="كربلاء">كربلاء</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">نوع الدوام</label>
+          <div class="type-picker-grid" id="postTypePicker">
+            <button type="button" class="type-option active" data-type="دوام كامل" onclick="selectPostType('دوام كامل', this)">دوام كامل</button>
+            <button type="button" class="type-option" data-type="دوام جزئي" onclick="selectPostType('دوام جزئي', this)">دوام جزئي</button>
+            <button type="button" class="type-option" data-type="عن بُعد" onclick="selectPostType('عن بُعد', this)">عن بُعد</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="postSalary">الراتب الشهري (بالدينار العراقي)</label>
+          <div class="salary-wrap"><input id="postSalary" class="form-input" type="text" inputmode="numeric" maxlength="12" placeholder="مثال: 1000000" oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,12)" /><span class="salary-suffix">د.ع</span></div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="postDesc">وصف الوظيفة والمتطلبات</label>
+          <textarea
+            id="postDesc"
+            class="form-textarea"
+            placeholder="اشرح مهام العمل اليومية والمهارات المطلوبة بشكل واضح وبسيط..."
+          ></textarea>
+        </div>
+      </div>
+
+      <div class="bottom-bar">
+        <button class="btn-primary" onclick="submitNewJob()">
+          <span>نشر الوظيفة</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- DEDICATED EMPTY STATE SCREEN -->
+    <section id="screen-empty" class="screen">
+      <header class="nav-header">
+        <h1 class="nav-title">الوظائف</h1>
+        <button class="post-cta-pill" onclick="goToScreen('screen-post')">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+          <span>انشر وظيفة</span>
+        </button>
+      </header>
+
+      <div class="scroll-area" style="display:flex; align-items:center; justify-content:center;">
+        <div class="empty-state">
+          <div class="empty-icon-circle">
+            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="7" width="20" height="14" rx="3"></rect>
+              <path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"></path>
+              <line x1="12" y1="12" x2="12" y2="16"></line>
+              <line x1="10" y1="14" x2="14" y2="14"></line>
+            </svg>
+          </div>
+          <h2 class="empty-title">لا توجد وظائف بعد</h2>
+          <p class="empty-desc">لم يتم نشر أي فرص عمل مطابقة حالياً. جرّب العودة للقائمة أو انشر أول وظيفة.</p>
+          <button class="btn-primary" style="width:auto; padding: 12px 24px;" onclick="resetAllAndShowList()">
+            عرض جميع الوظائف
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Success Confirmation Modal -->
+    <div id="toastOverlay" class="toast-overlay">
+      <div class="toast-modal">
+        <div class="toast-check">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+        </div>
+        <h3 class="toast-title" id="toastTitle">تم إرسال طلبك بنجاح</h3>
+        <p class="toast-desc" id="toastDesc">وصل طلبك إلى صاحب العمل، وسنتواصل معك فور مراجعته.</p>
+        <button class="btn-primary" style="padding: 12px;" onclick="closeToast()">حسناً</button>
+      </div>
+    </div>
+
+    <!-- iOS Home Indicator -->
+    <div class="home-indicator-wrap">
+      <div class="home-indicator"></div>
+    </div>
+  </div>
+
+  <script>
+    const jobsData = [
+      {
+        id: 1,
+        owner: "أحمد الربيعي",
+        profession: "",
+        title: "مطور تطبيقات موبايل (Flutter)",
+        company: "شركة الرافدين التقنية",
+        logo: "ر",
+        city: "بغداد",
+        type: "دوام كامل",
+        salary: "1750000",
+        description: "نبحث عن مطور تطبيقات موبايل شغوف للانضمام إلى فريقنا الهندسي في بغداد لتطوير وتحسين تطبيقات الخدمات الذكية للمستخدمين في العراق.",
+        requirements: "خبرة لا تقل عن سنتين في تطوير تطبيقات Flutter.\nإلمام بربط واجهات برمجة التطبيقات REST APIs.\nالقدرة على العمل ضمن فريق والالتزام بجودة الكود."
+      },
+      {
+        id: 2,
+        owner: "سارة الكردي",
+        profession: "",
+        title: "محاسب مالي ومراقب مخزون",
+        company: "مجموعة النخيل التجارية",
+        logo: "ن",
+        city: "أربيل",
+        type: "دوام كامل",
+        salary: "1250000",
+        description: "إدارة القيود المحاسبية اليومية، مطابقة كشوفات الحسابات، ومتابعة حركة المخزون الشهري بدقة وانتظام في مقر الشركة بأربيل.",
+        requirements: "شهادة بكالوريوس في المحاسبة أو العلوم المالية.\nإجادة العمل على برامج المحاسبة وExcel بشكل ممتاز.\nدقة عالية في المراجعة وإعداد التقارير الشهرية."
+      },
+      {
+        id: 3,
+        owner: "علي البابلي",
+        profession: "",
+        title: "مصمم واجهات وتجربة مستخدم (UI/UX)",
+        company: "استوديو بابل الرقمي",
+        logo: "ب",
+        city: "بغداد",
+        type: "عن بُعد",
+        salary: "1400000",
+        description: "تصميم واجهات تطبيقات ومواقع إلكترونية حديثة وبسيطة باللغة العربية، مع التركيز على سهولة الاستخدام وتناسق التجربة البصرية.",
+        requirements: "إتقان برنامج Figma وبناء أنظمة التصميم.\nفهم عميق لتصميم الواجهات العربية (RTL).\nتوفر معرض أعمال يوضح مشاريع سابقة."
+      },
+      {
+        id: 4,
+        owner: "زينب الحسن",
+        profession: "",
+        title: "موظف خدمة عملاء ودعم فني",
+        company: "شركة الميناء للاتصالات",
+        logo: "م",
+        city: "البصرة",
+        type: "دوام جزئي",
+        salary: "750000",
+        description: "الرد على استفسارات المشتركين عبر الهاتف والدردشة وحل المشكلات التقنية البسيطة بأسلوب لبق وسريع خلال الفترة المسائية.",
+        requirements: "مهارات تواصل ممتازة وصبر في التعامل مع العملاء.\nإجادة استخدام الحاسوب وتطبيقات المراسلة.\nالالتزام بمواعيد الشفت المسائي في البصرة."
+      },
+      {
+        id: 5,
+        owner: "هيمن زاكروس",
+        profession: "",
+        title: "مندوب مبيعات ميداني",
+        company: "شركة زاكروس للتوزيع",
+        logo: "ز",
+        city: "السليمانية",
+        type: "دوام كامل",
+        salary: "950000",
+        description: "زيارة نقاط البيع والمتاجر المعتمدة في السليمانية لتسويق منتجات الشركة وبناء علاقات طويلة الأمد مع العملاء.",
+        requirements: "خبرة سابقة في مجال المبيعات والتوزيع.\nامتلاك رخصة قيادة سارية المفعول.\nالقدرة على الإقناع وتحقيق أهداف المبيعات الشهرية."
+      }
+    ];
+
+    const fmtSalary = (v) => (v ? v + ' د.ع' : '');
+    let activeType = "الكل";
+    let activeCity = "";
+    let searchQuery = "";
+    let selectedJobId = jobsData[0].id;
+    let selectedPostType = "دوام كامل";
+
+    function renderJobsList() {
+      const container = document.getElementById("jobsListContainer");
+      const countLabel = document.getElementById("jobsCountLabel");
+
+      const filtered = jobsData.filter((job) => {
+        const matchesType = activeType === "الكل" || job.type === activeType;
+        const matchesCity = !activeCity || job.city === activeCity;
+        const q = searchQuery.trim().toLowerCase();
+        const matchesQuery =
+          !q ||
+          job.title.toLowerCase().includes(q) ||
+          (job.company||"").toLowerCase().includes(q) ||
+          (job.owner||"").toLowerCase().includes(q) ||
+          job.city.toLowerCase().includes(q);
+        return matchesType && matchesCity && matchesQuery;
+      });
+
+      if (filtered.length === 0) {
+        countLabel.textContent = "0 وظائف";
+        container.innerHTML = `
+          <div class="empty-state" style="padding: 40px 12px;">
+            <div class="empty-icon-circle">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="7" width="20" height="14" rx="3"></rect>
+                <path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"></path>
+              </svg>
+            </div>
+            <h2 class="empty-title">لا توجد وظائف بعد</h2>
+            <p class="empty-desc">لا توجد نتائج تطابق بحثك أو الفلاتر المختارة حالياً.</p>
+            <button class="btn-outline" onclick="resetAllAndShowList()">إعادة ضبط الفلاتر</button>
+          </div>
+        `;
+        return;
+      }
+
+      countLabel.textContent = `${filtered.length} ${filtered.length === 1 ? "وظيفة متاحة" : "وظائف متاحة"}`;
+
+      container.innerHTML = filtered
+        .map(
+          (job) => `
+          <article class="job-card" onclick="openJobDetails(${job.id})">
+            <div class="card-top">
+              <div class="company-row">
+                <div class="company-logo">${(job.owner||job.title).charAt(0)}</div>
+                <div>
+                  <h2 class="job-title owner-big">${job.owner}</h2>
+                  <div class="company-name job-title-line">${job.title}${job.company ? " • " + job.company : ""}</div>
+                </div>
+              </div>
+              <span class="job-type-badge">${job.type}</span>
+            </div>
+            <div class="card-bottom">
+              <span class="meta-item">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                  <circle cx="12" cy="10" r="3"></circle>
+                </svg>
+                <span>${job.city}</span>
+              </span>
+              <span class="salary-text">${fmtSalary(job.salary)}</span>
+            </div>
+          </article>
+        `
+        )
+        .join("");
+    }
+
+    function renderJobDetails(jobId) {
+      const job = jobsData.find((j) => j.id === jobId) || jobsData[0];
+      selectedJobId = job.id;
+
+      const body = document.getElementById("jobDetailsBody");
+      body.innerHTML = `
+        <div class="details-hero">
+          <div class="details-logo">${(job.owner||job.title).charAt(0)}</div>
+          <h1 class="details-title owner-big-d">${job.owner}</h1>
+          <div class="details-company">${job.company || ""}</div>
+          <div class="job-title-label">المسمى الوظيفي: <b>${job.title}</b></div>
+
+          <div class="details-info-grid">
+            <div class="info-box">
+              <div class="info-label">المدينة</div>
+              <div class="info-value">${job.city}</div>
+            </div>
+            <div class="info-box">
+              <div class="info-label">نوع الدوام</div>
+              <div class="info-value">${job.type}</div>
+            </div>
+            <div class="info-box full">
+              <div class="info-label" style="margin:0;">الراتب الشهري</div>
+              <div class="info-value" style="color: var(--primary); font-size:15px;">${fmtSalary(job.salary)}</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-block">
+          <h2 class="section-heading">الوصف الوظيفي</h2>
+          <p class="section-paragraph">${job.description}</p>
+        </div>
+
+        <div class="section-block">
+          <h2 class="section-heading">المتطلبات والمؤهلات</h2>
+          <p class="section-paragraph">${job.requirements}</p>
+        </div>
+      `;
+    }
+
+    function renderApplySummary() {
+      const job = jobsData.find((j) => j.id === selectedJobId) || jobsData[0];
+      const summary = document.getElementById("applySummaryCard");
+      summary.innerHTML = `
+        <div class="company-logo" style="width:42px; height:42px; font-size:15px;">${job.logo}</div>
+        <div style="flex:1; min-width:0;">
+          <div class="job-title" style="font-size:14.5px; margin-bottom:2px;">${job.owner}</div>
+          <div class="company-name" style="font-size:12.5px;">${job.title} • ${job.company} • ${job.city} • ${fmtSalary(job.salary)}</div>
+        </div>
+      `;
+    }
+
+    function goToScreen(screenId) {
+      document.querySelectorAll(".screen").forEach((s) => s.classList.remove("active"));
+      const target = document.getElementById(screenId);
+      if (target) target.classList.add("active");
+
+      document.querySelectorAll(".toolbar-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.target === screenId);
+      });
+
+      if (screenId === "screen-details") {
+        renderJobDetails(selectedJobId);
+      } else if (screenId === "screen-apply") {
+        renderApplySummary();
+      }
+    }
+
+    function switchToolbarScreen(screenId) {
+      goToScreen(screenId);
+    }
+
+    function openJobDetails(jobId) {
+      selectedJobId = jobId;
+      goToScreen("screen-details");
+    }
+
+    function openApplyScreen() {
+      document.getElementById("applicantNote").value = "";
+      goToScreen("screen-apply");
+    }
+
+    function selectTypeFilter(type, btnEl) {
+      activeType = type;
+      document.querySelectorAll('[data-filter-group="type"]').forEach((el) => el.classList.remove("active"));
+      btnEl.classList.add("active");
+      renderJobsList();
+    }
+
+    function selectCityFilter(city, btnEl) {
+      if (activeCity === city) {
+        activeCity = "";
+        btnEl.classList.remove("active");
+      } else {
+        activeCity = city;
+        document.querySelectorAll('[data-filter-group="city"]').forEach((el) => el.classList.remove("active"));
+        btnEl.classList.add("active");
+      }
+      renderJobsList();
+    }
+
+    function handleSearchInput() {
+      const input = document.getElementById("searchInput");
+      const clearBtn = document.getElementById("clearSearchBtn");
+      searchQuery = input.value;
+      clearBtn.classList.toggle("visible", searchQuery.length > 0);
+      renderJobsList();
+    }
+
+    function clearSearch() {
+      const input = document.getElementById("searchInput");
+      input.value = "";
+      searchQuery = "";
+      document.getElementById("clearSearchBtn").classList.remove("visible");
+      renderJobsList();
+    }
+
+    function resetAllAndShowList() {
+      activeType = "الكل";
+      activeCity = "";
+      searchQuery = "";
+      document.getElementById("searchInput").value = "";
+      document.getElementById("clearSearchBtn").classList.remove("visible");
+      document.querySelectorAll(".filter-chip").forEach((el) => el.classList.remove("active"));
+      document.querySelector('[data-filter-group="type"][data-value="الكل"]').classList.add("active");
+      renderJobsList();
+      goToScreen("screen-list");
+    }
+
+    function selectPostType(type, btnEl) {
+      selectedPostType = type;
+      document.querySelectorAll("#postTypePicker .type-option").forEach((el) => el.classList.remove("active"));
+      btnEl.classList.add("active");
+    }
+
+    function submitApplication() {
+      document.getElementById("toastTitle").textContent = "تم إرسال طلبك بنجاح";
+      document.getElementById("toastDesc").textContent = "وصل طلبك إلى صاحب العمل، وسنتواصل معك فور مراجعته.";
+      document.getElementById("toastOverlay").classList.add("visible");
+    }
+
+    function submitNewJob() {
+      const titleInput = document.getElementById("postTitle");
+      const companyInput = document.getElementById("postCompany");
+      const cityInput = document.getElementById("postCity");
+      const salaryInput = document.getElementById("postSalary");
+      const descInput = document.getElementById("postDesc");
+
+      const title = titleInput.value.trim() || "موظف مبيعات واستقبال";
+      const company = companyInput.value.trim();
+      const owner = document.getElementById("postOwner").value.trim() || "مستخدم شغل";
+      const profession = document.getElementById("postProfession").value;
+      const city = cityInput.value;
+      let salary = salaryInput.value.replace(/[^0-9]/g, "") || "900000";
+      const desc =
+        descInput.value.trim() ||
+        "العمل ضمن فريق متعاون لتقديم أفضل خدمة للعملاء وإنجاز المهام اليومية بكفاءة عالية.";
+
+      const newJob = {
+        id: Date.now(),
+        owner,
+        profession,
+        title,
+        company,
+        logo: owner.charAt(0),
+        city,
+        type: selectedPostType,
+        salary,
+        description: desc,
+        requirements: "الالتزام بمواعيد العمل.\nمهارات تواصل جيدة والقدرة على العمل ضمن فريق."
+      };
+
+      jobsData.unshift(newJob);
+      selectedJobId = newJob.id;
+
+      // Reset form fields
+      titleInput.value = "";
+      companyInput.value = ""; document.getElementById("postOwner").value = ""; document.getElementById("postProfession").value = "";
+      salaryInput.value = "";
+      descInput.value = "";
+
+      renderJobsList();
+      document.getElementById("toastTitle").textContent = "تم نشر الوظيفة بنجاح";
+      document.getElementById("toastDesc").textContent = "أصبحت الوظيفة ظاهرة الآن للباحثين عن عمل في منصة شغل.";
+      document.getElementById("toastOverlay").classList.add("visible");
+    }
+
+    function closeToast() {
+      document.getElementById("toastOverlay").classList.remove("visible");
+      goToScreen("screen-list");
+    }
+
+    // Initialize
+    renderJobsList();
+    renderJobDetails(selectedJobId);
+  </script>
+</body>
+</html>

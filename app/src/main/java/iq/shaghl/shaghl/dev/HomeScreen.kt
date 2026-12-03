@@ -125,11 +125,12 @@ private fun HomeTopBar(title: String) {
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Start side (right in RTL): notifications + send.
-        Icon(ShaghlIcons.Bell, contentDescription = null,
+        // Start side (right in RTL): requests (paper plane) first, then notifications.
+        // Requests uses the filled Cupertino plane so it reads as the distinctive action.
+        Icon(ShaghlIcons.PaperplaneFill, contentDescription = null,
             tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.6.dp))
         Spacer(Modifier.width(18.dp))
-        Icon(ShaghlIcons.Paperplane, contentDescription = null,
+        Icon(ShaghlIcons.Bell, contentDescription = null,
             tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.6.dp))
         Text(
             text = title,

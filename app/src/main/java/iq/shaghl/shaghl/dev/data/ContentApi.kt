@@ -156,7 +156,7 @@ object ContentApi {
 
     fun listJobs(bearer: String): List<Job> {
         val arr = JSONArray(
-            get("/jobs?is_active=eq.true&order=created_at.desc&limit=100&select=\$JOB_SELECT", bearer)
+            get("/jobs?is_active=eq.true&order=created_at.desc&limit=100&select=$JOB_SELECT", bearer)
         )
         val out = ArrayList<Job>()
         for (i in 0 until arr.length()) out.add(parseJob(arr.getJSONObject(i)))
@@ -166,7 +166,7 @@ object ContentApi {
     /** Ids of jobs the viewer already applied to (for the apply button state). */
     fun myAppliedJobIds(bearer: String, userId: String): Set<String> {
         val arr = JSONArray(
-            get("/applications?applicant_id=eq.\$userId&limit=200&select=job_id", bearer)
+            get("/applications?applicant_id=eq.$userId&limit=200&select=job_id", bearer)
         )
         val out = HashSet<String>()
         for (i in 0 until arr.length()) out.add(arr.getJSONObject(i).getString("job_id"))
@@ -231,8 +231,8 @@ object ContentApi {
         val enc = java.net.URLEncoder.encode(t, "UTF-8")
         val arr = JSONArray(
             get(
-                "/jobs?is_active=eq.true&or=(title.ilike.*\$enc*,description.ilike.*\$enc*)" +
-                    "&order=created_at.desc&limit=30&select=\$JOB_SELECT",
+                "/jobs?is_active=eq.true&or=(title.ilike.*$enc*,description.ilike.*$enc*)" +
+                    "&order=created_at.desc&limit=30&select=$JOB_SELECT",
                 bearer,
             )
         )
@@ -247,7 +247,7 @@ object ContentApi {
         if (t.isEmpty()) return emptyList()
         val enc = java.net.URLEncoder.encode(t, "UTF-8")
         val arr = JSONArray(
-            get("/profiles?or=(full_name.ilike.*\$enc*,bio.ilike.*\$enc*)&limit=30&select=id,full_name,profession,avatar_url", bearer)
+            get("/profiles?or=(full_name.ilike.*$enc*,bio.ilike.*$enc*)&limit=30&select=id,full_name,profession,avatar_url", bearer)
         )
         val out = ArrayList<ProfileResult>()
         for (i in 0 until arr.length()) {

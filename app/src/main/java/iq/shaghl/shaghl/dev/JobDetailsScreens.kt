@@ -63,6 +63,7 @@ fun JobDetailsOverlayScreen(
     onApply: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onMessageEmployer: (() -> Unit)? = null,
     viewModel: ContentViewModel? = null,
     token: suspend () -> String? = { null },
     refreshToken: suspend () -> String? = { null },
@@ -168,6 +169,12 @@ fun JobDetailsOverlayScreen(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 12.dp),
                 onClick = onApply,
             )
+            if (onMessageEmployer != null) {
+                androidx.compose.material3.OutlinedButton(
+                    onClick = onMessageEmployer,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 12.dp),
+                ) { Text("مراسلة صاحب العمل") }
+            }
         }
     }
 }

@@ -1,6 +1,5 @@
 package iq.shaghl.shaghl.dev
 
-import android.content.Context
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -78,8 +77,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import kotlinx.coroutines.delay
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -112,106 +110,327 @@ class JobCardInfo(val title: String, val company: String, val city: String)
 
 class ChatMessage(
     val id: String,
+    val dbId: Long?,
     val mine: Boolean,
-    val text: String,
+    text: String,
     val time: Long,
     status: Int = 0, // 0 sent, 1 delivered, 2 seen
     val replyToId: String? = null,
     reaction: String? = null,
     deleted: Boolean = false,
+    failed: Boolean = false,
 ) {
+    var text by mutableStateOf(text)
     var status by mutableIntStateOf(status)
     var reaction by mutableStateOf(reaction)
     var deleted by mutableStateOf(deleted)
+    var failed by mutableStateOf(failed)
 }
 
 class Conversation(
     val id: String,
-    val name: String,
-    val verified: Boolean,
+    val peerId: String,
+    name: String,
+    avatarUrl: String?,
+    verified: Boolean,
     online: Boolean,
     unread: Int,
-    val job: JobCardInfo? = null,
+    val jobId: String? = null,
+    job: JobCardInfo? = null,
+    var lastMessageAt: Long = 0L,
 ) {
+    var name by mutableStateOf(name)
+    var avatarUrl by mutableStateOf(avatarUrl)
+    var verified by mutableStateOf(verified)
     var online by mutableStateOf(online)
     var unread by mutableIntStateOf(unread)
+    var job by mutableStateOf(job)
     val messages = mutableStateListOf<ChatMessage>()
     var typing by mutableStateOf(false)
-    val last: ChatMessage? get() = messages.lastOrNull { !it.deleted } ?: messages.lastOrNull()
+    var typingExpiry: kotlinx.coroutines.Job? = null
+    val last: ChatMessage? get() = messages.lastOrNull()
+    val sortKey: Long get() = last?.time ?: lastMessageAt
 }
 
-object MessagesStore {
+private fun statusInt(s: String) = when (s) { "seen" -> 2; "delivered" -> 1; else -> 0 }
+
+/**
+ * 4u: real Supabase-backed store. Configure once per signed-in session from MainShell.
+ * REST for data, Realtime (postgres changes + private conv:<id> channels) for live updates,
+ * with a slow polling fallback because the websocket is not yet verified on a real device.
+ */
+object MessagesStore : iq.shaghl.shaghl.dev.data.RealtimeListener {
     val conversations = mutableStateListOf<Conversation>()
-    private var prefs: android.content.SharedPreferences? = null
+    var error by mutableStateOf<String?>(null)
+    var listLoaded by mutableStateOf(false)
+    var activeConvId: String? = null
     val totalUnread: Int get() = conversations.sumOf { it.unread }
 
-    fun init(context: Context) {
-        if (prefs != null) return
-        prefs = context.applicationContext.getSharedPreferences("shaghl_messages", Context.MODE_PRIVATE)
-        load()
-        if (conversations.isEmpty() && prefs?.getBoolean("seeded", false) != true) {
-            // One local welcome thread so the tab is not a dead end. Not a real person.
-            val c = Conversation("shaghl-team", "فريق شغل", verified = true, online = true, unread = 1)
-            c.messages.add(ChatMessage("w1", false, "أهلاً بك في شغل! هنا تظهر محادثاتك مع أصحاب العمل.", System.currentTimeMillis() - 60_000))
-            conversations.add(c)
-            prefs?.edit()?.putBoolean("seeded", true)?.apply()
-            save()
+    private var backend: iq.shaghl.shaghl.dev.data.MessagesBackend? = null
+    private var me: String = ""
+    private var scope: kotlinx.coroutines.CoroutineScope? = null
+    private var gateway: iq.shaghl.shaghl.dev.data.RealtimeGateway? = null
+    private var pollJob: kotlinx.coroutines.Job? = null
+    private var lastTypingSent = 0L
+    private var tmpCounter = 0L
+    var pollIntervalMs = 12_000L
+
+    fun configure(
+        myId: String,
+        backend: iq.shaghl.shaghl.dev.data.MessagesBackend,
+        scope: kotlinx.coroutines.CoroutineScope,
+        realtime: ((iq.shaghl.shaghl.dev.data.RealtimeListener) -> iq.shaghl.shaghl.dev.data.RealtimeGateway)? = null,
+        poll: Boolean = true,
+    ) {
+        reset()
+        this.me = myId
+        this.backend = backend
+        this.scope = scope
+        gateway = realtime?.invoke(this)
+        (gateway as? iq.shaghl.shaghl.dev.data.RealtimeClient)?.start()
+        scope.launch { loadList() }
+        if (poll) pollJob = scope.launch {
+            var tick = 0
+            while (true) {
+                delay(pollIntervalMs)
+                tick++
+                val active = activeConvId?.let { id -> conversations.firstOrNull { it.id == id } }
+                if (active != null) refreshThread(active)
+                if (active == null || tick % 2 == 0) loadList()
+            }
         }
+    }
+
+    fun reset() {
+        pollJob?.cancel(); pollJob = null
+        gateway?.close(); gateway = null
+        backend = null; scope = null
+        conversations.clear(); error = null; listLoaded = false; activeConvId = null
     }
 
     fun find(id: String) = conversations.firstOrNull { it.id == id }
 
-    fun startFromJob(id: String, name: String, verified: Boolean, job: JobCardInfo): Conversation {
-        find(id)?.let { return it }
-        val c = Conversation(id, name, verified, online = false, unread = 0, job = job)
-        conversations.add(0, c)
-        save()
-        return c
+    private fun describe(e: Throwable): String = when {
+        e is iq.shaghl.shaghl.dev.data.MessagesException -> startError(e.code)
+        e is iq.shaghl.shaghl.dev.data.HttpException -> "تعذر الاتصال بالخادم (${e.code})"
+        else -> "تعذر الاتصال بالخادم"
     }
 
-    fun send(c: Conversation, text: String, replyToId: String?) {
-        c.messages.add(ChatMessage("m" + System.nanoTime(), true, text.trim(), System.currentTimeMillis(), replyToId = replyToId))
-        save()
+    fun startError(code: String) = when (code) {
+        "blocked" -> "لا يمكن مراسلة هذا المستخدم"
+        "not_job_participants" -> "يمكنك المراسلة بعد التقديم على الوظيفة"
+        "job_not_found" -> "الوظيفة غير موجودة"
+        "user_not_found", "invalid_user" -> "المستخدم غير موجود"
+        "not_authenticated" -> "سجّل الدخول من جديد"
+        else -> "تعذر بدء المحادثة"
     }
 
-    fun save() {
-        val arr = JSONArray()
-        conversations.forEach { c ->
-            val o = JSONObject().put("id", c.id).put("name", c.name).put("verified", c.verified)
-                .put("online", c.online).put("unread", c.unread)
-            c.job?.let { o.put("job", JSONObject().put("t", it.title).put("c", it.company).put("y", it.city)) }
-            val ms = JSONArray()
-            c.messages.forEach { m ->
-                ms.put(JSONObject().put("id", m.id).put("mine", m.mine).put("text", m.text).put("time", m.time)
-                    .put("status", m.status).put("reply", m.replyToId ?: "").put("react", m.reaction ?: "").put("del", m.deleted))
-            }
-            o.put("messages", ms)
-            arr.put(o)
-        }
-        prefs?.edit()?.putString("data", arr.toString())?.apply()
-    }
-
-    private fun load() {
-        val raw = prefs?.getString("data", null) ?: return
+    suspend fun loadList() {
+        val b = backend ?: return
         try {
-            val arr = JSONArray(raw)
-            for (i in 0 until arr.length()) {
-                val o = arr.getJSONObject(i)
-                val job = o.optJSONObject("job")?.let { JobCardInfo(it.getString("t"), it.getString("c"), it.getString("y")) }
-                val c = Conversation(o.getString("id"), o.getString("name"), o.optBoolean("verified"), o.optBoolean("online"), o.optInt("unread"), job)
-                val ms = o.getJSONArray("messages")
-                for (j in 0 until ms.length()) {
-                    val m = ms.getJSONObject(j)
-                    c.messages.add(
-                        ChatMessage(
-                            m.getString("id"), m.getBoolean("mine"), m.getString("text"), m.getLong("time"), m.optInt("status"),
-                            m.optString("reply").ifEmpty { null }, m.optString("react").ifEmpty { null }, m.optBoolean("del"),
-                        ),
-                    )
+            val convs = b.conversations()
+            val peers = b.peers(convs.map { it.other(me) }.distinct()).associateBy { it.id }
+            val recent = b.recentMessages(200)
+            val unread = b.unreadCounts(me)
+            if (backend !== b) return
+            val lastByConv = LinkedHashMap<String, iq.shaghl.shaghl.dev.data.DbMessage>()
+            recent.forEach { if (!lastByConv.containsKey(it.conversationId)) lastByConv[it.conversationId] = it }
+            convs.forEach { dc ->
+                val peer = peers[dc.other(me)]
+                val existing = find(dc.id)
+                val c = existing ?: Conversation(
+                    dc.id, dc.other(me), peer?.name?.ifBlank { null } ?: "مستخدم", peer?.avatarUrl,
+                    peer?.accountType == "employer", false, 0, dc.jobId, null, dc.lastMessageAt,
+                ).also { conversations.add(it) }
+                if (peer != null) {
+                    c.name = peer.name.ifBlank { c.name }; c.avatarUrl = peer.avatarUrl; c.verified = peer.accountType == "employer"
                 }
-                conversations.add(c)
+                c.lastMessageAt = dc.lastMessageAt
+                c.unread = if (activeConvId == c.id) 0 else (unread[dc.id] ?: 0)
+                lastByConv[dc.id]?.let { mergeInto(c, listOf(it)) }
+                gateway?.joinConversation(dc.id)
+                if (c.job == null && c.jobId != null) scope?.launch {
+                    try { b.job(c.jobId)?.let { j -> c.job = JobCardInfo(j.title, j.company, j.city) } } catch (_: Exception) { }
+                }
+                // Anything that reached me but is still "sent" is now delivered.
+                if (recent.any { it.conversationId == dc.id && it.senderId != me && it.status == "sent" } && activeConvId != dc.id) {
+                    scope?.launch { try { b.markIncoming(dc.id, me, "delivered") } catch (_: Exception) { } }
+                }
             }
-        } catch (_: Exception) { /* corrupt local cache: start clean */ }
+            conversations.sortByDescending { it.sortKey }
+            listLoaded = true
+            error = null
+        } catch (e: Exception) {
+            if (!listLoaded) error = describe(e)
+        }
+    }
+
+    private fun mergeInto(c: Conversation, list: List<iq.shaghl.shaghl.dev.data.DbMessage>) {
+        list.forEach { dm ->
+            val key = dm.id.toString()
+            val ex = c.messages.firstOrNull { it.id == key }
+            if (ex != null) {
+                ex.status = maxOf(ex.status, statusInt(dm.status))
+                ex.reaction = dm.reaction
+                if (dm.deleted) { ex.deleted = true; ex.text = "" }
+            } else {
+                val m = ChatMessage(
+                    key, dm.id, dm.senderId == me, dm.body, dm.createdAt, statusInt(dm.status),
+                    dm.replyToId?.toString(), dm.reaction, dm.deleted,
+                )
+                val idx = c.messages.indexOfFirst { it.time > m.time }
+                if (idx < 0) c.messages.add(m) else c.messages.add(idx, m)
+            }
+        }
+    }
+
+    suspend fun openThread(c: Conversation) {
+        activeConvId = c.id
+        c.unread = 0
+        refreshThread(c)
+    }
+
+    fun closeThread(c: Conversation) {
+        if (activeConvId == c.id) activeConvId = null
+        stopTyping(c)
+    }
+
+    suspend fun refreshThread(c: Conversation) {
+        val b = backend ?: return
+        try {
+            val msgs = b.thread(c.id)
+            mergeInto(c, msgs)
+            markSeen(c)
+            error = null
+        } catch (e: Exception) {
+            if (c.messages.isEmpty()) error = describe(e)
+        }
+    }
+
+    private fun markSeen(c: Conversation) {
+        val b = backend ?: return
+        val unseen = c.messages.filter { !it.mine && it.status < 2 }
+        c.unread = 0
+        if (unseen.isEmpty()) return
+        unseen.forEach { it.status = 2 }
+        scope?.launch { try { b.markIncoming(c.id, me, "seen") } catch (_: Exception) { } }
+    }
+
+    fun send(c: Conversation, text: String, replyTo: ChatMessage?) {
+        val body = text.trim()
+        if (body.isEmpty()) return
+        val tmp = ChatMessage("tmp-${++tmpCounter}", null, true, body, System.currentTimeMillis(), replyToId = replyTo?.id)
+        c.messages.add(tmp)
+        stopTyping(c)
+        dispatchSend(c, tmp, replyTo?.dbId)
+    }
+
+    private fun dispatchSend(c: Conversation, tmp: ChatMessage, replyDbId: Long?) {
+        val b = backend ?: return
+        scope?.launch {
+            try {
+                val dm = b.send(c.id, me, tmp.text, replyDbId)
+                val key = dm.id.toString()
+                val i = c.messages.indexOf(tmp)
+                if (c.messages.any { it.id == key }) {
+                    if (i >= 0) c.messages.removeAt(i)
+                } else if (i >= 0) {
+                    c.messages[i] = ChatMessage(key, dm.id, true, dm.body, dm.createdAt, statusInt(dm.status), dm.replyToId?.toString(), dm.reaction, dm.deleted)
+                }
+                c.lastMessageAt = dm.createdAt
+                conversations.sortByDescending { it.sortKey }
+                error = null
+            } catch (e: Exception) {
+                tmp.failed = true
+                error = describe(e)
+            }
+        }
+    }
+
+    fun retry(c: Conversation, m: ChatMessage) {
+        if (!m.failed) return
+        m.failed = false
+        val replyDb = m.replyToId?.let { id -> c.messages.firstOrNull { it.id == id }?.dbId }
+        dispatchSend(c, m, replyDb)
+    }
+
+    fun react(m: ChatMessage, emoji: String) {
+        val id = m.dbId ?: return
+        val b = backend ?: return
+        val old = m.reaction
+        val new = if (old == emoji) null else emoji
+        m.reaction = new
+        scope?.launch { try { b.react(id, new) } catch (e: Exception) { m.reaction = old; error = describe(e) } }
+    }
+
+    fun delete(m: ChatMessage) {
+        val id = m.dbId ?: return
+        val b = backend ?: return
+        val old = m.text
+        m.deleted = true; m.text = ""
+        scope?.launch { try { b.delete(id) } catch (e: Exception) { m.deleted = false; m.text = old; error = describe(e) } }
+    }
+
+    fun typingPing(c: Conversation) {
+        val now = System.currentTimeMillis()
+        if (now - lastTypingSent < 2_500) return
+        lastTypingSent = now
+        gateway?.sendTyping(c.id, true)
+    }
+
+    fun stopTyping(c: Conversation) {
+        if (lastTypingSent != 0L) { lastTypingSent = 0L; gateway?.sendTyping(c.id, false) }
+    }
+
+    /** Start (or reuse) the conversation with another user, optionally about a job. */
+    suspend fun startConversation(otherId: String, jobId: String?): Result<String> {
+        val b = backend ?: return Result.failure(Exception("not configured"))
+        return try {
+            val id = b.startConversation(otherId, jobId)
+            loadList()
+            Result.success(id)
+        } catch (e: Exception) {
+            Result.failure(iq.shaghl.shaghl.dev.data.MessagesException((e as? iq.shaghl.shaghl.dev.data.MessagesException)?.code ?: "unknown"))
+        }
+    }
+
+    // --- realtime callbacks (main thread) ---
+    override fun onMessageChange(type: String, message: iq.shaghl.shaghl.dev.data.DbMessage) {
+        val c = find(message.conversationId)
+        if (c == null) { scope?.launch { loadList() }; return }
+        val key = message.id.toString()
+        val ex = c.messages.firstOrNull { it.id == key }
+        if (type == "INSERT") {
+            if (ex != null) return
+            mergeInto(c, listOf(message))
+            c.lastMessageAt = message.createdAt
+            if (message.senderId != me) {
+                c.typing = false
+                if (activeConvId == c.id) markSeen(c) else {
+                    c.unread += 1
+                    val b = backend
+                    scope?.launch { try { b?.markIncoming(c.id, me, "delivered") } catch (_: Exception) { } }
+                }
+            }
+            conversations.sortByDescending { it.sortKey }
+        } else if (type == "UPDATE") {
+            if (ex != null) mergeInto(c, listOf(message))
+        }
+    }
+
+    override fun onConversationChange() { scope?.launch { loadList() } }
+
+    override fun onTyping(conversationId: String, userId: String, typing: Boolean) {
+        val c = find(conversationId) ?: return
+        if (userId != c.peerId) return
+        c.typingExpiry?.cancel()
+        c.typing = typing
+        if (typing) c.typingExpiry = scope?.launch { delay(4_000); c.typing = false }
+    }
+
+    override fun onPresence(conversationId: String, onlineUserIds: Set<String>) {
+        val c = find(conversationId) ?: return
+        c.online = onlineUserIds.contains(c.peerId)
     }
 }
 
@@ -230,13 +449,16 @@ private fun dayLabel(ms: Long): String =
     if (sameDay(ms, System.currentTimeMillis())) MT.today else SimpleDateFormat("d/M/yyyy", Locale.ENGLISH).format(Date(ms))
 
 @Composable
-private fun MsgAvatar(name: String, size: Int, online: Boolean = false, dotSize: Int = 12) {
+private fun MsgAvatar(name: String, size: Int, online: Boolean = false, dotSize: Int = 12, avatarUrl: String? = null) {
     Box(modifier = Modifier.size(size.dp)) {
         Box(
             modifier = Modifier.size(size.dp).clip(CircleShape).background(Brand.copy(alpha = 0.14f)),
             contentAlignment = Alignment.Center,
         ) {
             Text(name.firstOrNull()?.toString() ?: "؟", color = Brand, fontWeight = FontWeight.Bold, fontSize = (size * 0.4f).sp)
+            if (!avatarUrl.isNullOrBlank()) {
+                coil.compose.AsyncImage(model = avatarUrl, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            }
         }
         if (online) {
             Box(
@@ -258,10 +480,15 @@ private fun VerifiedMark() {
 // ---------------------------------------------------------------------------
 
 @Composable
-fun MessagesTabScreen(modifier: Modifier = Modifier, openConversationId: String? = null) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    LaunchedEffectInit(context)
-    var openId by remember { mutableStateOf(openConversationId) }
+fun MessagesTabScreen(
+    modifier: Modifier = Modifier,
+    openRequest: String? = null,
+    onOpenHandled: () -> Unit = {},
+) {
+    var openId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(openRequest) {
+        if (openRequest != null) { openId = openRequest; onOpenHandled() }
+    }
     val open = openId?.let { MessagesStore.find(it) }
     if (open != null) {
         androidx.activity.compose.BackHandler { openId = null }
@@ -269,11 +496,6 @@ fun MessagesTabScreen(modifier: Modifier = Modifier, openConversationId: String?
     } else {
         ConversationsScreen(modifier = modifier, onOpen = { openId = it.id })
     }
-}
-
-@Composable
-private fun LaunchedEffectInit(context: Context) {
-    remember { MessagesStore.init(context); true }
 }
 
 @Composable
@@ -292,7 +514,11 @@ internal fun ConversationsScreen(modifier: Modifier = Modifier, onOpen: (Convers
         Spacer(Modifier.height(8.dp))
         if (all.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                if (!MessagesStore.listLoaded && MessagesStore.error == null) {
+                    androidx.compose.material3.CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 3.dp)
+                } else if (!MessagesStore.listLoaded) {
+                    Text(MessagesStore.error ?: "", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                } else Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(ContentIcons.ChatCircle, null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
                     Spacer(Modifier.height(12.dp))
                     Text(MT.empty, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -313,7 +539,7 @@ internal fun ConversationsScreen(modifier: Modifier = Modifier, onOpen: (Convers
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     modifier = Modifier.width(64.dp).clickable { onOpen(c) },
                                 ) {
-                                    MsgAvatar(c.name, 56, online = true, dotSize = 16)
+                                    MsgAvatar(c.name, 56, online = true, dotSize = 16, avatarUrl = c.avatarUrl)
                                     Spacer(Modifier.height(4.dp))
                                     Text(c.name, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
@@ -358,7 +584,7 @@ private fun ConversationRow(c: Conversation, onClick: () -> Unit) {
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        MsgAvatar(c.name, 56, online = c.online, dotSize = 16)
+        MsgAvatar(c.name, 56, online = c.online, dotSize = 16, avatarUrl = c.avatarUrl)
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -412,27 +638,16 @@ internal fun ChatScreen(conv: Conversation, modifier: Modifier = Modifier, onBac
     val listState = rememberLazyListState()
     val clipboard = LocalClipboardManager.current
 
-    LaunchedEffect(conv.id) {
-        conv.unread = 0
-        MessagesStore.save()
-    }
+    LaunchedEffect(conv.id) { MessagesStore.openThread(conv) }
+    androidx.compose.runtime.DisposableEffect(conv.id) { onDispose { MessagesStore.closeThread(conv) } }
     val count = conv.messages.size
     LaunchedEffect(count, conv.typing) {
         val extra = if (conv.typing) 1 else 0
         val total = 1 + (if (conv.job != null) 1 else 0) + count + extra
         if (total > 0) listState.animateScrollToItem(total - 1)
     }
-    // Local demo auto-reply for the welcome thread only (no server exists to answer).
-    LaunchedEffect(count) {
-        val lastMsg = conv.messages.lastOrNull() ?: return@LaunchedEffect
-        if (conv.id == "shaghl-team" && lastMsg.mine && lastMsg.status == 0) {
-            delay(500); lastMsg.status = 1
-            delay(600); conv.typing = true
-            delay(1600); conv.typing = false
-            lastMsg.status = 2
-            conv.messages.add(ChatMessage("r" + System.nanoTime(), false, "وصلتنا رسالتك. (رد تلقائي تجريبي، المحادثات الحقيقية ستأتي لاحقاً)", System.currentTimeMillis()))
-            MessagesStore.save()
-        }
+    LaunchedEffect(draft) {
+        if (draft.isNotBlank()) MessagesStore.typingPing(conv) else MessagesStore.stopTyping(conv)
     }
 
     val density = LocalDensity.current
@@ -443,6 +658,7 @@ internal fun ChatScreen(conv: Conversation, modifier: Modifier = Modifier, onBac
     Column(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         ChatTopBar(conv, onBack)
         HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+        MessagesStore.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp, modifier = Modifier.fillMaxWidth().padding(8.dp)) }
         LazyColumn(
             state = listState,
             modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -460,6 +676,7 @@ internal fun ChatScreen(conv: Conversation, modifier: Modifier = Modifier, onBac
                 Bubble(
                     m, conv, joinedTop, joinedBottom, showTime = !joinedBottom,
                     onLongPress = { selected = m },
+                    onRetry = { MessagesStore.retry(conv, m) },
                 )
             }
             if (conv.typing) item(key = "typing") { TypingBubble() }
@@ -472,7 +689,7 @@ internal fun ChatScreen(conv: Conversation, modifier: Modifier = Modifier, onBac
                 onChange = { draft = it },
                 onSend = {
                     if (draft.isNotBlank()) {
-                        MessagesStore.send(conv, draft, replyTo?.id)
+                        MessagesStore.send(conv, draft, replyTo)
                         draft = ""; replyTo = null
                     }
                 },
@@ -483,11 +700,11 @@ internal fun ChatScreen(conv: Conversation, modifier: Modifier = Modifier, onBac
     selected?.let { m ->
         MessageMenu(
             onDismiss = { selected = null },
-            onReact = { e -> m.reaction = if (m.reaction == e) null else e; MessagesStore.save(); selected = null },
+            onReact = { e -> MessagesStore.react(m, e); selected = null },
             onReply = { if (!m.deleted) replyTo = m; selected = null },
             onCopy = { clipboard.setText(AnnotatedString(m.text)); selected = null },
-            onDelete = { m.deleted = true; MessagesStore.save(); selected = null },
-            canDelete = m.mine && !m.deleted,
+            onDelete = { MessagesStore.delete(m); selected = null },
+            canDelete = m.mine && !m.deleted && m.dbId != null,
         )
     }
 }
@@ -501,7 +718,7 @@ private fun ChatTopBar(conv: Conversation, onBack: () -> Unit) {
         androidx.compose.material3.IconButton(onClick = onBack) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = Brand)
         }
-        MsgAvatar(conv.name, 40, online = conv.online, dotSize = 13)
+        MsgAvatar(conv.name, 40, online = conv.online, dotSize = 13, avatarUrl = conv.avatarUrl)
         Spacer(Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -557,6 +774,7 @@ private fun Bubble(
     joinedBottom: Boolean,
     showTime: Boolean,
     onLongPress: () -> Unit,
+    onRetry: () -> Unit = {},
 ) {
     val big = 20.dp
     val small = 5.dp
@@ -610,7 +828,10 @@ private fun Bubble(
                 ) { Text(e, fontSize = 13.sp) }
             }
         }
-        if (showTime) {
+        if (m.failed) {
+            Text("فشل الإرسال، اضغط للمحاولة", color = MaterialTheme.colorScheme.error, fontSize = 11.sp,
+                modifier = Modifier.padding(top = 3.dp, start = 4.dp, end = 4.dp).clickable(onClick = onRetry))
+        } else if (showTime) {
             Row(
                 modifier = Modifier.padding(top = if (m.reaction != null) 14.dp else 3.dp, start = 4.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,

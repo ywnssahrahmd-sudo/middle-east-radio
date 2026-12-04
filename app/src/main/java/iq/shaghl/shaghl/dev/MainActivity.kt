@@ -48,7 +48,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        MessagesStore.init(this)
         // Images (avatars, post media) load through the same resilient DNS client.
         coil.Coil.setImageLoader(
             coil.ImageLoader.Builder(this)
@@ -184,6 +183,22 @@ private fun MainShell(
     LaunchedEffect(Unit) { contentVm.loadAppliedJobIds(tokenProvider, tokenRefresher, sessionUserId) }
     LaunchedEffect(Unit) { contentVm.loadAccountType(tokenProvider, tokenRefresher, sessionUserId) }
     var selectedTab by remember { mutableIntStateOf(0) }
+    var pendingChat by remember { mutableStateOf<String?>(null) }
+    val uiScope = androidx.compose.runtime.rememberCoroutineScope()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    // 4u: real messages backend for this signed-in session (not in the "demo" preview shell).
+    if (authVm != null) {
+        androidx.compose.runtime.DisposableEffect(sessionUserId) {
+            val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main.immediate)
+            MessagesStore.configure(
+                sessionUserId,
+                iq.shaghl.shaghl.dev.data.HttpMessagesBackend(tokenProvider, tokenRefresher),
+                scope,
+                realtime = { l -> iq.shaghl.shaghl.dev.data.RealtimeClient(sessionUserId, tokenProvider, scope, l) },
+            )
+            onDispose { MessagesStore.reset(); scope.coroutineContext[kotlinx.coroutines.Job]?.cancel() }
+        }
+    }
     // 4f: Back from any tab returns home first; only the home tab lets the app exit.
     androidx.activity.compose.BackHandler(enabled = selectedTab != 0) { selectedTab = 0 }
     val haze = remember { HazeState() }
@@ -236,6 +251,21 @@ private fun MainShell(
             applied = appliedJobIds.contains(detailJob!!.id),
             viewerId = sessionUserId,
             onApply = { applyForJob = detailJob },
+            onMessageEmployer = detailJob!!.postedBy?.takeIf { authVm != null && appliedJobIds.contains(detailJob!!.id) }?.let { employerId ->
+                {
+                    val jobId = detailJob!!.id
+                    uiScope.launch {
+                        MessagesStore.startConversation(employerId, jobId)
+                            .onSuccess { id -> detailJob = null; selectedTab = 3; pendingChat = id }
+                            .onFailure { e ->
+                                android.widget.Toast.makeText(
+                                    ctx, MessagesStore.startError((e as? iq.shaghl.shaghl.dev.data.MessagesException)?.code ?: "unknown"),
+                                    android.widget.Toast.LENGTH_LONG,
+                                ).show()
+                            }
+                    }
+                }
+            },
             onBack = { detailJob = null },
             viewModel = contentVm,
             token = tokenProvider,
@@ -357,7 +387,7 @@ private fun MainShell(
                     refreshToken = tokenRefresher,
                     modifier = Modifier.padding(padding),
                 )
-                3 -> MessagesTabScreen(modifier = Modifier.padding(padding))
+                3 -> MessagesTabScreen(modifier = Modifier.padding(padding), openRequest = pendingChat, onOpenHandled = { pendingChat = null })
                 4 -> ProfileTabScreen(
                     strings = strings,
                     language = language,

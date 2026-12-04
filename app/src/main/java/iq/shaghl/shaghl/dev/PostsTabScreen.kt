@@ -991,20 +991,23 @@ private fun SupportActionButton(isSupported: Boolean, count: Int, onClick: () ->
     // 4q (Younis): pressing ادعمه smoothly fills with a primary-tinted color like the
     // HAKAM segment selection (no check mark). The fill animates IN (~260ms); un-liking
     // stays instant (no fading shade).
+    // 4s (Younis): idle = unfilled heart with the same outline as the comments button;
+    // pressed = smooth fill (260ms) with the solid brand blue, white content, no check mark.
+    // Un-supporting is instant (no fading shade).
     val primary = MaterialTheme.colorScheme.primary
-    val idle = MaterialTheme.colorScheme.secondaryContainer
-    val idleContent = MaterialTheme.colorScheme.onSecondaryContainer
     val animFill by androidx.compose.animation.animateColorAsState(
-        if (isSupported) primary.copy(alpha = 0.22f) else idle,
+        if (isSupported) primary else Color.Transparent,
         animationSpec = androidx.compose.animation.core.tween(260),
         label = "supportFill",
     )
-    val fillColor = if (isSupported) animFill else idle
-    val contentTint = if (isSupported) primary else idleContent
+    val fillColor = if (isSupported) animFill else Color.Transparent
+    val contentTint = if (isSupported) MaterialTheme.colorScheme.onPrimary else primary
+    val borderColor = if (isSupported) primary else MaterialTheme.colorScheme.outlineVariant
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = fillColor,
         contentColor = contentTint,
+        border = BorderStroke(1.dp, borderColor),
         modifier = Modifier
             .clip(RoundedCornerShape(16.dp))
             .clickable(
@@ -1130,6 +1133,10 @@ private fun SquareMediaGrid(mediaList: List<String>, showAll: Boolean, onMediaCl
 // Details + comments
 // ---------------------------------------------------------------------------
 
+/** 4s: bottom padding the app Scaffold gives tab content (app bar + nav). The bar now stays
+ *  composed while the keyboard is open (no pop-in on keyboard close = no card shake). */
+internal val LocalAppBottomInset = androidx.compose.runtime.compositionLocalOf { 0.dp }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun PlatformDetails(
@@ -1172,8 +1179,8 @@ internal fun PlatformDetails(
             // exactly on top of the keyboard with zero gap.
             val insetDensity = LocalDensity.current
             val imeBottom = WindowInsets.ime.getBottom(insetDensity)
-            val navBottom = WindowInsets.navigationBars.getBottom(insetDensity)
-            val keyboardLift = with(insetDensity) { (imeBottom - navBottom).coerceAtLeast(0).toDp() }
+            val appBottomInset = LocalAppBottomInset.current
+            val keyboardLift = with(insetDensity) { (imeBottom - appBottomInset.roundToPx()).coerceAtLeast(0).toDp() }
             Surface(
                 tonalElevation = 2.dp,
                 modifier = Modifier.fillMaxWidth().padding(bottom = keyboardLift),

@@ -300,7 +300,9 @@ private fun MainShell(
         bottomBar = {
             // 4f: hide the bottom bar while the keyboard is open so screens with an input bar
             // (post details comment box) can sit flush on top of the keyboard with zero gap.
-            if (!WindowInsets.isImeVisible) {
+            // 4s: always composed (was hidden while the keyboard is open; the pop-in when the
+            // keyboard closed shook the post details card on send). The keyboard covers it.
+            run {
             ShaghlBottomBar(
                 tabs = tabs,
                 selectedIndex = selectedTab,
@@ -313,6 +315,7 @@ private fun MainShell(
             }
         },
     ) { padding ->
+        androidx.compose.runtime.CompositionLocalProvider(LocalAppBottomInset provides padding.calculateBottomPadding()) {
         AnimatedContent(
             targetState = selectedTab,
             transitionSpec = { ShaghlMotion.page() },
@@ -366,7 +369,8 @@ private fun MainShell(
                     onSignOut = onSignOut,
                     modifier = Modifier.padding(padding),
                 )
-            }
+        }
+        }
         }
     }
 }

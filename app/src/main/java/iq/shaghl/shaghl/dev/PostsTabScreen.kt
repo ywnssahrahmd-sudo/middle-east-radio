@@ -639,7 +639,7 @@ internal fun PostCard(
                 ) else Modifier),
         ) {
             PostCardHead(post, viewerId, isAdmin, onEdit, onDelete, onReport, onMediaClick, isDetailsMode, showAllMedia = isDetailsMode)
-            PostCardActions(post, onSupport, onOpenComments, isSaved, onToggleSave)
+            PostCardActions(post, onSupport, onOpenComments, isSaved, onToggleSave, showReport = post.authorId != viewerId, onReport = onReport)
         }
     }
 }
@@ -653,6 +653,8 @@ private fun PostCardActions(
     onOpenComments: () -> Unit,
     isSaved: Boolean,
     onToggleSave: () -> Unit,
+    showReport: Boolean = false,
+    onReport: () -> Unit = {},
 ) {
     Column {
         Spacer(Modifier.height(14.dp))
@@ -677,6 +679,13 @@ private fun PostCardActions(
                 }
                 // 4f: save-post (bookmark) toggle, at the end of the action row (Younis).
                 Spacer(Modifier.weight(1f))
+                if (showReport) {
+                    TextButton(onClick = onReport, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
+                        Icon(ContentIcons.Flag, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error)
+                        Spacer(Modifier.width(4.dp))
+                        Text(PT.report, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error)
+                    }
+                }
                 IconButton(onClick = onToggleSave, modifier = Modifier.size(36.dp)) {
                     Icon(
                         if (isSaved) ContentIcons.BookmarkFill else ContentIcons.Bookmark,
@@ -751,12 +760,12 @@ private fun PostCardHead(
                 // 4i: long posts collapse to the first 500 chars with عرض المزيد / عرض أقل
                 // (Younis) — in the feed AND whole (uncapped) cards.
                 var localExpanded by remember(post.id) { mutableStateOf(false) }
-                val collapsed = fullBody.length > 500 && !localExpanded
+                val collapsed = fullBody.length > 500 && !localExpanded && !isDetailsMode
                 Text(
                     if (collapsed) fullBody.take(500).trimEnd() + "…" else fullBody,
                     style = MaterialTheme.typography.bodyLarge,
                 )
-                if (fullBody.length > 500) {
+                if (fullBody.length > 500 && !isDetailsMode) {
                     Text(
                         if (collapsed) PT.showMore else PT.showLess,
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
@@ -1261,117 +1270,39 @@ internal fun PlatformDetails(
                 }
             }
         }
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f)) {
-            val areaMaxHeight = maxHeight
-            // 4l: the comments reserve scales with the available area. On a tall phone
-            // ~3 comment rows stay visible below the card (Younis's spec); in a small
-            // area (keyboard open) it degrades to the header + ~1 row so the card keeps
-            // a sane minimum instead of crushing into overlap (his keyboard screenshot).
-            val commentsReserve = (areaMaxHeight * 0.42f).coerceIn(130.dp, 330.dp)
-            val cardCap = (areaMaxHeight - commentsReserve).coerceAtLeast(140.dp)
-            var expanded by remember(post.id) { mutableStateOf(false) }
-            Column(modifier = Modifier.fillMaxSize()) {
-                Box(modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp)) {
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            if (expanded) {
-                                // Expanded: nearly the whole area, scrolls internally
-                                // (Younis allowed عرض المزيد to open the full post).
-                                // 4l: the عرض أقل toggle lives UNDER the full text
-                                // (inside PostCardHead), never floating over the images.
-                                val contentScroll = rememberScrollState()
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(max = (areaMaxHeight - 145.dp).coerceAtLeast(140.dp))
-                                        .clipToBounds(),
-                                ) {
-                                    Column(modifier = Modifier.verticalScroll(contentScroll)) {
-                                        PostCardHead(
-                                            post, userId, isAdmin, onEdit, onDelete, onReport,
-                                            { index -> onOpenMedia(post.mediaUrls, index) },
-                                            isDetailsMode = true,
-                                            showAllMedia = true,
-                                            bodyExpanded = true,
-                                            onToggleBody = { expanded = false },
-                                        )
-                                    }
-                                }
-                            } else {
-                                // 4l collapsed: ADAPTIVE layout — everything rendered is
-                                // rendered FULLY (nothing clipped mid-line or mid-tile):
-                                // text is line-capped to the lines that fit, media is a
-                                // fixed-height strip (dropped when tight), and the pill
-                                // sits in normal flow BELOW the content, never over the
-                                // images (both device bugs Younis reported).
-                                val lineH = with(LocalDensity.current) { MaterialTheme.typography.bodyLarge.lineHeight.toDp() }
-                                val hasText = !post.body.isNullOrBlank()
-                                val hasMedia = post.mediaUrls.isNotEmpty()
-                                val headBlock = 44.dp + 12.dp
-                                val actionsBlock = 54.dp
-                                // Reserve for the under-text toggle only when the text is
-                                // long enough to plausibly be cut (the toggle itself only
-                                // renders on real truncation — PostCardHead decides).
-                                var pillBlock = if (hasText && (post.body?.length ?: 0) > 120) 40.dp else 0.dp
-                                var budget = cardCap - 32.dp - headBlock - actionsBlock - pillBlock
-                                if (hasText && budget < lineH && pillBlock > 0.dp) {
-                                    // Extreme tight (keyboard open on a short phone): drop
-                                    // the reserve rather than squeeze the text away.
-                                    pillBlock = 0.dp
-                                    budget = cardCap - 32.dp - headBlock - actionsBlock
-                                }
-                                // Media first (Younis: 3×2 grid), compact rows; text keeps
-                                // at least 2 lines when media shows, up to 4 without it.
-                                val rowsWanted = if (!hasMedia) 0 else kotlin.math.ceil(kotlin.math.min(post.mediaUrls.size, 6) / 3.0).toInt()
-                                var mediaRows = 0
-                                var mediaRowH = 0.dp
-                                if (rowsWanted > 0) {
-                                    for (r in listOf(rowsWanted, 1)) {
-                                        val gaps = 6.dp * (r - 1)
-                                        val minText = if (hasText) lineH * 2 + 12.dp else 0.dp
-                                        val h = (budget - minText - 12.dp - gaps) / r
-                                        if (h >= 48.dp) {
-                                            mediaRows = r
-                                            mediaRowH = h.coerceAtMost(60.dp)
-                                            break
-                                        }
-                                    }
-                                }
-                                val mediaBlock = if (mediaRows > 0) 12.dp + mediaRowH * mediaRows + 6.dp * (mediaRows - 1) else 0.dp
-                                val textLines = if (!hasText) 4 else ((budget - mediaBlock - 12.dp) / lineH).toInt().coerceIn(1, 4)
-                                PostCardHead(
-                                    post, userId, isAdmin, onEdit, onDelete, onReport,
-                                    { index -> onOpenMedia(post.mediaUrls, index) },
-                                    isDetailsMode = true,
-                                    showAllMedia = false,
-                                    bodyExpanded = false,
-                                    cappedBodyLines = textLines,
-                                    detailsMediaRows = mediaRows,
-                                    detailsMediaRowHeight = mediaRowH,
-                                    onToggleBody = { expanded = true },
-                                )
-                            }
-                            PostCardActions(post, onSupport, {}, isSaved, onToggleSave)
-                        }
+        // 4o: ONE scrolling list (full post with all square thumbnails, then comments).
+        // The comment box is the pinned bottomBar, lifted above the keyboard, so nothing
+        // can be crushed or overlapped at any height.
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 24.dp),
+        ) {
+            item(key = "post_card") {
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        PostCardHead(
+                            post, userId, isAdmin, onEdit, onDelete, onReport,
+                            { index -> onOpenMedia(post.mediaUrls, index) },
+                            isDetailsMode = true,
+                            showAllMedia = true,
+                        )
+                        PostCardActions(post, onSupport, {}, isSaved, onToggleSave, showReport = post.authorId != userId, onReport = onReport)
                     }
                 }
+            }
+            item(key = "comments_title") {
                 Text(
                     "${PT.commentsTitle} (${post.commentCount})",
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 2.dp),
+                    modifier = Modifier.padding(top = 16.dp, bottom = 2.dp),
                 )
-                LazyColumn(
-                    modifier = Modifier.fillMaxWidth().weight(1f),
-                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 24.dp),
-                ) {
-                    commentItems()
-                }
             }
+            commentItems()
         }
         }
     }

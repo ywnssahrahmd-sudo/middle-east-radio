@@ -100,6 +100,33 @@ object AdminApi {
         }
     }
 
+    /** POST an RPC; the error body (which carries codes like cannot_delete_admin) is surfaced in the message. */
+    fun rpc(name: String, body: JSONObject, token: String): String {
+        val b = Request.Builder().url("$URL/rest/v1/rpc/$name").header("apikey", KEY)
+            .header("Authorization", "Bearer $token").header("Content-Type", "application/json")
+            .post(body.toString().toRequestBody(JSON)).build()
+        client.newCall(b).execute().use { res ->
+            val t = res.body?.string().orEmpty()
+            if (!res.isSuccessful) throw ApiError("rpc_${res.code}", t.take(300))
+            return t
+        }
+    }
+
+    /** v4: admin_delete_user(p_user). Deletes the account permanently, including the other side's
+     *  copy of their conversations; storage files stay orphaned (known). Friendly Arabic errors. */
+    fun deleteUser(userId: String, token: String) {
+        try {
+            rpc("admin_delete_user", JSONObject().put("p_user", userId), token)
+        } catch (e: ApiError) {
+            val m = e.message.orEmpty()
+            throw ApiError("delete_user_failed", when {
+                m.contains("cannot_delete_admin") -> "لا يمكن حذف حساب ادمن."
+                m.contains("cannot_delete_self_via_admin") -> "لا يمكنك حذف حسابك الخاص من لوحة الادمن."
+                else -> "فشل حذف الحساب: ${m.take(200)}"
+            })
+        }
+    }
+
     fun isAdmin(userId: String, token: String): Boolean {
         try {
             val b = Request.Builder().url("$URL/rest/v1/rpc/is_admin").header("apikey", KEY)

@@ -263,7 +263,7 @@ private fun DataList(s: Session, key: String, path: String, searchColumn: String
     detail?.let { DetailDialog(s, it, acts(it), { detail = null }) { detail = null; reload++ } }
 }
 
-internal class Act(val label: String, val confirm: String?, val run: (String) -> Unit)
+internal class Act(val label: String, val confirm: String?, val confirmLabel: String = "تأكيد", val run: (String) -> Unit)
 
 private fun patchAct(label: String, table: String, r: JSONObject, body: JSONObject, confirm: String? = null, s: Session? = null) =
     Act(label, confirm) { tok -> AdminApi.patch(table, r.optString("id"), body, tok) }
@@ -277,8 +277,11 @@ private fun verifyActs(table: String, r: JSONObject, s: Session): List<Act> =
 private fun suspendActs(table: String, r: JSONObject): List<Act> =
     if (r.optBoolean("is_suspended", false)) listOf(patchAct("الغاء الحظر", table, r, JSONObject().put("is_suspended", false)))
     else listOf(Act("حظر", "حظر هذا الحساب؟ يمكن الغاء الحظر لاحقا.") { tok -> AdminApi.patch(table, r.optString("id"), JSONObject().put("is_suspended", true), tok) })
-private fun userActs(s: Session, r: JSONObject, verifyOnly: Boolean): List<Act> =
-    verifyActs("profiles", r, s) + if (verifyOnly) emptyList() else suspendActs("profiles", r)
+/** v4: permanent account deletion via the admin_delete_user RPC (backend-approved dialog text). */
+internal fun deleteUserAct(r: JSONObject) =
+    Act("حذف الحساب", "متأكد؟ الحذف نهائي ولا يرجع", confirmLabel = "حذف") { tok -> AdminApi.deleteUser(r.optString("id"), tok) }
+internal fun userActs(s: Session, r: JSONObject, verifyOnly: Boolean): List<Act> =
+    verifyActs("profiles", r, s) + if (verifyOnly) emptyList() else suspendActs("profiles", r) + deleteUserAct(r)
 private fun companyActs(r: JSONObject, s: Session): List<Act> = verifyActs("companies", r, s) + suspendActs("companies", r)
 private fun reportActs(r: JSONObject): List<Act> = listOf("in_review" to "قيد المراجعة", "resolved" to "تمت المعالجة", "dismissed" to "رفض البلاغ")
     .filter { it.first != r.optString("status") }.map { (st, l) -> patchAct(l, "reports", r, JSONObject().put("status", st)) }
@@ -287,8 +290,18 @@ private fun jobActs(r: JSONObject): List<Act> =
 private fun postActs(r: JSONObject): List<Act> =
     (if (r.optBoolean("is_hidden", false)) listOf(patchAct("اظهار", "posts", r, JSONObject().put("is_hidden", false))) else listOf(patchAct("اخفاء", "posts", r, JSONObject().put("is_hidden", true)))) + deleteAct("حذف", "posts", r)
 
+/** Action buttons of the detail dialog, extracted so tests can render them (dialogs don't render). */
 @Composable
-private fun DetailDialog(s: Session, o: JSONObject, acts: List<Act>, onClose: () -> Unit, onDone: () -> Unit) {
+internal fun DetailActions(acts: List<Act>, busy: Boolean, msg: String?, onPick: (Act) -> Unit) {
+    acts.forEach { a ->
+        Button(onClick = { onPick(a) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(a.label) }
+    }
+    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+    msg?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
+}
+
+@Composable
+internal fun DetailDialog(s: Session, o: JSONObject, acts: List<Act>, onClose: () -> Unit, onDone: () -> Unit) {
     var pending by remember { mutableStateOf<Act?>(null) }
     var busy by remember { mutableStateOf(false) }
     var msg by remember { mutableStateOf<String?>(null) }
@@ -306,11 +319,7 @@ private fun DetailDialog(s: Session, o: JSONObject, acts: List<Act>, onClose: ()
         title = { Text("التفاصيل") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                acts.forEach { a ->
-                    Button(onClick = { if (a.confirm != null) pending = a else exec(a) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(a.label) }
-                }
-                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                msg?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
+                DetailActions(acts, busy, msg) { a -> if (a.confirm != null) pending = a else exec(a) }
                 o.keys().forEach { k -> Text("$k: ${o.opt(k)}".take(400), fontSize = 13.sp) }
             }
         },
@@ -319,7 +328,7 @@ private fun DetailDialog(s: Session, o: JSONObject, acts: List<Act>, onClose: ()
         AlertDialog(
             onDismissRequest = { pending = null },
             title = { Text(a.label) }, text = { Text(a.confirm.orEmpty()) },
-            confirmButton = { TextButton(onClick = { pending = null; exec(a) }) { Text("تأكيد", color = MaterialTheme.colorScheme.error) } },
+            confirmButton = { TextButton(onClick = { pending = null; exec(a) }) { Text(a.confirmLabel, color = MaterialTheme.colorScheme.error) } },
             dismissButton = { TextButton(onClick = { pending = null }) { Text("الغاء") } },
         )
     }

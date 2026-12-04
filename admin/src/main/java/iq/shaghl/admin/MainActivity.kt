@@ -23,6 +23,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -162,27 +163,27 @@ internal fun AdminHome(s: Session, onLogout: () -> Unit) {
     var tab by remember { mutableStateOf(0) }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("شغل - الإدارة (قراءة فقط)", fontSize = 18.sp, color = Brand, modifier = Modifier.weight(1f))
+            Text("شغل - الإدارة", fontSize = 18.sp, color = Brand, modifier = Modifier.weight(1f))
             TextButton(onClick = onLogout) { Text("خروج") }
         }
-        ScrollableTabRow(selectedTabIndex = tab, edgePadding = 8.dp) {
-            Tabs.forEachIndexed { i, t -> Tab(selected = tab == i, onClick = { tab = i }, text = { Text(t) }) }
+        ScrollableTabRow(selectedTabIndex = tab, edgePadding = 4.dp) {
+            Tabs.forEachIndexed { i, t -> Tab(selected = tab == i, onClick = { tab = i }, text = { Text(t, fontSize = 14.sp, maxLines = 1, softWrap = false) }) }
         }
         when (tab) {
             0 -> Dashboard(s)
-            1 -> DataList(s, "reports", "/reports?order=created_at.desc&limit=100&select=*", searchColumn = null) { r ->
+            1 -> DataList(s, "reports", "/reports?order=created_at.desc&limit=100&select=*", searchColumn = null, acts = { r -> reportActs(r) }) { r ->
                 Row3("${r.opt("target")} • ${r.opt("reason")}".take(90), "${r.opt("created_at")}".take(16).replace("T", " "), "${r.opt("status")}".takeIf { it != "null" })
             }
-            2 -> DataList(s, "jobs", "/jobs?order=created_at.desc&limit=100&select=*,companies(name),profiles!posted_by(full_name)", searchColumn = "title") { r ->
+            2 -> DataList(s, "jobs", "/jobs?order=created_at.desc&limit=100&select=*,companies(name),profiles!posted_by(full_name)", searchColumn = "title", acts = { r -> jobActs(r) }) { r ->
                 val company = r.optJSONObject("companies")?.optString("name").orEmpty()
                 val poster = r.optJSONObject("profiles")?.optString("full_name").orEmpty()
                 Row3(r.optString("title"), listOf(company, poster).filter { it.isNotBlank() }.joinToString(" • "), if (r.optBoolean("is_active", true)) "فعّالة" else "غير فعّالة")
             }
-            3 -> DataList(s, "posts", "/posts?order=created_at.desc&limit=100&select=*,profiles!posts_author_id_fkey(full_name)", searchColumn = "body") { r ->
+            3 -> DataList(s, "posts", "/posts?order=created_at.desc&limit=100&select=*,profiles!posts_author_id_fkey(full_name)", searchColumn = "body", acts = { r -> postActs(r) }) { r ->
                 Row3(r.optString("body").take(80), r.optJSONObject("profiles")?.optString("full_name").orEmpty(), if (r.optBoolean("is_hidden", false)) "مخفي" else null)
             }
-            4 -> DataList(s, "profiles", "/profiles?order=created_at.desc&limit=100&select=*", searchColumn = "full_name") { r ->
-                Row3(r.optString("full_name").ifBlank { "(بدون اسم)" }, listOf(r.optString("account_type"), r.optString("profession")).filter { it.isNotBlank() && it != "null" }.joinToString(" • "), null)
+            4 -> DataList(s, "profiles", "/profiles?order=created_at.desc&limit=100&select=*", searchColumn = "full_name", acts = { r -> userActs(s, r, false) }) { r ->
+                Row3(r.optString("full_name").ifBlank { "(بدون اسم)" }, listOf(r.optString("account_type"), r.optString("profession")).filter { it.isNotBlank() && it != "null" }.joinToString(" • "), listOfNotNull(if (r.optBoolean("is_suspended", false)) "محظور" else null, if (r.optBoolean("is_verified", false)) "موثّق" else null).joinToString(" ").ifBlank { null })
             }
             else -> Verification(s)
         }
@@ -217,7 +218,7 @@ internal fun Dashboard(s: Session) {
 }
 
 @Composable
-private fun DataList(s: Session, key: String, path: String, searchColumn: String?, row: (JSONObject) -> RowInfo) {
+private fun DataList(s: Session, key: String, path: String, searchColumn: String?, acts: (JSONObject) -> List<Act> = { emptyList() }, row: (JSONObject) -> RowInfo) {
     var query by remember(key) { mutableStateOf("") }
     var rows by remember(key) { mutableStateOf<List<JSONObject>?>(null) }
     var error by remember(key) { mutableStateOf<String?>(null) }
@@ -259,21 +260,69 @@ private fun DataList(s: Session, key: String, path: String, searchColumn: String
             }
         }
     }
-    detail?.let { DetailDialog(it) { detail = null } }
+    detail?.let { DetailDialog(s, it, acts(it), { detail = null }) { detail = null; reload++ } }
 }
 
+internal class Act(val label: String, val confirm: String?, val run: (String) -> Unit)
+
+private fun patchAct(label: String, table: String, r: JSONObject, body: JSONObject, confirm: String? = null, s: Session? = null) =
+    Act(label, confirm) { tok -> AdminApi.patch(table, r.optString("id"), body, tok) }
+private fun deleteAct(label: String, table: String, r: JSONObject) =
+    Act(label, "حذف نهائي لا يمكن التراجع عنه. متأكد؟") { tok -> AdminApi.delete(table, r.optString("id"), tok) }
+
+private fun now(): String = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.format(java.util.Date())
+private fun verifyActs(table: String, r: JSONObject, s: Session): List<Act> =
+    if (r.optBoolean("is_verified", false)) listOf(patchAct("الغاء التوثيق", table, r, JSONObject().put("is_verified", false).put("verified_by", JSONObject.NULL).put("verified_at", JSONObject.NULL)))
+    else listOf(patchAct("توثيق", table, r, JSONObject().put("is_verified", true).put("verified_by", s.userId).put("verified_at", now())))
+private fun suspendActs(table: String, r: JSONObject): List<Act> =
+    if (r.optBoolean("is_suspended", false)) listOf(patchAct("الغاء الحظر", table, r, JSONObject().put("is_suspended", false)))
+    else listOf(Act("حظر", "حظر هذا الحساب؟ يمكن الغاء الحظر لاحقا.") { tok -> AdminApi.patch(table, r.optString("id"), JSONObject().put("is_suspended", true), tok) })
+private fun userActs(s: Session, r: JSONObject, verifyOnly: Boolean): List<Act> =
+    verifyActs("profiles", r, s) + if (verifyOnly) emptyList() else suspendActs("profiles", r)
+private fun companyActs(r: JSONObject, s: Session): List<Act> = verifyActs("companies", r, s) + suspendActs("companies", r)
+private fun reportActs(r: JSONObject): List<Act> = listOf("in_review" to "قيد المراجعة", "resolved" to "تمت المعالجة", "dismissed" to "رفض البلاغ")
+    .filter { it.first != r.optString("status") }.map { (st, l) -> patchAct(l, "reports", r, JSONObject().put("status", st)) }
+private fun jobActs(r: JSONObject): List<Act> =
+    (if (r.optBoolean("is_active", true)) listOf(patchAct("اخفاء (تعطيل)", "jobs", r, JSONObject().put("is_active", false))) else listOf(patchAct("اظهار (تفعيل)", "jobs", r, JSONObject().put("is_active", true)))) + deleteAct("حذف", "jobs", r)
+private fun postActs(r: JSONObject): List<Act> =
+    (if (r.optBoolean("is_hidden", false)) listOf(patchAct("اظهار", "posts", r, JSONObject().put("is_hidden", false))) else listOf(patchAct("اخفاء", "posts", r, JSONObject().put("is_hidden", true)))) + deleteAct("حذف", "posts", r)
+
 @Composable
-private fun DetailDialog(o: JSONObject, onClose: () -> Unit) {
+private fun DetailDialog(s: Session, o: JSONObject, acts: List<Act>, onClose: () -> Unit, onDone: () -> Unit) {
+    var pending by remember { mutableStateOf<Act?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var msg by remember { mutableStateOf<String?>(null) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    fun exec(a: Act) {
+        busy = true; msg = null
+        scope.launch {
+            try { withContext(Dispatchers.IO) { a.run(s.access) }; onDone() }
+            catch (e: Exception) { msg = (e.message ?: "فشل").take(200); busy = false }
+        }
+    }
     AlertDialog(
-        onDismissRequest = onClose,
-        confirmButton = { TextButton(onClick = onClose) { Text("اغلاق") } },
-        title = { Text("التفاصيل (قراءة فقط)") },
+        onDismissRequest = { if (!busy) onClose() },
+        confirmButton = { TextButton(onClick = onClose, enabled = !busy) { Text("اغلاق") } },
+        title = { Text("التفاصيل") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                acts.forEach { a ->
+                    Button(onClick = { if (a.confirm != null) pending = a else exec(a) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(a.label) }
+                }
+                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                msg?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
                 o.keys().forEach { k -> Text("$k: ${o.opt(k)}".take(400), fontSize = 13.sp) }
             }
         },
     )
+    pending?.let { a ->
+        AlertDialog(
+            onDismissRequest = { pending = null },
+            title = { Text(a.label) }, text = { Text(a.confirm.orEmpty()) },
+            confirmButton = { TextButton(onClick = { pending = null; exec(a) }) { Text("تأكيد", color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(onClick = { pending = null }) { Text("الغاء") } },
+        )
+    }
 }
 
 @Composable
@@ -281,7 +330,8 @@ private fun Verification(s: Session) {
     var users by remember { mutableStateOf<List<JSONObject>?>(null) }
     var companies by remember { mutableStateOf<List<JSONObject>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) {
+    var reload by remember { mutableStateOf(0) }
+    LaunchedEffect(reload) {
         try {
             users = withContext(Dispatchers.IO) { AdminApi.listSafe("/profiles?order=created_at.desc&limit=100&select=*", s.access) }
             companies = withContext(Dispatchers.IO) { AdminApi.listSafe("/companies?order=created_at.desc&limit=100&select=*", s.access) }
@@ -298,7 +348,7 @@ private fun Verification(s: Session) {
         val has = sample != null && flag(sample) != null
         Surface(color = Brand.copy(alpha = 0.08f), modifier = Modifier.fillMaxWidth()) {
             Text(
-                if (has) "التوثيق للقراءة فقط الآن. التفعيل والالغاء يحتاجان صلاحيات ادمن بقاعدة البيانات."
+                if (has) "اضغط على حساب او شركة للتوثيق او الغاء التوثيق."
                 else "عمود التوثيق (is_verified) غير ظاهر في البيانات. هذه الشاشة للقراءة فقط الآن.",
                 fontSize = 13.sp, modifier = Modifier.padding(12.dp),
             )
@@ -314,7 +364,7 @@ private fun Verification(s: Session) {
             }
         }
     }
-    detail?.let { DetailDialog(it) { detail = null } }
+    detail?.let { r -> DetailDialog(s, r, if (r.has("full_name")) userActs(s, r, true) else companyActs(r, s), { detail = null }) { detail = null; reload++ } }
 }
 
 @Composable

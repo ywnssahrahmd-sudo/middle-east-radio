@@ -9,7 +9,7 @@ import org.json.JSONObject
 class ApiError(val code: String, message: String) : Exception(message)
 class Session(val access: String, val refresh: String, val userId: String)
 
-/** Read-only admin API (v1): sign-in plus GET requests only. Same Supabase project as the Shaghl app. */
+/** Admin API: sign-in, GET, and admin PATCH/DELETE (RLS enforces admin). Same Supabase project as the Shaghl app. */
 object AdminApi {
     private const val URL = "https://fkcskatjsufgsdweznna.supabase.co"
     private const val KEY = "sb_publishable_kooUI36D6QZZ2PKDQypONA_1dzHqxFt"
@@ -79,6 +79,26 @@ object AdminApi {
             if (!res.isSuccessful) -1 else res.header("Content-Range")?.substringAfter("/")?.toIntOrNull() ?: -1
         }
     } catch (e: Exception) { -1 }
+
+    /** PATCH one row by id. Throws unless exactly one row came back (RLS blocks silently with an empty result). */
+    fun patch(table: String, id: String, body: JSONObject, token: String) {
+        val b = req("/$table?id=eq.${java.net.URLEncoder.encode(id, "UTF-8")}", token).header("Prefer", "return=representation")
+            .header("Content-Type", "application/json").patch(body.toString().toRequestBody(JSON)).build()
+        client.newCall(b).execute().use { res ->
+            val t = res.body?.string().orEmpty()
+            if (!res.isSuccessful) throw ApiError("http_${res.code}", "HTTP ${res.code}: ${t.take(200)}")
+            if (!t.trim().startsWith("[") || JSONArray(t).length() == 0) throw ApiError("no_rows", "لم يتغير اي صف (الصلاحيات ترفض او الصف غير موجود)")
+        }
+    }
+
+    fun delete(table: String, id: String, token: String) {
+        val b = req("/$table?id=eq.${java.net.URLEncoder.encode(id, "UTF-8")}", token).header("Prefer", "return=representation").delete().build()
+        client.newCall(b).execute().use { res ->
+            val t = res.body?.string().orEmpty()
+            if (!res.isSuccessful) throw ApiError("http_${res.code}", "HTTP ${res.code}: ${t.take(200)}")
+            if (!t.trim().startsWith("[") || JSONArray(t).length() == 0) throw ApiError("no_rows", "لم يحذف اي صف (الصلاحيات ترفض او الصف غير موجود)")
+        }
+    }
 
     fun isAdmin(userId: String, token: String): Boolean {
         try {

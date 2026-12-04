@@ -587,7 +587,7 @@ internal fun ConversationsScreen(modifier: Modifier = Modifier, onOpen: (Convers
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 if (!MessagesStore.listLoaded && MessagesStore.error == null) {
                     // 4ai: shimmer inside the messages page, 0.3s sweep.
-                    ShimmerListCover(runKey = 1, containerColor = MaterialTheme.colorScheme.background) // 4as: default 0.6s sweep like the other tabs
+                    ShimmerListCover(runKey = 1, containerColor = MaterialTheme.colorScheme.background, sweepMs = 1000) // 4au: 1s sweep (user: زيد شيمر الرسائل)
                 } else if (!MessagesStore.listLoaded) {
                     Text(MessagesStore.error ?: "", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                 } else Column(horizontalAlignment = Alignment.CenterHorizontally) {

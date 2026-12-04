@@ -1599,6 +1599,9 @@ internal fun PlatformCreate(
                 shape = RoundedCornerShape(8.dp),
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
+                    // 4au (Younis): move the publish button ~16dp down and ~16dp toward
+                    // the physical right (RTL end padding = physical left side space).
+                    .padding(top = 16.dp, end = 16.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .clickable(enabled = !busy) { publish() },
             ) {

@@ -56,6 +56,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -143,7 +144,7 @@ internal fun rememberFadeOutBack(): FadeOutBack {
 internal fun fadeOutBackAlpha(closing: Boolean): Float {
     val a = androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (closing) 0f else 1f,
-        animationSpec = tween(220),
+        animationSpec = tween(if (closing) 220 else 0), // 4al: snap back to 1 (no fade-IN of the revealed screen over its shimmer/enter animation)
         label = "back-fade",
     )
     return a.value
@@ -217,16 +218,16 @@ internal fun HeaderCircleButton(onClick: () -> Unit, content: @Composable () -> 
 
 /** Header bar for pushed screens: back button at the start side, centered title. */
 @Composable
-internal fun OverlayHeader(title: String, onBack: () -> Unit, trailing: (@Composable () -> Unit)? = null, size: HeaderSize = HeaderSize.INNER) {
+internal fun OverlayHeader(title: String, onBack: () -> Unit, trailing: (@Composable () -> Unit)? = null, size: HeaderSize = HeaderSize.INNER, backOffset: androidx.compose.ui.unit.Dp = 15.dp, titleShift: androidx.compose.ui.unit.Dp = 0.dp) {
     GradientHeader(size = size, maskColor = MaterialTheme.colorScheme.surface) {
         // 4ak (his literal words): back arrow 0.4cm (~25dp) toward the right edge.
-        Box(Modifier.offset(x = 25.dp)) {
+        Box(Modifier.absoluteOffset(x = backOffset)) {
             HeaderCircleButton(onBack) {
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(28.dp))
             }
         }
         Spacer(Modifier.width(14.dp))
-        HeaderTitle(title, Modifier.weight(1f), )
+        HeaderTitle(title, Modifier.weight(1f).offset(x = -titleShift))
         Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) { trailing?.invoke() }
     }
 }
@@ -292,7 +293,7 @@ fun SettingsOverlayScreen(
         }
         Spacer(Modifier.height(24.dp))
         Text(
-            strings.aboutVersion + " · 4ak",
+            strings.aboutVersion + " · 4al",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),

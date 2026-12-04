@@ -74,6 +74,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -498,8 +499,8 @@ object MessagesStore : iq.shaghl.shaghl.dev.data.RealtimeListener {
 
 private val Brand = Color(0xFF0880BF)
 // 4aj: my bubble = very dark luxurious black, theirs = dark luxurious grey; text white in both.
-private val MyBubbleBg = Color(0xFF141414)
-private val TheirBubbleBg = Color(0xFF3A3A3A)
+private val MyBubbleBg = Color(0xFF2E2E2E) // 4al: dark grey
+private val TheirBubbleBg = Color(0xFF767676) // 4al: lightest grey keeping white text at >=4.5:1
 
 /** 4ai: darken a color toward black by fraction f (0..1). */
 private fun Color.darkenedBy(f: Float) = Color(red * (1f - f), green * (1f - f), blue * (1f - f), alpha)
@@ -865,13 +866,14 @@ internal fun ChatScreen(conv: Conversation, modifier: Modifier = Modifier, onBac
 @Composable
 private fun ChatTopBar(conv: Conversation, onBack: () -> Unit) {
     GradientHeader(size = HeaderSize.CHAT) {
-        androidx.compose.material3.IconButton(onClick = onBack) {
+        // 4al (his note "السهم يزحف شوي"): the arrow slides a little to the right, 0.3cm (~19dp).
+        androidx.compose.material3.IconButton(onClick = onBack, modifier = Modifier.absoluteOffset(x = 19.dp)) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
         }
         // 4ak (his literal words): avatar + name shift right by 20% of the screen width;
         // the arrow stays at the edge, which leaves it clearly farther from them.
         val shiftRight = (LocalConfiguration.current.screenWidthDp * 0.2f).dp
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.offset(x = shiftRight).weight(1f)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.absoluteOffset(x = shiftRight).weight(1f)) {
         MsgAvatar(conv.name, 40, online = conv.online, dotSize = 13, avatarUrl = conv.avatarUrl)
         Spacer(Modifier.width(10.dp))
         Column {

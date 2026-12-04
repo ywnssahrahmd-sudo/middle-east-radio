@@ -255,7 +255,7 @@ private fun MainShell(
         return
     }
     if (detailJob != null) {
-        androidx.activity.compose.BackHandler { fadeBack.begin { detailJob = null } }
+        androidx.activity.compose.BackHandler { detailJob = null } // 4al: job details back is instant again (his "الغي تلاشي رجوعه")
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = fadeBackAlpha }) {
         JobDetailsOverlayScreen(
             strings = strings,
@@ -279,7 +279,7 @@ private fun MainShell(
                     }
                 }
             },
-            onBack = { fadeBack.begin { detailJob = null } },
+            onBack = { detailJob = null },
             viewModel = contentVm,
             token = tokenProvider,
             refreshToken = tokenRefresher,
@@ -376,6 +376,7 @@ private fun MainShell(
                     jobs = homeJobs.data.orEmpty(),
                     language = language,
                     onOpenJob = { detailJob = it },
+                    onViewAll = { selectedTab = 1; visitCounter++ },
                     onOpenRequests = { overlay = "applications" },
                     onOpenNotifications = { overlay = "notifications" },
                     onOpenSearch = { overlay = "search" },

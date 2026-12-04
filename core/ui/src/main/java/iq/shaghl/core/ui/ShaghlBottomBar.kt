@@ -188,7 +188,7 @@ fun ShaghlBottomBar(
                     }
                     Text(
                         tab.label, color = c, maxLines = 1, overflow = TextOverflow.Visible, softWrap = false,
-                        style = ShaghlTypography.BottomBarLabel.copy(fontWeight = FontWeight.Medium),
+                        style = ShaghlTypography.BottomBarLabel.copy(fontWeight = FontWeight.SemiBold),
                     )
                 }
             }

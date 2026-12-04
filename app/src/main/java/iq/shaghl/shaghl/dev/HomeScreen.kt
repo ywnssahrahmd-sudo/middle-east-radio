@@ -72,6 +72,7 @@ fun HomeScreen(
     jobs: List<Job> = emptyList(),
     language: ShaghlLanguage = ShaghlLanguage.Arabic,
     onOpenJob: (Job) -> Unit = {},
+    onViewAll: () -> Unit = {},
     startLoaded: Boolean = false, // screenshot tests: skip the shimmer cover
     onOpenRequests: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
@@ -112,12 +113,20 @@ fun HomeScreen(
         if (featured.isNotEmpty()) {
             HomeSectionTitle(strings.homeFeaturedTitle)
             Spacer(Modifier.height(8.dp))
-            FeaturedJobsCarousel(featured, strings, onOpenJob)
+            FeaturedJobsCarousel(featured, strings, language, onOpenJob)
             Spacer(Modifier.height(14.dp))
         }
         HomeCategoryChips(selectedCat, strings.homeAllCategories) { selectedCat = it }
         Spacer(Modifier.height(12.dp))
-        HomeSectionTitle(strings.homeLatestTitle)
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(strings.homeLatestTitle, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Text(
+                text = when (language) { ShaghlLanguage.Arabic -> "عرض الكل"; ShaghlLanguage.Kurdish -> "هەمووی ببینە"; else -> "View all" },
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onViewAll).padding(horizontal = 6.dp, vertical = 4.dp),
+            )
+        }
         Spacer(Modifier.height(8.dp))
         if (latest.isEmpty()) {
             Text(
@@ -154,7 +163,7 @@ private fun HomeSectionTitle(title: String) {
 /** Rectangular featured card: category photo (or company initial) + title, company, salary.
  *  Auto-advances every 5 seconds and loops. Tap opens the job. */
 @Composable
-private fun FeaturedJobsCarousel(featured: List<Job>, strings: DemoStrings, onOpenJob: (Job) -> Unit) {
+private fun FeaturedJobsCarousel(featured: List<Job>, strings: DemoStrings, language: ShaghlLanguage, onOpenJob: (Job) -> Unit) {
     val listState = rememberLazyListState()
     LaunchedEffect(featured.size) {
         if (featured.size > 1) {
@@ -165,6 +174,7 @@ private fun FeaturedJobsCarousel(featured: List<Job>, strings: DemoStrings, onOp
             }
         }
     }
+    Column {
     LazyRow(
         state = listState,
         modifier = Modifier.fillMaxWidth(),
@@ -172,22 +182,43 @@ private fun FeaturedJobsCarousel(featured: List<Job>, strings: DemoStrings, onOp
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         items(featured.size) { i ->
-            FeaturedJobCard(featured[i], strings, onOpenJob)
+            FeaturedJobCard(featured[i], strings, language, onOpenJob)
         }
+    }
+    if (featured.size > 1) {
+        Spacer(Modifier.height(8.dp))
+        val current = listState.firstVisibleItemIndex.coerceIn(0, featured.size - 1)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            for (i in featured.indices) {
+                Box(
+                    Modifier.padding(horizontal = 3.dp)
+                        .size(width = if (i == current) 18.dp else 6.dp, height = 6.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(if (i == current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+                )
+            }
+        }
+    }
     }
 }
 
 @Composable
-private fun FeaturedJobCard(job: Job, strings: DemoStrings, onOpenJob: (Job) -> Unit) {
+private fun FeaturedJobCard(job: Job, strings: DemoStrings, language: ShaghlLanguage, onOpenJob: (Job) -> Unit) {
     val shape = RoundedCornerShape(16.dp)
     val cardWidth = (LocalConfiguration.current.screenWidthDp - 48).dp
     Row(
         modifier = Modifier
             .width(cardWidth)
-            .height(148.dp)
+            .height(158.dp)
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), shape)
+            .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
+                MaterialTheme.colorScheme.surface,
+            )))
+            .border(1.5.dp, androidx.compose.ui.graphics.Brush.linearGradient(listOf(
+                MaterialTheme.colorScheme.primary,
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+            )), shape)
             .clickable { onOpenJob(job) },
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -208,6 +239,15 @@ private fun FeaturedJobCard(job: Job, strings: DemoStrings, onOpenJob: (Job) -> 
             }
         }
         Column(Modifier.weight(1f).padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Box(
+                Modifier.clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary).padding(horizontal = 9.dp, vertical = 2.dp),
+            ) {
+                Text(
+                    text = when (language) { ShaghlLanguage.Arabic -> "مميز"; ShaghlLanguage.Kurdish -> "تایبەت"; else -> "Featured" },
+                    fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary,
+                )
+            }
+            Spacer(Modifier.height(4.dp))
             Text(
                 text = job.title,
                 style = MaterialTheme.typography.titleMedium,
@@ -279,18 +319,18 @@ private fun HomeTopBar(
         // 4ag: icon row back to the 4ad layout; the requests icon is now a log/record icon.
         Icon(ShaghlIcons.LogPh, contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.size(26.6.dp).offset(y = (-31.5).dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenRequests))
+            modifier = Modifier.size(26.6.dp).offset(y = 0.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenRequests))
         Spacer(Modifier.width(18.dp))
         Icon(ShaghlIcons.BellPh, contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.size(26.6.dp).offset(y = (-31.5).dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenNotifications))
+            modifier = Modifier.size(26.6.dp).offset(y = 0.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenNotifications))
         HeaderTitle(title, Modifier.weight(1f), align = androidx.compose.ui.text.style.TextAlign.Center)
         Icon(ShaghlIcons.SearchPh, contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.size(26.6.dp).offset(y = (-31.5).dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenSearch))
+            modifier = Modifier.size(26.6.dp).offset(y = 0.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenSearch))
         Spacer(Modifier.width(18.dp))
         Icon(ShaghlIcons.GearPh, contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.size(26.6.dp).offset(y = (-31.5).dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenSettings))
+            modifier = Modifier.size(26.6.dp).offset(y = 0.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenSettings))
     }
 }

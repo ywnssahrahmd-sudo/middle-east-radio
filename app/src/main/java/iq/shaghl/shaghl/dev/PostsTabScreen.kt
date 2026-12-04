@@ -644,37 +644,90 @@ private fun PostCardActions(
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
             )
             Spacer(Modifier.height(8.dp))
+            // 4al (Younis, Model 9 without the underline): one inline row, icon + label + count
+            // side by side. Counter color never changes on support; only the heart pops to red.
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                // 4ak (his literal words): heart and comments exactly 1cm (~63dp) apart.
-                horizontalArrangement = Arrangement.spacedBy(63.dp),
+                horizontalArrangement = Arrangement.spacedBy(22.dp),
             ) {
-                SupportActionButton(isSupported = post.likedByMe, count = post.likeCount, onClick = onSupport)
-                StackedActionChip(
+                InlineActionItem(
+                    onClick = onSupport,
+                    icon = if (post.likedByMe) ContentIcons.HeartFill else ContentIcons.Heart,
+                    iconTint = if (post.likedByMe) Color(0xFFE5304A) else MaterialTheme.colorScheme.primary,
+                    label = PT.supportIt,
+                    count = post.likeCount,
+                    textTint = MaterialTheme.colorScheme.primary,
+                    popOnChange = post.likedByMe,
+                )
+                InlineActionItem(
                     onClick = onOpenComments,
                     icon = ContentIcons.ChatCircle,
-                    label = "تعليقات",
+                    iconTint = MaterialTheme.colorScheme.primary,
+                    label = "تعليق",
                     count = post.commentCount,
-                    tint = MaterialTheme.colorScheme.primary,
-                    contentDescription = null,
-                    iconSize = 26.dp,
+                    textTint = MaterialTheme.colorScheme.primary,
+                    popOnChange = false,
                 )
                 Spacer(Modifier.weight(1f))
                 if (showReport) {
-                    FloatChip(onClick = onReport, padH = 11.dp) {
+                    Row(
+                        modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onReport).padding(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Icon(ContentIcons.Flag, contentDescription = PT.report, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
+                        Spacer(Modifier.width(4.dp))
+                        Text(PT.report, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.error)
                     }
                 }
-                FloatChip(onClick = onToggleSave, padH = 11.dp) {
-                    Icon(
-                        if (isSaved) ContentIcons.BookmarkFill else ContentIcons.Bookmark,
-                        contentDescription = PT.savePost,
-                        tint = if (isSaved) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
+                Icon(
+                    if (isSaved) ContentIcons.BookmarkFill else ContentIcons.Bookmark,
+                    contentDescription = PT.savePost,
+                    tint = if (isSaved) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onToggleSave).padding(4.dp).size(22.dp),
+                )
             }
+    }
+}
+
+/** 4al: inline action item (icon, label, count). When `popOnChange` turns true the icon
+ *  pops (1 -> 1.35 -> 1 spring) like the Instagram heart; the text color is constant. */
+@Composable
+private fun InlineActionItem(
+    onClick: () -> Unit,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    iconTint: Color,
+    label: String,
+    count: Int,
+    textTint: Color,
+    popOnChange: Boolean,
+) {
+    val scale = remember { androidx.compose.animation.core.Animatable(1f) }
+    var first by remember { mutableStateOf(true) }
+    LaunchedEffect(popOnChange) {
+        if (first) { first = false; return@LaunchedEffect }
+        if (popOnChange) {
+            scale.animateTo(1.4f, androidx.compose.animation.core.tween(110))
+            scale.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 500f))
+        } else scale.snapTo(1f)
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(
+                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            )
+            .padding(vertical = 4.dp),
+    ) {
+        Icon(icon, contentDescription = label, tint = iconTint,
+            modifier = Modifier.size(24.dp).graphicsLayer { scaleX = scale.value; scaleY = scale.value })
+        Spacer(Modifier.width(5.dp))
+        Text(label, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = textTint)
+        Spacer(Modifier.width(4.dp))
+        Text("$count", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = textTint)
     }
 }
 

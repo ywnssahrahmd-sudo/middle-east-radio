@@ -4,6 +4,8 @@ import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
@@ -62,7 +64,7 @@ internal fun JobActionsMenu(
                 modifier = Modifier.size(22.dp),
             )
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.width(88.dp)) {
             if (isOwn) {
                 DropdownMenuItem(text = { Text(strings.editJob) }, onClick = { open = false; onEdit(job) })
                 DropdownMenuItem(
@@ -70,7 +72,7 @@ internal fun JobActionsMenu(
                     onClick = { open = false; confirmDelete = true },
                 )
             } else {
-                DropdownMenuItem(text = { Text(strings.reportJob) }, onClick = { open = false; reporting = true })
+                DropdownMenuItem(text = { Text(strings.reportJob, style = MaterialTheme.typography.bodySmall) }, modifier = Modifier.height(34.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp), onClick = { open = false; reporting = true })
             }
             // 4e: copy-link item removed (Younis).
         }

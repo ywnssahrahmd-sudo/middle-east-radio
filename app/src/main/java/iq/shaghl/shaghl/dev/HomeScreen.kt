@@ -89,7 +89,7 @@ fun HomeScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
-        HomeTopBar(strings.appName, onOpenRequests, onOpenNotifications, onOpenSearch, onOpenSettings)
+        HomeTopBar("", onOpenRequests, onOpenNotifications, onOpenSearch, onOpenSettings)
         Crossfade(
             targetState = loading,
             animationSpec = tween(durationMillis = SHIMMER_CONTENT_FADE_IN_MS),

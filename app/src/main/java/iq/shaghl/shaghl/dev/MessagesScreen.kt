@@ -734,7 +734,6 @@ private fun ConversationRow(c: Conversation, onClick: () -> Unit, onLongPress: (
 // Chat
 // ---------------------------------------------------------------------------
 
-private val Emojis = listOf("👍", "❤️", "😂", "😮", "😢", "🙏")
 
 @Composable
 internal fun ChatScreen(conv: Conversation, modifier: Modifier = Modifier, onBack: () -> Unit) {
@@ -1167,12 +1166,14 @@ private fun InputBar(
     recording: Boolean = false, recordMs: Long = 0L, cancelHint: Boolean = false,
     onMicStart: () -> Boolean = { false }, onMicFinish: (Boolean) -> Unit = {}, onCancelHint: (Boolean) -> Unit = {},
 ) {
+    var showProf by remember { mutableStateOf(false) }
+    if (showProf) ProfessionSheet(onPick = { onChange(draft + it) }, onDismiss = { showProf = false })
     Row(
         modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (!recording) {
-            Icon(Icons.Filled.Add, null, tint = Brand, modifier = Modifier.size(28.dp).clickable { })
+            Icon(Icons.Filled.Add, null, tint = Brand, modifier = Modifier.size(28.dp).clickable { showProf = true })
             Spacer(Modifier.width(6.dp))
             Icon(ContentIcons.Image, null, tint = Brand, modifier = Modifier.size(24.dp).clickable(onClick = onPickImage))
             Spacer(Modifier.width(8.dp))
@@ -1242,12 +1243,12 @@ private fun MessageMenu(
     onDelete: () -> Unit,
     canDelete: Boolean,
 ) {
-    Dialog(onDismissRequest = onDismiss) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface, shadowElevation = 6.dp) {
-                Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Emojis.forEach { e ->
-                        Box(Modifier.size(42.dp).clip(CircleShape).clickable { onReact(e) }, contentAlignment = Alignment.Center) {
+    Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+            Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface, shadowElevation = 6.dp, modifier = Modifier.fillMaxWidth()) {
+                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp)) {
+                    ReactionKeys.forEach { e ->
+                        Box(Modifier.weight(1f).height(40.dp).clip(CircleShape).clickable { onReact(e) }, contentAlignment = Alignment.Center) {
                             ReactionIcon(e, Modifier.size(26.dp))
                         }
                     }

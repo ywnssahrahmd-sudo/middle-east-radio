@@ -3,6 +3,7 @@ package iq.shaghl.shaghl.dev
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
@@ -90,10 +91,20 @@ class DesignScreenshotTest {
                     Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF6B6F78)).padding(16.dp),
                     verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp),
                 ) {
-                    Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface) {
-                        androidx.compose.foundation.layout.Row(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
+                    Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+                        androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp)) {
                             ReactionKeys.forEach { k ->
-                                androidx.compose.foundation.layout.Box(Modifier.size(42.dp), contentAlignment = androidx.compose.ui.Alignment.Center) { ReactionIcon(k, Modifier.size(26.dp)) }
+                                androidx.compose.foundation.layout.Box(Modifier.weight(1f).height(40.dp), contentAlignment = androidx.compose.ui.Alignment.Center) { ReactionIcon(k, Modifier.size(26.dp)) }
+                            }
+                        }
+                    }
+                    Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+                        androidx.compose.foundation.layout.Column(Modifier.padding(12.dp)) {
+                            androidx.compose.material3.Text("المهن")
+                            ProfessionEmojis.chunked(6).forEach { row ->
+                                androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth()) {
+                                    row.forEach { e -> androidx.compose.foundation.layout.Box(Modifier.weight(1f).padding(vertical = 6.dp), contentAlignment = androidx.compose.ui.Alignment.Center) { EmojiImage(e, Modifier.size(34.dp)) } }
+                                }
                             }
                         }
                     }

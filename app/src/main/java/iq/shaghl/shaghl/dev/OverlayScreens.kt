@@ -117,16 +117,22 @@ internal fun GradientHeader(
         ) {
             Row(
                 modifier = modifier.fillMaxWidth()
-                    .shadow(10.dp, shape, ambientColor = blue, spotColor = blue)
+                    .shadow(14.dp, shape, ambientColor = androidx.compose.ui.graphics.Color.Black, spotColor = androidx.compose.ui.graphics.Color.Black)
                     .clip(shape)
                     .background(
-                        androidx.compose.ui.graphics.Brush.linearGradient(
-                            listOf(
-                                androidx.compose.ui.graphics.Color(0xFF05547D),
-                                androidx.compose.ui.graphics.Color(0xFF0670AA),
-                                androidx.compose.ui.graphics.Color(0xFF1F86C2),
-                            ),
+                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                            0f to androidx.compose.ui.graphics.Color(0xFF3D3E40),
+                            0.07f to androidx.compose.ui.graphics.Color(0xFF313536),
+                            0.30f to androidx.compose.ui.graphics.Color(0xFF171B1C),
+                            1f to androidx.compose.ui.graphics.Color(0xFF171B1C),
                         ),
+                    )
+                    .border(
+                        0.75.dp,
+                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                            listOf(androidx.compose.ui.graphics.Color(0x4DFFFFFF), androidx.compose.ui.graphics.Color(0x14FFFFFF)),
+                        ),
+                        shape,
                     )
                     .height(size.height)
                     .padding(horizontal = 10.dp),
@@ -162,7 +168,7 @@ internal fun HeaderTitle(text: String, modifier: Modifier = Modifier) {
 internal fun HeaderCircleButton(onClick: () -> Unit, content: @Composable () -> Unit) {
     Box(
         modifier = Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape)
-            .background(androidx.compose.ui.graphics.Color(0xFF2F8FC8)).clickable(onClick = onClick),
+            .background(androidx.compose.ui.graphics.Color(0xFF343B3D)).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { content() }
 }

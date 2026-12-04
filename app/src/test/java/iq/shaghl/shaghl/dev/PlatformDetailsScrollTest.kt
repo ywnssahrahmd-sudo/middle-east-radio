@@ -14,6 +14,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import iq.shaghl.core.ui.ShaghlLanguage
@@ -101,12 +102,14 @@ class PlatformDetailsScrollTest {
 
     @Test
     fun tallCard_capped_threeCommentsVisible_onlyCommentsScroll() {
-        // Long text + 6 images — the exact shape of Younis's screenshot.
-        show(post("p1", "هذا منشور طويل للتجربة. ".repeat(60).trim() + " نهاية المنشور.", 6), 5)
+        // Long text + 9 images — Younis's "زيد المنشور 6 صور +3" case: grid 3×2, "+3".
+        show(post("p1", "هذا منشور طويل للتجربة. ".repeat(60).trim() + " نهاية المنشور.", 9), 5)
 
         // On open: card pinned…
         rule.onNodeWithText("كاتب المنشور").assertIsDisplayed()
         rule.onNodeWithText("ادعمه (12)").assertIsDisplayed()
+        // …the 3×2 grid shows 6 tiles with "+3" on the 6th…
+        rule.onNodeWithText("+3").assertIsDisplayed()
         // …and at least 3 comments visible WITHOUT any scrolling.
         rule.onNodeWithText("التعليقات (5)").assertIsDisplayed()
         rule.onNodeWithText("تعليق رقم 1").assertIsDisplayed()
@@ -128,13 +131,26 @@ class PlatformDetailsScrollTest {
 
     @Test
     fun tallCard_expandShowsEverything_collapseRestores() {
-        show(post("p1", "هذا منشور طويل للتجربة. ".repeat(60).trim() + " نهاية المنشور.", 6), 5)
+        show(post("p1", "هذا منشور طويل للتجربة. ".repeat(60).trim() + " نهاية المنشور.", 9), 5)
         rule.onNodeWithText("عرض المزيد").performClick()
         rule.waitForIdle()
+        // 4l: عرض أقل sits UNDER the full text inside the scrollable card — scroll to it.
+        rule.onNodeWithText("عرض أقل").performScrollTo()
         rule.onNodeWithText("عرض أقل").assertIsDisplayed()
         rule.onNodeWithText("عرض أقل").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("عرض المزيد").assertIsDisplayed()
+        rule.onNodeWithText("تعليق رقم 3").assertIsDisplayed()
+    }
+
+    @Test
+    fun mediaOnlyPost_noToggle_grid3x2() {
+        // 4l (Younis): عرض المزيد/أقل is TEXT-ONLY — a 9-image post with no text gets
+        // no toggle, but still shows the compact 3×2 grid with "+3".
+        show(post("p3", null, 9), 5)
+        rule.onNodeWithText("كاتب المنشور").assertIsDisplayed()
+        rule.onNodeWithText("+3").assertIsDisplayed()
+        rule.onNodeWithText("عرض المزيد").assertDoesNotExist()
         rule.onNodeWithText("تعليق رقم 3").assertIsDisplayed()
     }
 

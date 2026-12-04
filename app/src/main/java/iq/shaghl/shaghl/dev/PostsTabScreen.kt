@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -44,8 +45,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Info
@@ -446,15 +447,19 @@ internal fun PlatformFeed(
     ) { innerPadding ->
         // 4f: feed filter chips (Younis): الأحدث، الكل (default)، الأكثر دعماً، منشوراتي، محفوظاتي.
         // Client-side on the already-fetched list (no extra server round-trips).
-        var feedFilter by remember(visitKey) { mutableStateOf(PlatformFeedFilter.ALL) }
+        // 4l (Younis): newest is the DEFAULT filter.
+        var feedFilter by remember(visitKey) { mutableStateOf(PlatformFeedFilter.NEWEST) }
         Column(modifier = Modifier.padding(innerPadding)) {
         // Header, same padding as the jobs screen title (horizontal 16, vertical 10).
         // 4j: solid background so scrolled cards can never show through it.
+        // 4l (Younis): title style + vertical position IDENTICAL to the jobs tab —
+        // same plain headlineSmall (no Bold), and the row aligns to the TOP so the
+        // taller add-post button can't push the title's offset down (his video).
         Row(
             modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.Top,
         ) {
-            Text(strings.tabPlatform, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text(strings.tabPlatform, style = MaterialTheme.typography.headlineSmall)
             if (isAdmin) {
                 Spacer(Modifier.width(8.dp))
                 AdminBadge()
@@ -467,9 +472,12 @@ internal fun PlatformFeed(
                 shape = RoundedCornerShape(percent = 30),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
             ) {
-                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                // 4l (Younis): + a bit bolder and larger — Rounded.Add has the thicker
+                // stroke; 18 -> 22.dp.
+                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(22.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(PT.addPost, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                // 4l (Younis): label 5% smaller.
+                Text(PT.addPost, style = MaterialTheme.typography.labelLarge.copy(fontSize = MaterialTheme.typography.labelLarge.fontSize * 0.95f), fontWeight = FontWeight.SemiBold)
             }
         }
         Row(
@@ -561,11 +569,11 @@ internal fun PlatformFeed(
     }
 }
 
-/** 4f: platform feed filters. Label order shown to the user: الأحدث، الكل، الأكثر دعماً، منشوراتي، محفوظاتي. */
+/** 4f: platform feed filters. 4l order (Younis): الأحدث (default)، الأكثر دعماً، الكل، منشوراتي، محفوظاتي. */
 internal enum class PlatformFeedFilter(val label: () -> String) {
     NEWEST({ PT.filterNewest }),
-    ALL({ PT.filterAll }),
     MOST_SUPPORTED({ PT.filterMostSupported }),
+    ALL({ PT.filterAll }),
     MINE({ PT.filterMine }),
     SAVED({ PT.filterSaved }),
 }
@@ -704,6 +712,15 @@ private fun PostCardHead(
     // the caller caps the preview to cappedBodyLines and renders its own toggle.
     bodyExpanded: Boolean? = null,
     cappedBodyLines: Int = 4,
+    // 4l: collapsed-details media control. -1 (default) = the normal square grid;
+    // 0 = media hidden entirely (too tight — keyboard open); >0 = a compact
+    // fixed-height grid of 3 columns x rows, so the capped card never clips a tile
+    // mid-row (the device overlap Younis reported).
+    detailsMediaRows: Int = -1,
+    detailsMediaRowHeight: androidx.compose.ui.unit.Dp = 72.dp,
+    // 4l (Younis): عرض المزيد/عرض أقل applies to the TEXT ONLY — rendered under the
+    // text and only when the text is actually cut. The caller owns the expand state.
+    onToggleBody: () -> Unit = {},
 ) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             PlatformAvatar(post.authorName, post.authorAvatarUrl, 44)
@@ -755,20 +772,160 @@ private fun PostCardHead(
                     )
                 }
             } else {
-                // 4k: capped details card — the caller owns expansion; the preview is
-                // line-capped so the pinned card can stay short.
+                // 4l (Younis): عرض المزيد/عرض أقل is a TEXT-ONLY toggle — it sits under
+                // the text (never over the images) and appears only when the text is
+                // actually cut by the line cap (real truncation, not a length guess).
+                var textCut by remember(post.id) { mutableStateOf(false) }
                 Text(
                     fullBody,
                     style = MaterialTheme.typography.bodyLarge,
                     maxLines = if (bodyExpanded) Int.MAX_VALUE else cappedBodyLines,
                     overflow = TextOverflow.Ellipsis,
+                    onTextLayout = { if (!bodyExpanded) textCut = it.hasVisualOverflow },
                 )
+                if (bodyExpanded || textCut) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
+                        modifier = Modifier.padding(top = 6.dp),
+                    ) {
+                        Text(
+                            if (bodyExpanded) PT.showLess else PT.showMore,
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .clickable { onToggleBody() }
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
+                }
             }
         }
-        if (post.mediaUrls.isNotEmpty()) {
+        if (post.mediaUrls.isNotEmpty() && detailsMediaRows != 0) {
             Spacer(Modifier.height(12.dp))
-            SquareMediaGrid(mediaList = post.mediaUrls, showAll = showAllMedia, onMediaClick = onMediaClick)
+            if (detailsMediaRows > 0) {
+                DetailsMediaGrid(post.mediaUrls, detailsMediaRows, detailsMediaRowHeight, onMediaClick)
+            } else {
+                SquareMediaGrid(mediaList = post.mediaUrls, showAll = showAllMedia, onMediaClick = onMediaClick)
+            }
         }
+}
+
+/** 4l (Younis): compact media grid for the pinned details card — 3 columns x up to
+ *  2 rows ("زيد المنشور 6 صور +3" = grid 3×2, "+N" on the 6th tile, tap opens the
+ *  viewer with all media). Fixed row height so the capped card never clips mid-tile. */
+@Composable
+private fun DetailsMediaGrid(mediaList: List<String>, rows: Int, rowHeight: androidx.compose.ui.unit.Dp, onMediaClick: (Int) -> Unit) {
+    val visible = mediaList.take(rows * 3)
+    val overflow = (mediaList.size - visible.size).coerceAtLeast(0)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        visible.chunked(3).forEachIndexed { rowIndex, rowItems ->
+            Row(modifier = Modifier.fillMaxWidth().height(rowHeight), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                rowItems.forEachIndexed { colIndex, url ->
+                    val flatIndex = rowIndex * 3 + colIndex
+                    val isOverflowTile = overflow > 0 && flatIndex == visible.lastIndex
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .clickable { onMediaClick(flatIndex) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (isVideoUrl(url)) {
+                            VideoThumbnail(url = url, modifier = Modifier.fillMaxSize())
+                            Box(
+                                modifier = Modifier.size(32.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.65f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(Icons.Filled.PlayArrow, contentDescription = "فيديو", tint = Color.White, modifier = Modifier.size(22.dp))
+                            }
+                        } else {
+                            AsyncImage(
+                                model = url,
+                                contentDescription = null,
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop,
+                            )
+                        }
+                        if (isOverflowTile) {
+                            Box(
+                                modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    "+$overflow",
+                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = Color.White,
+                                )
+                            }
+                        }
+                    }
+                }
+                repeat(3 - rowItems.size) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+/** 4l: compact single-row media strip for the pinned (collapsed) details card —
+ *  first 3 tiles at a FIXED height (never clipped mid-tile), "+N" overlay on the
+ *  third, tap opens the viewer with all media. */
+@Composable
+private fun DetailsMediaStrip(mediaList: List<String>, height: androidx.compose.ui.unit.Dp, onMediaClick: (Int) -> Unit) {
+    val visible = mediaList.take(3)
+    val overflow = (mediaList.size - 3).coerceAtLeast(0)
+    Row(
+        modifier = Modifier.fillMaxWidth().height(height),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        visible.forEachIndexed { index, url ->
+            val isOverflowTile = index == visible.lastIndex && overflow > 0
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .clickable { onMediaClick(index) },
+                contentAlignment = Alignment.Center,
+            ) {
+                if (isVideoUrl(url)) {
+                    VideoThumbnail(url = url, modifier = Modifier.fillMaxSize())
+                    Box(
+                        modifier = Modifier.size(32.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.65f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Filled.PlayArrow, contentDescription = "فيديو", tint = Color.White, modifier = Modifier.size(22.dp))
+                    }
+                } else {
+                    AsyncImage(
+                        model = url,
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop,
+                    )
+                }
+                if (isOverflowTile) {
+                    Box(
+                        modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            "+$overflow",
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                            color = Color.White,
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 /** 4f: three-dots menu on a post card. Owner: edit + delete. Admin: delete.
@@ -1109,10 +1266,13 @@ internal fun PlatformDetails(
             }
         }
         BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f)) {
-            // Reserve room for the comments header + ~3 comment rows (Younis: at least
-            // 3 comments visible even on a ~720x1600 phone).
             val areaMaxHeight = maxHeight
-            val cardCap = (areaMaxHeight - 290.dp).coerceAtLeast(180.dp)
+            // 4l: the comments reserve scales with the available area. On a tall phone
+            // ~3 comment rows stay visible below the card (Younis's spec); in a small
+            // area (keyboard open) it degrades to the header + ~1 row so the card keeps
+            // a sane minimum instead of crushing into overlap (his keyboard screenshot).
+            val commentsReserve = (areaMaxHeight * 0.42f).coerceIn(130.dp, 330.dp)
+            val cardCap = (areaMaxHeight - commentsReserve).coerceAtLeast(140.dp)
             var expanded by remember(post.id) { mutableStateOf(false) }
             Column(modifier = Modifier.fillMaxSize()) {
                 Box(modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp)) {
@@ -1123,56 +1283,82 @@ internal fun PlatformDetails(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
-                            // Content region: capped when collapsed (extra content is
-                            // clipped, with the toggle pill floating at its bottom edge);
-                            // when expanded it takes nearly the whole area and scrolls
-                            // internally (Younis allowed عرض المزيد to open the full post).
-                            val contentScroll = rememberScrollState()
-                            val contentCap = if (expanded) {
-                                (areaMaxHeight - 145.dp).coerceAtLeast(200.dp)
-                            } else {
-                                (cardCap - 115.dp).coerceAtLeast(80.dp)
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(max = contentCap)
-                                    .clipToBounds(),
-                            ) {
-                                Column(
-                                    modifier = Modifier.then(if (expanded) Modifier.verticalScroll(contentScroll) else Modifier),
+                            if (expanded) {
+                                // Expanded: nearly the whole area, scrolls internally
+                                // (Younis allowed عرض المزيد to open the full post).
+                                // 4l: the عرض أقل toggle lives UNDER the full text
+                                // (inside PostCardHead), never floating over the images.
+                                val contentScroll = rememberScrollState()
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(max = (areaMaxHeight - 145.dp).coerceAtLeast(140.dp))
+                                        .clipToBounds(),
                                 ) {
-                                    PostCardHead(
-                                        post, userId, isAdmin, onEdit, onDelete, onReport,
-                                        { index -> onOpenMedia(post.mediaUrls, index) },
-                                        isDetailsMode = true,
-                                        showAllMedia = expanded,
-                                        bodyExpanded = expanded,
-                                        cappedBodyLines = 4,
-                                    )
-                                }
-                                // The expand/collapse pill is OUTSIDE the scrollable part
-                                // so it stays pinned at the region's visible bottom edge
-                                // (inside, it would sit at the bottom of the long content).
-                                val hasMore = (post.body?.length ?: 0) > 200 || post.mediaUrls.size > 3
-                                if (hasMore) {
-                                    Surface(
-                                        shape = RoundedCornerShape(50),
-                                        color = MaterialTheme.colorScheme.surface,
-                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
-                                        modifier = Modifier.align(Alignment.BottomStart).padding(2.dp),
-                                    ) {
-                                        Text(
-                                            if (expanded) PT.showLess else PT.showMore,
-                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                            color = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(50))
-                                                .clickable { expanded = !expanded }
-                                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                                    Column(modifier = Modifier.verticalScroll(contentScroll)) {
+                                        PostCardHead(
+                                            post, userId, isAdmin, onEdit, onDelete, onReport,
+                                            { index -> onOpenMedia(post.mediaUrls, index) },
+                                            isDetailsMode = true,
+                                            showAllMedia = true,
+                                            bodyExpanded = true,
+                                            onToggleBody = { expanded = false },
                                         )
                                     }
                                 }
+                            } else {
+                                // 4l collapsed: ADAPTIVE layout — everything rendered is
+                                // rendered FULLY (nothing clipped mid-line or mid-tile):
+                                // text is line-capped to the lines that fit, media is a
+                                // fixed-height strip (dropped when tight), and the pill
+                                // sits in normal flow BELOW the content, never over the
+                                // images (both device bugs Younis reported).
+                                val lineH = with(LocalDensity.current) { MaterialTheme.typography.bodyLarge.lineHeight.toDp() }
+                                val hasText = !post.body.isNullOrBlank()
+                                val hasMedia = post.mediaUrls.isNotEmpty()
+                                val headBlock = 44.dp + 12.dp
+                                val actionsBlock = 54.dp
+                                // Reserve for the under-text toggle only when the text is
+                                // long enough to plausibly be cut (the toggle itself only
+                                // renders on real truncation — PostCardHead decides).
+                                var pillBlock = if (hasText && (post.body?.length ?: 0) > 120) 40.dp else 0.dp
+                                var budget = cardCap - 32.dp - headBlock - actionsBlock - pillBlock
+                                if (hasText && budget < lineH && pillBlock > 0.dp) {
+                                    // Extreme tight (keyboard open on a short phone): drop
+                                    // the reserve rather than squeeze the text away.
+                                    pillBlock = 0.dp
+                                    budget = cardCap - 32.dp - headBlock - actionsBlock
+                                }
+                                // Media first (Younis: 3×2 grid), compact rows; text keeps
+                                // at least 2 lines when media shows, up to 4 without it.
+                                val rowsWanted = if (!hasMedia) 0 else kotlin.math.ceil(kotlin.math.min(post.mediaUrls.size, 6) / 3.0).toInt()
+                                var mediaRows = 0
+                                var mediaRowH = 0.dp
+                                if (rowsWanted > 0) {
+                                    for (r in listOf(rowsWanted, 1)) {
+                                        val gaps = 6.dp * (r - 1)
+                                        val minText = if (hasText) lineH * 2 + 12.dp else 0.dp
+                                        val h = (budget - minText - 12.dp - gaps) / r
+                                        if (h >= 48.dp) {
+                                            mediaRows = r
+                                            mediaRowH = h.coerceAtMost(60.dp)
+                                            break
+                                        }
+                                    }
+                                }
+                                val mediaBlock = if (mediaRows > 0) 12.dp + mediaRowH * mediaRows + 6.dp * (mediaRows - 1) else 0.dp
+                                val textLines = if (!hasText) 4 else ((budget - mediaBlock - 12.dp) / lineH).toInt().coerceIn(1, 4)
+                                PostCardHead(
+                                    post, userId, isAdmin, onEdit, onDelete, onReport,
+                                    { index -> onOpenMedia(post.mediaUrls, index) },
+                                    isDetailsMode = true,
+                                    showAllMedia = false,
+                                    bodyExpanded = false,
+                                    cappedBodyLines = textLines,
+                                    detailsMediaRows = mediaRows,
+                                    detailsMediaRowHeight = mediaRowH,
+                                    onToggleBody = { expanded = true },
+                                )
                             }
                             PostCardActions(post, onSupport, {}, isSaved, onToggleSave)
                         }
@@ -1418,7 +1604,9 @@ internal fun PlatformCreate(
                     style = MaterialTheme.typography.labelLarge.copy(fontSize = 17.sp),
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+                    // 4l (Younis): clearly wider-than-tall (~2:1) — on his phone the
+                    // 20dp padding read as a square. 34dp horizontal fixes the ratio.
+                    modifier = Modifier.padding(horizontal = 34.dp, vertical = 10.dp),
                 )
             }
         }

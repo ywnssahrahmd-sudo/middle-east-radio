@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -665,13 +666,13 @@ private fun PostCardActions(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 SupportActionButton(isSupported = post.likedByMe, count = post.likeCount, onClick = onSupport)
                 OutlinedButton(
                     onClick = onOpenComments,
                     shape = RoundedCornerShape(16.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                 ) {
                     Icon(ContentIcons.ChatCircle, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
@@ -680,13 +681,13 @@ private fun PostCardActions(
                 // 4f: save-post (bookmark) toggle, at the end of the action row (Younis).
                 Spacer(Modifier.weight(1f))
                 if (showReport) {
-                    TextButton(onClick = onReport, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
+                    TextButton(onClick = onReport, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp), modifier = Modifier.defaultMinSize(minWidth = 1.dp, minHeight = 1.dp)) {
                         Icon(ContentIcons.Flag, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error)
                         Spacer(Modifier.width(4.dp))
-                        Text(PT.report, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error)
+                        Text(PT.report, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error)
                     }
                 }
-                IconButton(onClick = onToggleSave, modifier = Modifier.size(36.dp)) {
+                IconButton(onClick = onToggleSave, modifier = Modifier.size(32.dp)) {
                     Icon(
                         if (isSaved) ContentIcons.BookmarkFill else ContentIcons.Bookmark,
                         contentDescription = PT.savePost,
@@ -1014,7 +1015,7 @@ private fun SupportActionButton(isSupported: Boolean, count: Int, onClick: () ->
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
         ) {
             Icon(
                 if (isSupported) ContentIcons.HeartFill else ContentIcons.Heart,
@@ -1540,7 +1541,7 @@ internal fun PlatformCreate(
                     .clip(RoundedCornerShape(8.dp))
                     .clickable(enabled = !busy) { publish() },
             ) {
-                Box(modifier = Modifier.height(26.dp).padding(horizontal = 15.dp), contentAlignment = Alignment.Center) {
+                Box(modifier = Modifier.height(34.dp).padding(horizontal = 23.dp), contentAlignment = Alignment.Center) {
                     Text(
                         PT.publish,
                         style = MaterialTheme.typography.labelLarge.copy(fontSize = 17.sp, lineHeight = 17.sp),

@@ -96,25 +96,46 @@ class MainActivity : ComponentActivity() {
                         kotlinx.coroutines.withTimeoutOrNull(4_000) { authVm.restore() }
                         authVm.markRestored()
                     }
-                    if (showSplash || !restored) {
-                        SplashScreen(stringsFor(language), darkMode)
-                    } else if (session == null) {
-                        AuthFlow(authVm, stringsFor(language))
-                    } else if (needsAccountType) {
-                        // Fresh account (email OTP verify or first Google sign-in): pick the type first.
-                        iq.shaghl.shaghl.dev.auth.AccountTypeScreen(authVm, stringsFor(language))
-                    } else {
-                        MainShell(
-                            language = language,
-                            onLanguageChange = changeLanguage,
-                            darkMode = darkMode,
-                            onDarkModeChange = { darkMode = it },
-                            accountEmail = session!!.email,
-                            sessionUserId = session!!.userId,
-                            authVm = authVm,
-                            fetchAccountName = { authVm.fetchFullName() },
-                            onSignOut = { authVm.signOut() },
-                        )
+                    // 4at: distinctive smooth switch between splash, auth and home (and back on logout) — no flash.
+                    var lastSession by remember { mutableStateOf(session) }
+                    LaunchedEffect(session) { if (session != null) lastSession = session }
+                    val rootState = when {
+                        showSplash || !restored -> 0
+                        session == null -> 1
+                        needsAccountType -> 2
+                        else -> 3
+                    }
+                    androidx.compose.animation.AnimatedContent(
+                        targetState = rootState,
+                        transitionSpec = {
+                            (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(450)) +
+                                androidx.compose.animation.scaleIn(initialScale = 0.96f, animationSpec = androidx.compose.animation.core.tween(450))) togetherWith
+                                androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(300))
+                        },
+                        label = "root-switch",
+                    ) { s ->
+                    when (s) {
+                        0 -> SplashScreen(stringsFor(language), darkMode)
+                        1 -> AuthFlow(authVm, stringsFor(language))
+                        2 -> {
+                            // Fresh account (email OTP verify or first Google sign-in): pick the type first.
+                            iq.shaghl.shaghl.dev.auth.AccountTypeScreen(authVm, stringsFor(language))
+                        }
+                        else -> {
+                            val eff = session ?: lastSession
+                            if (eff != null) MainShell(
+                                language = language,
+                                onLanguageChange = changeLanguage,
+                                darkMode = darkMode,
+                                onDarkModeChange = { darkMode = it },
+                                accountEmail = eff.email,
+                                sessionUserId = eff.userId,
+                                authVm = authVm,
+                                fetchAccountName = { authVm.fetchFullName() },
+                                onSignOut = { authVm.signOut() },
+                            )
+                        }
+                    }
                     }
                     if (fade.value > 0f) {
                         androidx.compose.foundation.layout.Box(

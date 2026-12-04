@@ -238,7 +238,7 @@ private fun MainShell(
     }
     if (applyForJob != null) {
         androidx.activity.compose.BackHandler { fadeBack.begin { applyForJob = null } }
-        Box(Modifier.fillMaxSize().then(slideFadeOutModifier(fadeBack.closing))) {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).then(smoothEnterModifier()).then(slideFadeOutModifier(fadeBack.closing))) {
         ApplyJobOverlayScreen(
             strings = strings,
             language = language,
@@ -254,7 +254,7 @@ private fun MainShell(
         return
     }
     if (editJob != null) {
-        Box(Modifier.fillMaxSize().then(slideFadeOutModifier(fadeBack.closing))) {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).then(smoothEnterModifier()).then(slideFadeOutModifier(fadeBack.closing))) {
         PostJobOverlayScreen(
             strings = strings,
             language = language,
@@ -271,7 +271,7 @@ private fun MainShell(
     }
     if (detailJob != null) {
         androidx.activity.compose.BackHandler { fadeBack.begin { detailJob = null } } // 4ar: same slide-fade as returning from a post
-        Box(Modifier.fillMaxSize().then(slideFadeOutModifier(fadeBack.closing))) {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).then(slideFadeOutModifier(fadeBack.closing))) {
         JobDetailsOverlayScreen(
             strings = strings,
             language = language,
@@ -308,7 +308,7 @@ private fun MainShell(
         androidx.activity.compose.BackHandler { fadeBack.begin { overlay = null } }
         val ovl = overlay!!
         val close = { fadeBack.begin { overlay = null } }
-        Box(Modifier.fillMaxSize().then(slideFadeOutModifier(fadeBack.closing))) {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).then(smoothEnterModifier()).then(slideFadeOutModifier(fadeBack.closing))) {
         when (ovl) {
             "settings" -> SettingsOverlayScreen(
                 strings = strings,

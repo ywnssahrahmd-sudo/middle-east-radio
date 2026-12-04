@@ -275,7 +275,7 @@ fun SettingsOverlayScreen(
             // The overlay branch skips the Scaffold, so it must take the system-bar insets itself.
             .systemBarsPadding(),
     ) {
-        OverlayHeader(strings.settings, onBack, size = HeaderSize.TAB)
+        OverlayHeader(strings.settings, onBack, size = HeaderSize.TAB, titleShift = 10.dp)
         Spacer(Modifier.height(GlassHeaderInset + 8.dp))
         Crossfade(
             targetState = settingsLoading,
@@ -314,7 +314,7 @@ fun SettingsOverlayScreen(
         }
         Spacer(Modifier.height(24.dp))
         Text(
-            strings.aboutVersion + " · 4ar",
+            strings.aboutVersion + " · 4as",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -428,7 +428,7 @@ fun SearchOverlayScreen(
             // The overlay branch skips the Scaffold, so it must take the system-bar insets itself.
             .systemBarsPadding(),
     ) {
-        OverlayHeader(strings.search, onBack)
+        OverlayHeader(strings.search, onBack, titleShift = 10.dp)
         Spacer(Modifier.height(GlassInsetInner))
         Box(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
             androidx.compose.material3.OutlinedTextField(
@@ -537,6 +537,7 @@ fun NotificationsOverlayScreen(
                     modifier = Modifier.clickable { viewModel.markAllNotificationsRead(token, refreshToken) },
                 ) }
             } else null,
+            titleShift = 10.dp,
         )
         val loading = minShimmer || (state.data == null && !state.error)
         Crossfade(targetState = loading, animationSpec = tween(SHIMMER_CONTENT_FADE_IN_MS), label = "notif-cover") { isLoading ->
@@ -622,7 +623,7 @@ fun ApplicationsOverlayScreen(
             // The overlay branch skips the Scaffold, so it must take the system-bar insets itself.
             .systemBarsPadding(),
     ) {
-        OverlayHeader(strings.myApplications, onBack)
+        OverlayHeader(strings.myApplications, onBack, titleShift = 10.dp)
         val loading = minShimmer || (state.data == null && !state.error)
         Crossfade(targetState = loading, animationSpec = tween(SHIMMER_CONTENT_FADE_IN_MS), label = "apps-cover") { isLoading ->
             when {

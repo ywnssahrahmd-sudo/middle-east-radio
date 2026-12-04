@@ -312,7 +312,7 @@ fun PostsTabScreen(
                     )
                 }
             }
-            PlatformRoute.Create -> PlatformCreate(
+            PlatformRoute.Create -> Box(Modifier.fillMaxSize().then(smoothEnterModifier())) { PlatformCreate(
                 viewModel = viewModel,
                 userId = userId,
                 token = token,
@@ -321,13 +321,13 @@ fun PostsTabScreen(
                 remaining = remaining,
                 feedback = feedback,
                 snackbar = snackbar,
-                onClose = { route = PlatformRoute.Feed },
+                onClose = { routeFade.begin(280L) { route = PlatformRoute.Feed } },
                 onPublished = {
                     feedback.playPublished()
                     show(PT.published)
-                    route = PlatformRoute.Feed
+                    routeFade.begin(280L) { route = PlatformRoute.Feed }
                 },
-            )
+            ) }
         }
 
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))

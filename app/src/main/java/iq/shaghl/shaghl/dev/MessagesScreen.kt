@@ -585,7 +585,7 @@ internal fun ConversationsScreen(modifier: Modifier = Modifier, onOpen: (Convers
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 if (!MessagesStore.listLoaded && MessagesStore.error == null) {
                     // 4ai: shimmer inside the messages page, 0.3s sweep.
-                    ShimmerListCover(runKey = 1, containerColor = MaterialTheme.colorScheme.background, sweepMs = 300)
+                    ShimmerListCover(runKey = 1, containerColor = MaterialTheme.colorScheme.background) // 4as: default 0.6s sweep like the other tabs
                 } else if (!MessagesStore.listLoaded) {
                     Text(MessagesStore.error ?: "", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                 } else Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -663,15 +663,15 @@ internal fun ConversationsScreen(modifier: Modifier = Modifier, onOpen: (Convers
 @Composable
 private fun SearchField(value: String, onChange: (String) -> Unit) {
     Row(
-        modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(40.dp)
+        modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(48.dp) /* 4as: +20% (40 -> 48dp) */
             .clip(RoundedCornerShape(20.dp)).background(Brand) // 4an: brand blue #0880BF (his "ازرق الهوية")
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Filled.Search, null, modifier = Modifier.size(20.dp), tint = Color.White)
+        Icon(Icons.Filled.Search, null, modifier = Modifier.size(24.dp), tint = Color.White)
         Spacer(Modifier.width(8.dp))
         Box(Modifier.weight(1f)) {
-            if (value.isEmpty()) Text(MT.search, color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodyMedium)
+            if (value.isEmpty()) Text(MT.search, color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 16.8.sp))
             // 4ar: drop the keyboard's composing-text underline by never showing a composition range.
             var tfv by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(value)) }
             if (tfv.text != value) tfv = androidx.compose.ui.text.input.TextFieldValue(value, androidx.compose.ui.text.TextRange(value.length))
@@ -679,7 +679,7 @@ private fun SearchField(value: String, onChange: (String) -> Unit) {
                 value = tfv,
                 onValueChange = { tfv = it.copy(composition = null); onChange(it.text) },
                 singleLine = true,
-                textStyle = MaterialTheme.typography.bodyMedium.copy(color = Color.White),
+                textStyle = MaterialTheme.typography.bodyMedium.copy(color = Color.White, fontSize = 16.8.sp),
                 modifier = Modifier.fillMaxWidth(),
             )
         }

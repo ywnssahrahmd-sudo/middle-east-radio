@@ -375,4 +375,13 @@ class DesignScreenshotTest {
             }
         }
     }
+
+    @Test
+    fun splash_4as() {
+        captureRoboImage("app/build/outputs/roborazzi/splash_4as.png") {
+            ShaghlTheme(ShaghlLanguage.Arabic, darkTheme = false) {
+                SplashScreen(stringsFor(ShaghlLanguage.Arabic), false)
+            }
+        }
+    }
 }

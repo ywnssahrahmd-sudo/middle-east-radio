@@ -66,13 +66,13 @@ fun shimmerBrush(progress: Float, sweepWidthPx: Float): Brush {
 
 /** Runs the single 0.6s sweep once when [runKey] changes, then holds the end. */
 @Composable
-fun rememberOneShotShimmer(runKey: Any = Unit): Float {
+fun rememberOneShotShimmer(runKey: Any = Unit, sweepMs: Int = SHIMMER_SWEEP_MS): Float {
     val progress = remember(runKey) { Animatable(0f) }
     LaunchedEffect(runKey) {
         progress.snapTo(0f)
         progress.animateTo(
             targetValue = 1f,
-            animationSpec = tween(durationMillis = SHIMMER_SWEEP_MS, easing = LinearEasing),
+            animationSpec = tween(durationMillis = sweepMs, easing = LinearEasing),
         )
     }
     return progress.value
@@ -125,8 +125,8 @@ fun SkeletonCardRow(progress: Float, modifier: Modifier = Modifier) {
  * with skeleton rows sweeping once. Starts below the toolbar.
  */
 @Composable
-fun ShimmerListCover(runKey: Any = Unit, rows: Int = 7, modifier: Modifier = Modifier, containerColor: Color? = null) {
-    val progress = rememberOneShotShimmer(runKey)
+fun ShimmerListCover(runKey: Any = Unit, rows: Int = 7, modifier: Modifier = Modifier, containerColor: Color? = null, sweepMs: Int = SHIMMER_SWEEP_MS) {
+    val progress = rememberOneShotShimmer(runKey, sweepMs)
     Column(
         modifier = modifier
             .fillMaxSize()

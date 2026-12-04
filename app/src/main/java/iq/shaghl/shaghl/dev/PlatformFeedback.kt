@@ -35,6 +35,7 @@ class PlatformFeedback(context: Context) {
     private var idSupport = 0
     private var idComment = 0
     private var idPublish = 0
+    private var idSend = 0
     private var loaded = false
 
     private var toneGenerator: ToneGenerator? = null
@@ -63,6 +64,7 @@ class PlatformFeedback(context: Context) {
             idSupport = sp.load(appContext, R.raw.snd_support, 1)
             idComment = sp.load(appContext, R.raw.snd_comment, 1)
             idPublish = sp.load(appContext, R.raw.snd_publish, 1)
+            idSend = sp.load(appContext, R.raw.snd_send, 1)
         }
         soundPool = sp
         return sp
@@ -89,6 +91,7 @@ class PlatformFeedback(context: Context) {
             val id = when (rawId) {
                 R.raw.snd_support -> idSupport
                 R.raw.snd_comment -> idComment
+                R.raw.snd_send -> idSend
                 else -> idPublish
             }
             if (id == 0) return
@@ -111,6 +114,11 @@ class PlatformFeedback(context: Context) {
     /** Post published successfully: sound only. */
     fun playPublished() {
         playSound(R.raw.snd_publish)
+    }
+
+    /** 4ai (Younis asked for a Messenger-like send sound): royalty-free whoosh, bundled. */
+    fun playSend() {
+        playSound(R.raw.snd_send)
     }
 
     private fun vibrateLight() {

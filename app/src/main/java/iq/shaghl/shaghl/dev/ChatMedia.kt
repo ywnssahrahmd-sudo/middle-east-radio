@@ -18,7 +18,8 @@ import java.io.File
 /** 4w: helpers for image and voice-note messages (bucket chat-media, 5 MB cap). */
 object ChatMediaUtil {
     const val MAX_BYTES = 5L * 1024 * 1024
-    const val MAX_VOICE_MS = 600_000
+    // 4ai: voice notes capped at one minute.
+    const val MAX_VOICE_MS = 60_000
 
     /** Decode the picked image, scale the long side to <= 1600 px and write a JPEG under 5 MB. */
     fun compressImage(ctx: Context, uri: Uri, out: File): Boolean = try {

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -398,6 +399,8 @@ fun JobsTabScreen(
                                 )
                     }
                     Column(modifier = Modifier.fillMaxSize()) {
+                        // 4ai: spacing between the titles and the search bar.
+                        Spacer(Modifier.height(10.dp))
                         OutlinedTextField(
                             value = query,
                             onValueChange = { query = it },
@@ -425,7 +428,7 @@ fun JobsTabScreen(
                                 unfocusedBorderColor = Color.Transparent,
                                 focusedBorderColor = Color.Transparent,
                             ),
-                            modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth(0.9f).height(50.dp).align(Alignment.CenterHorizontally),
+                            modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth(0.9f).heightIn(min = 50.dp).align(Alignment.CenterHorizontally),
                         )
                         Spacer(Modifier.height(10.dp))
                         LazyRow(

@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -170,8 +171,11 @@ internal fun HeaderCircleButton(onClick: () -> Unit, content: @Composable () -> 
 @Composable
 internal fun OverlayHeader(title: String, onBack: () -> Unit, trailing: (@Composable () -> Unit)? = null, size: HeaderSize = HeaderSize.INNER) {
     GradientHeader(size = size, maskColor = MaterialTheme.colorScheme.surface) {
-        HeaderCircleButton(onBack) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(28.dp))
+        // 4ai: back arrow moved 10dp toward the (right) edge.
+        Box(Modifier.offset(x = 10.dp)) {
+            HeaderCircleButton(onBack) {
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(28.dp))
+            }
         }
         Spacer(Modifier.width(14.dp))
         HeaderTitle(title, Modifier.weight(1f), )

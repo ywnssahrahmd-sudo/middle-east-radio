@@ -650,10 +650,24 @@ private fun PostCardActions(
                     onClick = onOpenComments,
                     icon = ContentIcons.ChatCircle,
                     label = "تعليقات",
-                    count = post.commentCount,
                     tint = MaterialTheme.colorScheme.primary,
                     contentDescription = null,
+                    iconSize = 26.dp,
                 )
+                // 4ai: both counters moved to the left, beside the comments icon.
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "(${post.likeCount})",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        "(${post.commentCount})",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
                 Spacer(Modifier.weight(1f))
                 if (showReport) {
                     FloatChip(onClick = onReport, padH = 11.dp) {
@@ -969,29 +983,29 @@ private fun SupportActionButton(isSupported: Boolean, count: Int, onClick: () ->
     // Un-supporting is instant (no fading shade).
     // 4w (Younis picked mockup 5, floating chips): white pill with a soft shadow. Idle = blue
     // outline heart, liked = filled red heart. Un-supporting stays instant.
-    val tint = if (isSupported) Color(0xFFE0245E) else MaterialTheme.colorScheme.primary
+    // 4ai (Younis): a supported post fills heart + label + count with the identity blue, not red.
+    val tint = MaterialTheme.colorScheme.primary
+    // 4ai: heart and comment icon balanced at 26dp (both ~20% smaller); no count under the label.
     StackedActionChip(
         onClick = onClick,
         icon = if (isSupported) ContentIcons.HeartFill else ContentIcons.Heart,
         label = PT.supportIt,
-        count = count,
         tint = tint,
         contentDescription = PT.supportIt,
-        iconSize = 36.4.dp, // 4ah: heart 30% bigger (28dp x 1.3)
+        iconSize = 26.dp,
     )
 }
 
-/** 4ah (Younis, mockup 9 without its underline): flat action item — no chip, no tab line.
- *  Icon on top, its label under it, the count in parentheses under the label. */
+/** 4ai (Younis): flat action item — icon on top, its label under it. Counters moved out
+ *  of the items: they sit beside the comments icon (see PostCardActions). */
 @Composable
 private fun StackedActionChip(
     onClick: () -> Unit,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
-    count: Int,
     tint: Color,
     contentDescription: String?,
-    iconSize: androidx.compose.ui.unit.Dp = 28.dp,
+    iconSize: androidx.compose.ui.unit.Dp = 26.dp,
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1008,7 +1022,6 @@ private fun StackedActionChip(
         Icon(icon, contentDescription = contentDescription, modifier = Modifier.size(iconSize), tint = tint)
         Spacer(Modifier.height(2.dp))
         Text(label, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = tint)
-        Text("($count)", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = tint)
     }
 }
 

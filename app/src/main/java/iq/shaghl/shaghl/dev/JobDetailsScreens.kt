@@ -88,7 +88,7 @@ fun JobDetailsOverlayScreen(
                 .padding(horizontal = 16.dp),
         ) {
             Spacer(Modifier.height(GlassInsetInner))
-            PosterName(job.posterName)
+            // 4ai: publisher name removed from the jobs section completely.
             Row(verticalAlignment = Alignment.CenterVertically) {
                 JobSquare(job, size = 64.dp)
                 Spacer(Modifier.width(14.dp))

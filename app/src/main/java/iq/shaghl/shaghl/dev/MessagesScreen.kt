@@ -34,6 +34,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import iq.shaghl.core.ui.ShimmerListCover
+import androidx.compose.ui.draw.scale
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -47,6 +49,7 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -69,6 +72,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
@@ -483,6 +487,12 @@ object MessagesStore : iq.shaghl.shaghl.dev.data.RealtimeListener {
 }
 
 private val Brand = Color(0xFF0880BF)
+// 4ai: my bubble = identity blue lightened 50%; text on it = dark navy.
+private val BrandLight = Color(0xFF84BFDF)
+private val MyBubbleFg = Color(0xFF0B3950)
+
+/** 4ai: darken a color toward black by fraction f (0..1). */
+private fun Color.darkenedBy(f: Float) = Color(red * (1f - f), green * (1f - f), blue * (1f - f), alpha)
 private val OnlineGreen = Color(0xFF31A24C)
 
 private fun timeText(ms: Long): String = PlatformRules.formatBaghdadTime(ms)
@@ -550,7 +560,8 @@ internal fun ConversationsScreen(modifier: Modifier = Modifier, onOpen: (Convers
         if (all.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 if (!MessagesStore.listLoaded && MessagesStore.error == null) {
-                    androidx.compose.material3.CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 3.dp)
+                    // 4ai: shimmer inside the messages page, 0.3s sweep.
+                    ShimmerListCover(runKey = 1, containerColor = MaterialTheme.colorScheme.background, sweepMs = 300)
                 } else if (!MessagesStore.listLoaded) {
                     Text(MessagesStore.error ?: "", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                 } else Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -592,7 +603,7 @@ internal fun ConversationsScreen(modifier: Modifier = Modifier, onOpen: (Convers
 private fun SearchField(value: String, onChange: (String) -> Unit) {
     Row(
         modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(40.dp)
-            .clip(RoundedCornerShape(20.dp)).background(Color(0xFF1B80C4))
+            .clip(RoundedCornerShape(20.dp)).background(Color(0xFF8DC0E1))
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -674,6 +685,7 @@ internal fun ChatScreen(conv: Conversation, modifier: Modifier = Modifier, onBac
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val uiScope = androidx.compose.runtime.rememberCoroutineScope()
     val recorder = remember { VoiceRecorder(ctx) }
+    val feedback = remember { PlatformFeedback(ctx) }
     var recording by remember { mutableStateOf(false) }
     var recordMs by remember { mutableStateOf(0L) }
     var cancelHint by remember { mutableStateOf(false) }
@@ -740,6 +752,8 @@ internal fun ChatScreen(conv: Conversation, modifier: Modifier = Modifier, onBac
                     m, conv, joinedTop, joinedBottom, showTime = !joinedBottom,
                     onLongPress = { selected = m },
                     onRetry = { MessagesStore.retry(conv, m) },
+                    // 4ai: only a just-sent message (younger than 3s) plays the 0.5s appear.
+                    modifier = if (System.currentTimeMillis() - m.time < 3_000) sendAppearModifier() else Modifier,
                 )
             }
             if (conv.typing) item(key = "typing") { TypingBubble() }
@@ -753,6 +767,7 @@ internal fun ChatScreen(conv: Conversation, modifier: Modifier = Modifier, onBac
                 onSend = {
                     if (draft.isNotBlank()) {
                         MessagesStore.send(conv, draft, replyTo)
+                        feedback.playSend()
                         draft = ""; replyTo = null
                     }
                 },
@@ -792,7 +807,7 @@ internal fun ChatScreen(conv: Conversation, modifier: Modifier = Modifier, onBac
 @Composable
 private fun ChatTopBar(conv: Conversation, onBack: () -> Unit) {
     GradientHeader(size = HeaderSize.CHAT) {
-        androidx.compose.material3.IconButton(onClick = onBack) {
+        androidx.compose.material3.IconButton(onClick = onBack, modifier = Modifier.offset(x = 10.dp)) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
         }
         MsgAvatar(conv.name, 40, online = conv.online, dotSize = 13, avatarUrl = conv.avatarUrl)
@@ -817,7 +832,8 @@ private fun ChatTopBar(conv: Conversation, onBack: () -> Unit) {
 @Composable
 private fun DaySeparator(ms: Long) {
     Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
-        Text(dayLabel(ms), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(dayLabel(ms), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 12.dp, vertical = 4.dp))
     }
 }
 
@@ -842,6 +858,17 @@ private fun JobCardInChat(j: JobCardInfo) {
     }
 }
 
+/** 4ai: slow the send motion — a freshly sent message fades and slides in over 0.5s. */
+@Composable
+private fun sendAppearModifier(): Modifier {
+    val a = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(Unit) { a.animateTo(1f, tween(500)) }
+    return Modifier.graphicsLayer {
+        alpha = a.value
+        translationY = (1f - a.value) * 24f
+    }
+}
+
 @Composable
 private fun Bubble(
     m: ChatMessage,
@@ -851,6 +878,7 @@ private fun Bubble(
     showTime: Boolean,
     onLongPress: () -> Unit,
     onRetry: () -> Unit = {},
+    modifier: Modifier = Modifier,
 ) {
     val big = 20.dp
     val small = 5.dp
@@ -860,11 +888,11 @@ private fun Bubble(
     } else {
         RoundedCornerShape(topStart = if (joinedTop) small else big, topEnd = big, bottomEnd = big, bottomStart = if (joinedBottom) small else big)
     }
-    val bg = if (m.deleted) Color.Transparent else if (m.mine) Brand else MaterialTheme.colorScheme.surfaceContainerHigh
-    val fg = if (m.mine) Color.White else MaterialTheme.colorScheme.onSurface
+    val bg = if (m.deleted) Color.Transparent else if (m.mine) BrandLight else MaterialTheme.colorScheme.surfaceContainerHigh
+    val fg = if (m.mine) MyBubbleFg else MaterialTheme.colorScheme.onSurface
     val quoted = m.replyToId?.let { id -> conv.messages.firstOrNull { it.id == id } }
     Column(
-        modifier = Modifier.fillMaxWidth().padding(top = if (joinedTop) 2.dp else 8.dp),
+        modifier = modifier.fillMaxWidth().padding(top = if (joinedTop) 2.dp else 8.dp),
         horizontalAlignment = if (m.mine) Alignment.End else Alignment.Start,
     ) {
         Box {
@@ -990,9 +1018,14 @@ private fun AudioBody(m: ChatMessage, fg: Color) {
 
 /** Hold to record, release to send, swipe sideways to cancel. onStart returns false when it could not start. */
 @Composable
-private fun MicHold(onStart: () -> Boolean, onFinish: (Boolean) -> Unit, onCancelHint: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+private fun MicHold(onStart: () -> Boolean, onFinish: (Boolean) -> Unit, onCancelHint: (Boolean) -> Unit, modifier: Modifier = Modifier, active: Boolean = false) {
     Box(
-        modifier = modifier.size(40.dp).pointerInput(Unit) {
+        modifier = modifier.size(40.dp)
+            // 4ai: while recording the mic is a bigger solid red disc — clearly pressed.
+            .scale(if (active) 1.15f else 1f)
+            .clip(CircleShape)
+            .background(if (active) Color(0xFFE53935) else Color.Transparent)
+            .pointerInput(Unit) {
             while (true) { awaitPointerEventScope {
                 awaitFirstDown()
                 if (!onStart()) { waitForUpOrCancellation(); return@awaitPointerEventScope }
@@ -1011,7 +1044,7 @@ private fun MicHold(onStart: () -> Boolean, onFinish: (Boolean) -> Unit, onCance
             } }
         },
         contentAlignment = Alignment.Center,
-    ) { MicIcon(Brand, Modifier.fillMaxSize()) }
+    ) { MicIcon(if (active) Color.White else Brand, Modifier.fillMaxSize(if (active) 0.8f else 1f)) }
 }
 
 /** Sent = one grey tick, delivered = two grey ticks, seen = two blue ticks. */
@@ -1079,19 +1112,20 @@ private fun InputBar(
         }
         if (recording) Row(
             modifier = Modifier.weight(1f).heightIn(min = 40.dp).clip(RoundedCornerShape(22.dp))
-                .background(if (cancelHint) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerHigh)
+                .background(if (cancelHint) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerHigh.darkenedBy(0.3f))
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
         ) {
             Box(Modifier.size(10.dp).clip(CircleShape).background(Color(0xFFE53935)))
             Spacer(Modifier.width(8.dp))
             Text(durText(recordMs), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.width(14.dp))
             Text(if (cancelHint) "أفلت للإلغاء" else "اسحب للإلغاء", style = MaterialTheme.typography.labelMedium,
                 color = if (cancelHint) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
         } else Box(
             modifier = Modifier.weight(1f).heightIn(min = 40.dp).clip(RoundedCornerShape(22.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh.darkenedBy(0.3f))
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
@@ -1110,10 +1144,11 @@ private fun InputBar(
                 modifier = Modifier.size(40.dp).clip(CircleShape).background(Brand).clickable(onClick = onSend),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(ContentIcons.PaperPlane, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp).rotate(-45f))
+                // 4ai: small up arrow send icon (the rotated plane read as an HTML glyph).
+                Icon(Icons.Filled.KeyboardArrowUp, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
             }
         } else {
-            MicHold(onMicStart, onMicFinish, onCancelHint)
+            MicHold(onMicStart, onMicFinish, onCancelHint, active = recording)
         }
     }
 }

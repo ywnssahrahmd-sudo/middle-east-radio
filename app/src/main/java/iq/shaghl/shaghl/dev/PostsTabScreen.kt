@@ -11,6 +11,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -75,6 +77,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -407,6 +411,16 @@ internal fun PlatformFeed(
                     }
                 },
                 actions = {
+                    // 4g: "add post" is a medium blue rounded-square + at the header's left
+                    // (Younis); the floating نشر pill at the bottom was removed.
+                    Button(
+                        onClick = onCreate,
+                        shape = RoundedCornerShape(percent = 10),
+                        contentPadding = PaddingValues(0.dp),
+                        modifier = Modifier.padding(end = 8.dp).size(40.dp),
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = PT.newPost, modifier = Modifier.size(24.dp))
+                    }
                     if (showRemaining) {
                         Surface(
                             shape = CircleShape,
@@ -423,11 +437,6 @@ internal fun PlatformFeed(
                     }
                 },
             )
-        },
-        floatingActionButton = {
-            if (!state.data.isNullOrEmpty()) {
-                Button(onClick = onCreate, shape = ShaghlButtonShape) { Text(PT.publish, fontWeight = FontWeight.SemiBold) }
-            }
         },
     ) { innerPadding ->
         // 4f: feed filter chips (Younis): الأحدث، الكل (default)، الأكثر دعماً، منشوراتي، محفوظاتي.
@@ -906,25 +915,28 @@ internal fun PlatformDetails(
                         enabled = true,
                         modifier = Modifier.size(48.dp),
                     ) {
-                        // 4f: platform globe with the plus CENTERED inside it (Younis).
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(ShaghlIcons.Platform, contentDescription = PT.sendComment, modifier = Modifier.size(22.dp))
-                            Icon(
-                                Icons.Default.Add,
-                                contentDescription = null,
-                                modifier = Modifier
-                                    .size(12.dp)
-                                    .background(MaterialTheme.colorScheme.primary, CircleShape),
-                            )
-                        }
+                        // 4g: paper plane pointing UP inside the blue circle (Younis);
+                        // the globe + plus overlay was removed.
+                        Icon(
+                            ContentIcons.PaperPlane,
+                            contentDescription = PT.sendComment,
+                            modifier = Modifier.size(20.dp).rotate(-45f),
+                        )
                     }
                 }
             }
         },
     ) { innerPadding ->
-        // 4f: the post card is PINNED at the top; only the comments list scrolls.
-        Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-            Box(modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp)) {
+        // 4g (Younis, replaces the 4f pinned card): ONE scrolling column — the post card
+        // scrolls UP and out of view together with the comments, so the comments get the
+        // full screen while scrolling, and the card comes back at the top. The comment bar
+        // stays fixed at the bottom (bottomBar above).
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(innerPadding),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item(key = "post_card") {
                 PostCard(
                     post = post,
                     viewerId = userId,
@@ -941,16 +953,12 @@ internal fun PlatformDetails(
                     onToggleSave = onToggleSave,
                 )
             }
-            Text(
-                "${PT.commentsTitle} (${post.commentCount})",
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp),
-            )
-            LazyColumn(
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
+            item(key = "comments_header") {
+                Text(
+                    "${PT.commentsTitle} (${post.commentCount})",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                )
+            }
             val comments = commentsState.data
             when {
                 comments == null && !commentsState.error -> item(key = "comments_loading") {
@@ -983,7 +991,6 @@ internal fun PlatformDetails(
                         },
                     )
                 }
-            }
             }
         }
     }
@@ -1188,35 +1195,30 @@ internal fun PlatformCreate(
                         Icon(Icons.Default.Close, contentDescription = PT.close)
                     }
                 },
+                actions = {
+                    // 4g: publish is a transparent outlined rectangle in the header (left of the
+                    // title, opposite the X) that turns solid/dark once there is content
+                    // (Younis). publish() itself validates empties, limits and banned words.
+                    val hasContent = postText.isNotBlank() || selected.isNotEmpty()
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (hasContent) MaterialTheme.colorScheme.primary else Color.Transparent,
+                        border = BorderStroke(1.dp, if (hasContent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
+                        modifier = Modifier
+                            .padding(end = 12.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(enabled = !busy) { publish() },
+                    ) {
+                        Text(
+                            PT.publish,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (hasContent) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp),
+                        )
+                    }
+                },
             )
-        },
-        bottomBar = {
-            // 4f: publish is a medium square "+" button (10% rounded corners), low at the
-            // bottom of the composer within reach (Younis). Rides the keyboard like the
-            // details comment bar (ime minus system nav; the app bottom bar hides on ime).
-            val composerDensity = LocalDensity.current
-            val imeBottom = WindowInsets.ime.getBottom(composerDensity)
-            val navBottom = WindowInsets.navigationBars.getBottom(composerDensity)
-            val composerLift = with(composerDensity) { (imeBottom - navBottom).coerceAtLeast(0).toDp() }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = composerLift)
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.End,
-            ) {
-                Button(
-                    onClick = ::publish,
-                    // 4f: always blue/active (Younis); publish() itself validates empties, the
-                    // daily limit and banned words and shows the reason instead.
-                    enabled = !busy,
-                    shape = RoundedCornerShape(percent = 10),
-                    contentPadding = PaddingValues(0.dp),
-                    modifier = Modifier.size(56.dp),
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = PT.publish, modifier = Modifier.size(28.dp))
-                }
-            }
         },
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {

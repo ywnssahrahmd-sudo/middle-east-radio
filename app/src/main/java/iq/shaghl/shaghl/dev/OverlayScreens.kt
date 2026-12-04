@@ -1,5 +1,6 @@
 package iq.shaghl.shaghl.dev
 
+import iq.shaghl.shaghl.dev.R
 import androidx.compose.ui.unit.sp
 import dev.chrisbanes.haze.hazeSource
 import androidx.compose.ui.zIndex
@@ -86,8 +87,17 @@ val GlassInsetChat = 74.dp
 val GlassInsetInner = 60.dp
 /** 4ab header sizes: Home tall (66), main tabs one shared size (50), Chat its own (58), pushed inner screens their own (44). */
 internal enum class HeaderSize(val height: androidx.compose.ui.unit.Dp, val titleSp: Float) {
-    HOME(66.dp, 25f), TAB(50.dp, 21f), CHAT(58.dp, 20f), INNER(44.dp, 19f)
+    HOME(66.dp, 29f), TAB(50.dp, 25f), CHAT(58.dp, 24f), INNER(44.dp, 23f)
 }
+/** 4ae: Noto Kufi Arabic (SIL OFL, bundled in res/font, variable weight) for header titles only. */
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+internal val HeaderKufi = androidx.compose.ui.text.font.FontFamily(
+    androidx.compose.ui.text.font.Font(
+        R.font.noto_kufi_arabic,
+        weight = androidx.compose.ui.text.font.FontWeight.Bold,
+        variationSettings = androidx.compose.ui.text.font.FontVariation.Settings(androidx.compose.ui.text.font.FontVariation.weight(700)),
+    ),
+)
 internal val LocalHeaderSize = androidx.compose.runtime.compositionLocalOf { HeaderSize.TAB }
 
 /** 4aa: glass header #16 (gradient rim). About 20-40% tinted translucent layers, no blur dependency.
@@ -117,21 +127,16 @@ internal fun GradientHeader(
         ) {
             Row(
                 modifier = modifier.fillMaxWidth()
-                    .shadow(14.dp, shape, ambientColor = androidx.compose.ui.graphics.Color.Black, spotColor = androidx.compose.ui.graphics.Color.Black)
+                    .shadow(10.dp, shape, ambientColor = blue, spotColor = blue)
                     .clip(shape)
                     .background(
-                        androidx.compose.ui.graphics.Brush.horizontalGradient(
-                            0f to androidx.compose.ui.graphics.Color(0xFF0F1213),
-                            0.45f to androidx.compose.ui.graphics.Color(0xFF14354D),
-                            1f to androidx.compose.ui.graphics.Color(0xFF0880BF),
+                        androidx.compose.ui.graphics.Brush.linearGradient(
+                            listOf(
+                                androidx.compose.ui.graphics.Color(0xFF05547D),
+                                androidx.compose.ui.graphics.Color(0xFF0670AA),
+                                androidx.compose.ui.graphics.Color(0xFF1F86C2),
+                            ),
                         ),
-                    )
-                    .border(
-                        0.75.dp,
-                        androidx.compose.ui.graphics.Brush.verticalGradient(
-                            listOf(androidx.compose.ui.graphics.Color(0x4DFFFFFF), androidx.compose.ui.graphics.Color(0x14FFFFFF)),
-                        ),
-                        shape,
                     )
                     .height(size.height)
                     .padding(horizontal = 10.dp),
@@ -149,6 +154,7 @@ internal fun HeaderTitle(text: String, modifier: Modifier = Modifier) {
         text,
         style = MaterialTheme.typography.titleLarge.copy(
             fontSize = hs.titleSp.sp,
+            fontFamily = if (hs == HeaderSize.TAB) HeaderKufi else MaterialTheme.typography.titleLarge.fontFamily,
             shadow = androidx.compose.ui.graphics.Shadow(
                 color = androidx.compose.ui.graphics.Color(0x8800284F),
                 offset = androidx.compose.ui.geometry.Offset(0f, 2f),
@@ -157,7 +163,7 @@ internal fun HeaderTitle(text: String, modifier: Modifier = Modifier) {
         ),
         fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
         color = androidx.compose.ui.graphics.Color.White,
-        textAlign = TextAlign.Center,
+        textAlign = TextAlign.Start,
         modifier = modifier,
     )
 }
@@ -167,7 +173,7 @@ internal fun HeaderTitle(text: String, modifier: Modifier = Modifier) {
 internal fun HeaderCircleButton(onClick: () -> Unit, content: @Composable () -> Unit) {
     Box(
         modifier = Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape)
-            .background(androidx.compose.ui.graphics.Color(0xFF24648C)).clickable(onClick = onClick),
+            .background(androidx.compose.ui.graphics.Color(0xFF2F8FC8)).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { content() }
 }

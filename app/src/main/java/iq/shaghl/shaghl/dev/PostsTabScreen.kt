@@ -468,7 +468,6 @@ internal fun PlatformFeed(
         // same plain headlineSmall (no Bold), and the row aligns to the TOP so the
         // taller add-post button can't push the title's offset down (his video).
         GradientHeader {
-            Spacer(Modifier.weight(1f))
             HeaderTitle(strings.tabPlatform, Modifier.padding(vertical = 6.dp))
             if (isAdmin) {
                 Spacer(Modifier.width(8.dp))
@@ -477,17 +476,7 @@ internal fun PlatformFeed(
             Spacer(Modifier.weight(1f))
         }
         Spacer(Modifier.height(GlassHeaderInset))
-        // 4ad: same chips and row as the Jobs tab (SelectableChip, LazyRow, 16dp padding, 8dp gap); Platform keeps its own options.
-        Spacer(Modifier.height(4.dp))
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            items(PlatformFeedFilter.entries.toList()) { f ->
-                SelectableChip(f.label(), feedFilter == f) { feedFilter = f }
-            }
-        }
-        Spacer(Modifier.height(6.dp))
+        PlatformFilterRow(feedFilter) { feedFilter = it }
         Crossfade(
             targetState = loading,
             animationSpec = tween(durationMillis = SHIMMER_CONTENT_FADE_IN_MS),
@@ -1837,4 +1826,20 @@ private fun PlatformAvatar(name: String?, avatarUrl: String?, sizeDp: Int) {
             )
         }
     }
+}
+
+
+/** 4ae: Platform filter row, same chips as the Jobs tab (SelectableChip: outline + check mark when selected). */
+@Composable
+internal fun PlatformFilterRow(selected: PlatformFeedFilter, onSelect: (PlatformFeedFilter) -> Unit) {
+    Spacer(Modifier.height(4.dp))
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(PlatformFeedFilter.entries.toList()) { f ->
+            SelectableChip(f.label(), selected == f) { onSelect(f) }
+        }
+    }
+    Spacer(Modifier.height(6.dp))
 }

@@ -233,4 +233,20 @@ class DesignScreenshotTest {
             }
         }
     }
+
+    @Test
+    fun platform_filters_4ae() {
+        captureRoboImage("app/build/outputs/roborazzi/platform_filters_4ae.png") {
+            ShaghlTheme(ShaghlLanguage.Arabic, darkTheme = false) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    androidx.compose.foundation.layout.Column {
+                        GradientHeader { HeaderTitle("المنصة", Modifier.weight(1f)) }
+                        androidx.compose.foundation.layout.Spacer(Modifier.padding(top = GlassHeaderInset))
+                        val sel = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(PlatformFeedFilter.MOST_SUPPORTED) }
+                        PlatformFilterRow(sel.value) { sel.value = it }
+                    }
+                }
+            }
+        }
+    }
 }

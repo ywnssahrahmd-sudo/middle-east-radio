@@ -136,21 +136,20 @@ private fun HomeTopBar(
     onOpenSettings: () -> Unit,
 ) {
     GradientHeader(size = HeaderSize.HOME) {
-        // Start side (right in RTL): requests (paper plane) first, then notifications.
-        // Requests uses the filled Cupertino plane so it reads as the distinctive action.
+        // 4ae: title on the start side (right in RTL); all four actions grouped at the end (left).
+        HeaderTitle(title, Modifier.weight(1f))
         Icon(ShaghlIcons.RequestsPlane, contentDescription = null,
             tint = Color.White,
             modifier = Modifier.size(26.6.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenRequests))
-        Spacer(Modifier.width(18.dp))
+        Spacer(Modifier.width(14.dp))
         Icon(ShaghlIcons.BellPh, contentDescription = null,
             tint = Color.White,
             modifier = Modifier.size(26.6.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenNotifications))
-        HeaderTitle(title, Modifier.weight(1f))
-        // End side (left in RTL): search + settings.
+        Spacer(Modifier.width(14.dp))
         Icon(ShaghlIcons.SearchPh, contentDescription = null,
             tint = Color.White,
             modifier = Modifier.size(26.6.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenSearch))
-        Spacer(Modifier.width(18.dp))
+        Spacer(Modifier.width(14.dp))
         Icon(ShaghlIcons.GearPh, contentDescription = null,
             tint = Color.White,
             modifier = Modifier.size(26.6.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenSettings))

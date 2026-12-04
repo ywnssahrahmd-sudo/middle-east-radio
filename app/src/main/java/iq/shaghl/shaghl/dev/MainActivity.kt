@@ -344,7 +344,15 @@ private fun MainShell(
                     onEditJob = { editJob = it },
                     modifier = Modifier.padding(padding),
                 )
-                2 -> PlatformPlaceholderScreen(strings.tabPlatform, modifier = Modifier.padding(padding))
+                2 -> PostsTabScreen(
+                    strings = strings,
+                    visitKey = visitCounter,
+                    viewModel = contentVm,
+                    userId = sessionUserId,
+                    token = tokenProvider,
+                    refreshToken = tokenRefresher,
+                    modifier = Modifier.padding(padding),
+                )
                 3 -> ListTabScreen(strings.tabMessages, strings, visitCounter, modifier = Modifier.padding(padding))
                 4 -> ProfileTabScreen(
                     strings = strings,

@@ -189,7 +189,7 @@ class ContentViewModel : ViewModel() {
         } else Result.failure(e)
     } catch (e: Exception) { Result.failure(e) }
 
-    private val _posts = MutableStateFlow(ListState<Post>())
+    internal val _posts = MutableStateFlow(ListState<Post>())
     val posts: StateFlow<ListState<Post>> = _posts
 
     // 4f: locally saved (bookmarked) platform post ids, per user.

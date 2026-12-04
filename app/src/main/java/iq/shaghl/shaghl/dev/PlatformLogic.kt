@@ -11,7 +11,7 @@ import java.time.format.DateTimeFormatter
  *  relative time. Pure Kotlin, unit-tested. */
 object PlatformRules {
     const val MAX_DAILY_POSTS = 3
-    const val MAX_IMAGES_PER_POST = 9
+    const val MAX_IMAGES_PER_POST = 6
     const val MAX_VIDEOS_PER_POST = 2
     const val MAX_POST_WORDS = 1000
     const val ADMIN_HANDLE = "shoghl.iq"

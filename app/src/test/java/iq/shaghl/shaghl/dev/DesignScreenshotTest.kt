@@ -377,8 +377,8 @@ class DesignScreenshotTest {
     }
 
     @Test
-    fun splash_4as() {
-        captureRoboImage("app/build/outputs/roborazzi/splash_4as.png") {
+    fun splash_4at() {
+        captureRoboImage("app/build/outputs/roborazzi/splash_4at.png") {
             ShaghlTheme(ShaghlLanguage.Arabic, darkTheme = false) {
                 SplashScreen(stringsFor(ShaghlLanguage.Arabic), false)
             }

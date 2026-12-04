@@ -12,11 +12,13 @@ import android.os.VibratorManager
 
 /** Platform (المنصة) sound + haptic feedback — THE single swap point for sounds.
  *
- *  Younis asked for "the same sounds as before v60" (sample 5 "الثمب" for ادعمه,
- *  sample 8 for posting a comment). The actual sample audio files are not in the
- *  project, so bundled generated tones in res/raw stand in for them
- *  (thump for support, ack blips for comment, double beep for publish).
- *  To swap in the real samples later, replace the three res/raw files only.
+ *  Younis asked for "the same sounds as before v60". The REAL old Flutter audio files
+ *  arrived with 4h and now live in res/raw: support_thump (ادعمه), comment_swoosh
+ *  (comment) and post_published (publish). To change sounds, replace those files only.
+ *
+ *  4h behavior (matches the old app): the support sound + light 12ms haptic fire only
+ *  AFTER the server confirms the like, and never on un-like. Comment and publish sounds
+ *  play after the server accepts, with no vibration.
  *
  *  4e fixes (why users heard/felt nothing before):
  *   - Sound: ToneGenerator on STREAM_NOTIFICATION at volume 80 was muted or faint on
@@ -91,22 +93,20 @@ class PlatformFeedback(context: Context) {
         }
     }
 
-    /** ادعمه (support): short thump + light 35ms vibration. Only when support is ADDED. */
+    /** ادعمه (support): thump + light 12ms vibration. Only after a like SUCCEEDS. */
     fun playSupport() {
         playSound(R.raw.snd_support, ToneGenerator.TONE_PROP_BEEP, 90)
         vibrateLight()
     }
 
-    /** Posting a comment. */
+    /** Posting a comment: sound only. */
     fun playComment() {
         playSound(R.raw.snd_comment, ToneGenerator.TONE_PROP_ACK, 110)
-        vibrateLight()
     }
 
-    /** Post published successfully. */
+    /** Post published successfully: sound only. */
     fun playPublished() {
         playSound(R.raw.snd_publish, ToneGenerator.TONE_PROP_BEEP2, 180)
-        vibrateLight()
     }
 
     private fun vibrateLight() {
@@ -120,10 +120,10 @@ class PlatformFeedback(context: Context) {
             } ?: return
             if (!vibrator.hasVibrator()) return
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                vibrator.vibrate(VibrationEffect.createOneShot(35L, VibrationEffect.DEFAULT_AMPLITUDE))
+                vibrator.vibrate(VibrationEffect.createOneShot(12L, VibrationEffect.DEFAULT_AMPLITUDE))
             } else {
                 @Suppress("DEPRECATION")
-                vibrator.vibrate(35L)
+                vibrator.vibrate(12L)
             }
         }
     }

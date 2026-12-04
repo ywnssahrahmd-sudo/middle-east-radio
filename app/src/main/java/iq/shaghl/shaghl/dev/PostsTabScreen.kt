@@ -36,6 +36,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -49,6 +50,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
@@ -79,8 +81,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -102,7 +106,10 @@ import iq.shaghl.core.ui.ShaghlErrorState
 import iq.shaghl.core.ui.ShimmerPostsCover
 import iq.shaghl.shaghl.dev.data.Post
 import iq.shaghl.shaghl.dev.data.PostComment
+import android.media.MediaMetadataRetriever
+import android.widget.MediaController
 import android.widget.Toast
+import android.widget.VideoView
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -157,6 +164,7 @@ private object PT {
     const val cancelAction = "إلغاء"
     const val editPostHint = "عدّل نص المنشور..."
     const val savePost = "حفظ المنشور"
+    const val addPost = "إضافة منشور"
     const val filterNewest = "الأحدث"
     const val filterAll = "الكل"
     const val filterMostSupported = "الأكثر دعماً"
@@ -167,6 +175,9 @@ private object PT {
     const val postTooLong = "النص طويل جداً: الحد الأقصى 1000 كلمة."
     fun publishing(done: Int, total: Int) = if (total > 0) "جاري النشر... $done/$total" else "جاري النشر..."
     const val deletePost = "حذف المنشور"
+    const val deleteConfirmTitle = "تأكيد حذف المنشور"
+    const val deleteConfirmBody = "هل أنت متأكد من حذف هذا المنشور؟ لا يمكن التراجع."
+    const val deleteAction = "حذف"
     const val deleteComment = "حذف التعليق"
     fun remainingToday(remaining: Int) = "المتبقي اليوم: $remaining/${PlatformRules.MAX_DAILY_POSTS}"
     fun remainingForYou(remaining: Int) = "المتبقي لك اليوم: $remaining من ${PlatformRules.MAX_DAILY_POSTS} منشورات"
@@ -206,6 +217,7 @@ fun PostsTabScreen(
     var viewerMedia by remember { mutableStateOf<Pair<List<String>, Int>?>(null) }
     var reportPostId by remember { mutableStateOf<String?>(null) }
     var editPostTarget by remember { mutableStateOf<Post?>(null) }
+    var deletePostTarget by remember { mutableStateOf<Post?>(null) }
 
     // 4f: the system Back arrow/gesture must go one screen back, not exit the app.
     // (The viewer and dialogs are Dialogs and dismiss on Back by themselves.)
@@ -245,17 +257,13 @@ fun PostsTabScreen(
                 onOpenPost = { route = PlatformRoute.Details(it) },
                 onCreate = { route = PlatformRoute.Create },
                 onSupport = { post ->
-                    // Sound + haptic only when support is ADDED (old behavior).
-                    if (!post.likedByMe) feedback.playSupport()
-                    viewModel.toggleLike(post.id, userId, token, refreshToken)
-                },
-                onDelete = { post ->
-                    scope.launch {
-                        viewModel.removePost(token, refreshToken, userId, post.id)
-                            .onSuccess { show(PT.postDeleted) }
-                            .onFailure { show(describeError(it as? Exception ?: Exception())) }
+                    // 4h: sound + haptic only after the server confirms, and only when
+                    // support is ADDED — never on un-like (old behavior).
+                    viewModel.toggleLike(post.id, userId, token, refreshToken) { liked ->
+                        if (liked) feedback.playSupport()
                     }
                 },
+                onDelete = { post -> deletePostTarget = post },
                 onReport = { reportPostId = it },
                 onEdit = { editPostTarget = it },
                 onOpenMedia = { urls, index -> viewerMedia = urls to index },
@@ -279,19 +287,14 @@ fun PostsTabScreen(
                         onBack = { route = PlatformRoute.Feed },
                         isSaved = post.id in savedIds,
                         onToggleSave = { viewModel.toggleSavedPost(context, userId, post.id) },
-                        onDelete = {
-                            scope.launch {
-                                viewModel.removePost(token, refreshToken, userId, post.id)
-                                    .onSuccess { show(PT.postDeleted); route = PlatformRoute.Feed }
-                                    .onFailure { show(describeError(it as? Exception ?: Exception())) }
-                            }
-                        },
+                        onDelete = { deletePostTarget = post },
                         onReport = { reportPostId = post.id },
                         onEdit = { editPostTarget = post },
                         onOpenMedia = { urls, index -> viewerMedia = urls to index },
                         onSupport = {
-                            if (!post.likedByMe) feedback.playSupport()
-                            viewModel.toggleLike(post.id, userId, token, refreshToken)
+                            viewModel.toggleLike(post.id, userId, token, refreshToken) { liked ->
+                                if (liked) feedback.playSupport()
+                            }
                         },
                     )
                 }
@@ -320,6 +323,35 @@ fun PostsTabScreen(
             FullScreenMediaDialog(urls = urls, initialIndex = index, onDismiss = { viewerMedia = null })
         }
         // 4f: edit-post dialog (server allows editing once).
+        // 4h: confirmation before ANY post delete (feed menu, details, admin) (Younis).
+        deletePostTarget?.let { target ->
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { deletePostTarget = null },
+                title = { Text(PT.deleteConfirmTitle, fontWeight = FontWeight.Bold) },
+                text = { Text(PT.deleteConfirmBody) },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            deletePostTarget = null
+                            scope.launch {
+                                viewModel.removePost(token, refreshToken, userId, target.id)
+                                    .onSuccess {
+                                        show(PT.postDeleted)
+                                        if (route is PlatformRoute.Details) route = PlatformRoute.Feed
+                                    }
+                                    .onFailure { show(describeError(it as? Exception ?: Exception())) }
+                            }
+                        },
+                        shape = ShaghlButtonShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error,
+                            contentColor = MaterialTheme.colorScheme.onError,
+                        ),
+                    ) { Text(PT.deleteAction) }
+                },
+                dismissButton = { TextButton(onClick = { deletePostTarget = null }) { Text(PT.cancelAction) } },
+            )
+        }
         editPostTarget?.let { target ->
             var draft by remember(target.id) { mutableStateOf(target.body.orEmpty()) }
             var saving by remember(target.id) { mutableStateOf(false) }
@@ -399,50 +431,36 @@ internal fun PlatformFeed(
     onToggleSave: (Post) -> Unit,
 ) {
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(strings.tabPlatform, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                        if (isAdmin) {
-                            Spacer(Modifier.width(8.dp))
-                            AdminBadge()
-                        }
-                    }
-                },
-                actions = {
-                    // 4g: "add post" is a medium blue rounded-square + at the header's left
-                    // (Younis); the floating نشر pill at the bottom was removed.
-                    Button(
-                        onClick = onCreate,
-                        shape = RoundedCornerShape(percent = 10),
-                        contentPadding = PaddingValues(0.dp),
-                        modifier = Modifier.padding(end = 8.dp).size(40.dp),
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = PT.newPost, modifier = Modifier.size(24.dp))
-                    }
-                    if (showRemaining) {
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            modifier = Modifier.padding(end = 12.dp),
-                        ) {
-                            Text(
-                                PT.remainingToday(remaining),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            )
-                        }
-                    }
-                },
-            )
-        },
+        // 4h: no TopAppBar — a plain header row like the jobs screen (whose title position
+        // Younis marked correct). The "المتبقي اليوم" counter pill was removed (UI only;
+        // the 3/day limit stays enforced in the composer).
     ) { innerPadding ->
         // 4f: feed filter chips (Younis): الأحدث، الكل (default)، الأكثر دعماً، منشوراتي، محفوظاتي.
         // Client-side on the already-fetched list (no extra server round-trips).
         var feedFilter by remember(visitKey) { mutableStateOf(PlatformFeedFilter.ALL) }
         Column(modifier = Modifier.padding(innerPadding)) {
+        // Header, same padding as the jobs screen title (horizontal 16, vertical 10).
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(strings.tabPlatform, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            if (isAdmin) {
+                Spacer(Modifier.width(8.dp))
+                AdminBadge()
+            }
+            Spacer(Modifier.weight(1f))
+            // 4h: "add post" is a blue rectangle WITH the words next to the plus (Younis).
+            Button(
+                onClick = onCreate,
+                shape = RoundedCornerShape(percent = 10),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+            ) {
+                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(PT.addPost, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            }
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -750,6 +768,34 @@ private fun SupportActionButton(isSupported: Boolean, count: Int, onClick: () ->
     }
 }
 
+/** 4h: video thumbnail — grabs a frame (at 1s) off the UI thread; dark fallback behind
+ *  the play overlay while it loads or if extraction fails. */
+@Composable
+private fun VideoThumbnail(url: String, modifier: Modifier = Modifier) {
+    var frame by remember(url) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    LaunchedEffect(url) {
+        withContext(Dispatchers.IO) {
+            try {
+                val retriever = MediaMetadataRetriever()
+                retriever.setDataSource(url, HashMap<String, String>())
+                frame = retriever.getFrameAtTime(1_000_000)
+                retriever.release()
+            } catch (_: Exception) { /* fallback stays */ }
+        }
+    }
+    val bmp = frame
+    if (bmp != null) {
+        Image(
+            bitmap = bmp.asImageBitmap(),
+            contentDescription = null,
+            modifier = modifier,
+            contentScale = ContentScale.Crop,
+        )
+    } else {
+        Box(modifier = modifier.background(Color(0xFF1B1B1F)))
+    }
+}
+
 private fun isVideoUrl(url: String): Boolean {
     val u = url.substringBefore('?').lowercase()
     return u.endsWith(".mp4") || u.endsWith(".mov") || u.endsWith(".webm") || u.endsWith(".3gp")
@@ -782,12 +828,8 @@ private fun SquareMediaGrid(mediaList: List<String>, showAll: Boolean, onMediaCl
                         contentAlignment = Alignment.Center,
                     ) {
                         if (isVideoUrl(url)) {
-                            AsyncImage(
-                                model = url,
-                                contentDescription = null,
-                                modifier = Modifier.fillMaxSize(),
-                                contentScale = ContentScale.Crop,
-                            )
+                            // 4h: extract a real frame for the thumbnail (was a bare gray box).
+                            VideoThumbnail(url = url, modifier = Modifier.fillMaxSize())
                             Box(
                                 modifier = Modifier.size(40.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.65f)),
                                 contentAlignment = Alignment.Center,
@@ -927,16 +969,11 @@ internal fun PlatformDetails(
             }
         },
     ) { innerPadding ->
-        // 4g (Younis, replaces the 4f pinned card): ONE scrolling column — the post card
-        // scrolls UP and out of view together with the comments, so the comments get the
-        // full screen while scrolling, and the card comes back at the top. The comment bar
-        // stays fixed at the bottom (bottomBar above).
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(innerPadding),
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            item(key = "post_card") {
+        // 4h (Younis, final word — overrides 4g's scroll-away card): the post card is
+        // PINNED at the top at its CURRENT size; only the comments list scrolls, and it
+        // gets ALL the remaining height above the fixed comment bar.
+        Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+            Box(modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp)) {
                 PostCard(
                     post = post,
                     viewerId = userId,
@@ -953,12 +990,16 @@ internal fun PlatformDetails(
                     onToggleSave = onToggleSave,
                 )
             }
-            item(key = "comments_header") {
-                Text(
-                    "${PT.commentsTitle} (${post.commentCount})",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                )
-            }
+            Text(
+                "${PT.commentsTitle} (${post.commentCount})",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp),
+            )
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
             val comments = commentsState.data
             when {
                 comments == null && !commentsState.error -> item(key = "comments_loading") {
@@ -991,6 +1032,7 @@ internal fun PlatformDetails(
                         },
                     )
                 }
+            }
             }
         }
     }
@@ -1349,12 +1391,34 @@ private fun FullScreenMediaDialog(urls: List<String>, initialIndex: Int, onDismi
         Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
             HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    AsyncImage(
-                        model = urls[page],
-                        contentDescription = null,
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Fit,
-                    )
+                    val pageUrl = urls[page]
+                    if (isVideoUrl(pageUrl)) {
+                        // 4h: real video playback (was a broken AsyncImage = gray screen).
+                        // Plain platform VideoView + MediaController — no new dependency.
+                        AndroidView(
+                            factory = { ctx ->
+                                VideoView(ctx).apply {
+                                    val mc = MediaController(ctx)
+                                    mc.setAnchorView(this)
+                                    setMediaController(mc)
+                                    setVideoPath(pageUrl)
+                                    setOnPreparedListener { mp ->
+                                        mp.setOnVideoSizeChangedListener { _, _, _ -> mc.setAnchorView(this) }
+                                        start()
+                                    }
+                                }
+                            },
+                            onRelease = { it.stopPlayback() },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        AsyncImage(
+                            model = pageUrl,
+                            contentDescription = null,
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Fit,
+                        )
+                    }
                 }
             }
             Row(

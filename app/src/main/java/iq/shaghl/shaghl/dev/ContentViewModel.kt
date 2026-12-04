@@ -451,6 +451,12 @@ class ContentViewModel : ViewModel() {
     ): Result<Unit> = try {
         withContext(Dispatchers.IO) { fetchWithRetry(token, refresh) { ContentApi.deletePost(it, postId) } }
         loadPosts(token, refresh, userId, refreshOnly = true)
+        // 4h: re-count today's posts from the server so deleting a post frees its slot.
+        try {
+            _postsUsedToday.value = withContext(Dispatchers.IO) {
+                fetchWithRetry(token, refresh) { ContentApi.myPostsSinceIraqDayStart(it, userId) }
+            }
+        } catch (_: Exception) { /* next loadPlatformMeta re-syncs */ }
         Result.success(Unit)
     } catch (e: Exception) { Result.failure(e) }
 
@@ -463,7 +469,13 @@ class ContentViewModel : ViewModel() {
     } catch (e: Exception) { Result.failure(e) }
 
     /** Optimistic like toggle; rolls back on failure. */
-    fun toggleLike(postId: String, userId: String, token: suspend () -> String?, refresh: suspend () -> String?) {
+    fun toggleLike(
+        postId: String,
+        userId: String,
+        token: suspend () -> String?,
+        refresh: suspend () -> String?,
+        onApplied: (Boolean) -> Unit = {},
+    ) {
         val current = _posts.value.data ?: return
         val updated = current.map {
             if (it.id == postId) it.copy(
@@ -474,10 +486,12 @@ class ContentViewModel : ViewModel() {
         _posts.value = _posts.value.copy(data = updated)
         viewModelScope.launch {
             try {
+                val liked = updated.first { it.id == postId }.likedByMe
                 withContext(Dispatchers.IO) {
-                    val liked = updated.first { it.id == postId }.likedByMe
                     fetchWithRetry(token, refresh) { ContentApi.setLiked(it, userId, postId, liked); 0 }
                 }
+                // 4h: sound+haptic fire only after the server confirms (Younis, old behavior).
+                onApplied(liked)
             } catch (e: Exception) {
                 _posts.value = _posts.value.copy(data = current) // rollback
             }

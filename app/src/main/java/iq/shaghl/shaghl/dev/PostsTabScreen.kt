@@ -178,6 +178,8 @@ private object PT {
     const val deleteConfirmTitle = "تأكيد حذف المنشور"
     const val deleteConfirmBody = "هل أنت متأكد من حذف هذا المنشور؟ لا يمكن التراجع."
     const val deleteAction = "حذف"
+    const val showMore = "عرض المزيد"
+    const val showLess = "عرض أقل"
     const val deleteComment = "حذف التعليق"
     fun remainingToday(remaining: Int) = "المتبقي اليوم: $remaining/${PlatformRules.MAX_DAILY_POSTS}"
     fun remainingForYou(remaining: Int) = "المتبقي لك اليوم: $remaining من ${PlatformRules.MAX_DAILY_POSTS} منشورات"
@@ -453,7 +455,8 @@ internal fun PlatformFeed(
             // 4h: "add post" is a blue rectangle WITH the words next to the plus (Younis).
             Button(
                 onClick = onCreate,
-                shape = RoundedCornerShape(percent = 10),
+                // 4i: corners rounded to 30% (Younis: 20% rounder than 10%).
+                shape = RoundedCornerShape(percent = 30),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
             ) {
                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -651,12 +654,26 @@ internal fun PostCard(
             }
             if (!post.body.isNullOrBlank()) {
                 Spacer(Modifier.height(12.dp))
+                // 4i: long posts collapse to the first 500 chars with عرض المزيد / عرض أقل
+                // (Younis) — in the feed AND the details card, so comments stay reachable.
+                val fullBody = post.body
+                var bodyExpanded by remember(post.id) { mutableStateOf(false) }
+                val collapsed = fullBody.length > 500 && !bodyExpanded
                 Text(
-                    post.body,
+                    if (collapsed) fullBody.take(500).trimEnd() + "…" else fullBody,
                     style = MaterialTheme.typography.bodyLarge,
-                    maxLines = if (isDetailsMode) Int.MAX_VALUE else 5,
-                    overflow = if (isDetailsMode) TextOverflow.Visible else TextOverflow.Ellipsis,
                 )
+                if (fullBody.length > 500) {
+                    Text(
+                        if (collapsed) PT.showMore else PT.showLess,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { bodyExpanded = !bodyExpanded }
+                            .padding(vertical = 4.dp),
+                    )
+                }
             }
             if (post.mediaUrls.isNotEmpty()) {
                 Spacer(Modifier.height(12.dp))
@@ -900,16 +917,8 @@ internal fun PlatformDetails(
     fun show(msg: String) = scope.launch { snackbar.showSnackbar(msg) }
 
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(PT.details, fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = PT.back)
-                    }
-                },
-            )
-        },
+        // 4i: no TopAppBar (it left a big empty gap above the title) — a tight header row
+        // like the jobs screen instead, inside the content below.
         bottomBar = {
             // 4f: compact, consistent bar. With the keyboard CLOSED the lift is zero and the
             // bar sits right above the app bottom bar. With the keyboard OPEN the app bottom
@@ -969,11 +978,28 @@ internal fun PlatformDetails(
             }
         },
     ) { innerPadding ->
-        // 4h (Younis, final word — overrides 4g's scroll-away card): the post card is
-        // PINNED at the top at its CURRENT size; only the comments list scrolls, and it
-        // gets ALL the remaining height above the fixed comment bar.
+        // 4i (Younis, after seeing 4h's pinned card hide comments on long posts):
+        // ONE scrolling column — card first, then the comments header, then comments.
+        // A short card simply sits at the top; a TALL card scrolls up so the comments
+        // are always reachable and visible. The comment bar stays fixed at the bottom.
         Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-            Box(modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp)) {
+        // Tight header (jobs-style): back arrow + title, no empty gap above.
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 2.dp, bottom = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = PT.back)
+            }
+            Spacer(Modifier.width(4.dp))
+            Text(PT.details, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        }
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item(key = "post_card") {
                 PostCard(
                     post = post,
                     viewerId = userId,
@@ -990,16 +1016,12 @@ internal fun PlatformDetails(
                     onToggleSave = onToggleSave,
                 )
             }
-            Text(
-                "${PT.commentsTitle} (${post.commentCount})",
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp),
-            )
-            LazyColumn(
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
+            item(key = "comments_header") {
+                Text(
+                    "${PT.commentsTitle} (${post.commentCount})",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                )
+            }
             val comments = commentsState.data
             when {
                 comments == null && !commentsState.error -> item(key = "comments_loading") {
@@ -1033,7 +1055,7 @@ internal fun PlatformDetails(
                     )
                 }
             }
-            }
+        }
         }
     }
 }
@@ -1229,41 +1251,44 @@ internal fun PlatformCreate(
     }
 
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(PT.newPost, fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onClose) {
-                        Icon(Icons.Default.Close, contentDescription = PT.close)
-                    }
-                },
-                actions = {
-                    // 4g: publish is a transparent outlined rectangle in the header (left of the
-                    // title, opposite the X) that turns solid/dark once there is content
-                    // (Younis). publish() itself validates empties, limits and banned words.
-                    val hasContent = postText.isNotBlank() || selected.isNotEmpty()
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (hasContent) MaterialTheme.colorScheme.primary else Color.Transparent,
-                        border = BorderStroke(1.dp, if (hasContent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
-                        modifier = Modifier
-                            .padding(end = 12.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable(enabled = !busy) { publish() },
-                    ) {
-                        Text(
-                            PT.publish,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (hasContent) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp),
-                        )
-                    }
-                },
-            )
-        },
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+        ) {
+        // 4i: tight jobs-style header row (no TopAppBar = no empty gap above the title).
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 2.dp, bottom = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onClose) {
+                Icon(Icons.Default.Close, contentDescription = PT.close)
+            }
+            Spacer(Modifier.width(4.dp))
+            Text(PT.newPost, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            // 4g: publish is a transparent outlined rectangle that turns solid/dark once
+            // there is content (Younis). publish() itself validates empties, limits and
+            // banned words.
+            val hasContent = postText.isNotBlank() || selected.isNotEmpty()
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = if (hasContent) MaterialTheme.colorScheme.primary else Color.Transparent,
+                border = BorderStroke(1.dp, if (hasContent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(enabled = !busy) { publish() },
+            ) {
+                // 4i: the نشر rectangle is 20% bigger (padding + text) (Younis).
+                Text(
+                    PT.publish,
+                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 17.sp),
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (hasContent) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+                )
+            }
+        }
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -1374,6 +1399,7 @@ internal fun PlatformCreate(
             }
         }
         }
+        }
     }
 }
 
@@ -1456,7 +1482,11 @@ private fun FullScreenMediaDialog(urls: List<String>, initialIndex: Int, onDismi
                             Toast.makeText(ctx, if (ok) PT.savedToGallery else PT.saveFailed, Toast.LENGTH_SHORT).show()
                         }
                     },
-                    modifier = Modifier.background(Color.White.copy(alpha = 0.18f), RoundedCornerShape(20.dp)),
+                    // 4i: SOLID contrasting background — the 18% white wash blended into
+                    // bright photos and the button looked invisible (Younis).
+                    modifier = Modifier
+                        .background(Color.Black.copy(alpha = 0.72f), RoundedCornerShape(20.dp))
+                        .border(1.dp, Color.White.copy(alpha = 0.65f), RoundedCornerShape(20.dp)),
                 ) { Text(PT.saveImage, color = Color.White, style = MaterialTheme.typography.labelLarge) }
                 if (urls.size > 1) {
                     Spacer(Modifier.width(8.dp))
@@ -1473,7 +1503,9 @@ private fun FullScreenMediaDialog(urls: List<String>, initialIndex: Int, onDismi
                                 Toast.makeText(ctx, if (done > 0) PT.savedCount(done, urls.size) else PT.saveFailed, Toast.LENGTH_SHORT).show()
                             }
                         },
-                        modifier = Modifier.background(Color.White.copy(alpha = 0.18f), RoundedCornerShape(20.dp)),
+                        modifier = Modifier
+                            .background(Color.Black.copy(alpha = 0.72f), RoundedCornerShape(20.dp))
+                            .border(1.dp, Color.White.copy(alpha = 0.65f), RoundedCornerShape(20.dp)),
                     ) { Text(PT.saveAllImages, color = Color.White, style = MaterialTheme.typography.labelLarge) }
                 }
             }

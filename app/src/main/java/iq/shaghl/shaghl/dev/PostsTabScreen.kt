@@ -977,10 +977,12 @@ private fun SupportActionButton(isSupported: Boolean, count: Int, onClick: () ->
         count = count,
         tint = tint,
         contentDescription = PT.supportIt,
+        iconSize = 36.4.dp, // 4ah: heart 30% bigger (28dp x 1.3)
     )
 }
 
-/** 4af: stacked action chip: bigger icon on top, its label under it, the count under the label. */
+/** 4ah (Younis, mockup 9 without its underline): flat action item — no chip, no tab line.
+ *  Icon on top, its label under it, the count in parentheses under the label. */
 @Composable
 private fun StackedActionChip(
     onClick: () -> Unit,
@@ -989,27 +991,24 @@ private fun StackedActionChip(
     count: Int,
     tint: Color,
     contentDescription: String?,
+    iconSize: androidx.compose.ui.unit.Dp = 28.dp,
 ) {
-    val shape = RoundedCornerShape(20.dp)
-    Surface(
-        shape = shape,
-        color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 4.dp,
-        modifier = Modifier.clip(shape).clickable(
-            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-            indication = null,
-            onClick = onClick,
-        ),
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(
+                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            )
+            .width(76.dp)
+            .padding(vertical = 4.dp),
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.width(76.dp).padding(vertical = 8.dp),
-        ) {
-            Icon(icon, contentDescription = contentDescription, modifier = Modifier.size(28.dp), tint = tint)
-            Spacer(Modifier.height(2.dp))
-            Text(label, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = tint)
-            Text("$count", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = tint)
-        }
+        Icon(icon, contentDescription = contentDescription, modifier = Modifier.size(iconSize), tint = tint)
+        Spacer(Modifier.height(2.dp))
+        Text(label, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = tint)
+        Text("($count)", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = tint)
     }
 }
 

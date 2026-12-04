@@ -592,19 +592,19 @@ internal fun ConversationsScreen(modifier: Modifier = Modifier, onOpen: (Convers
 private fun SearchField(value: String, onChange: (String) -> Unit) {
     Row(
         modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(40.dp)
-            .clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .clip(RoundedCornerShape(20.dp)).background(Color(0xFF1B80C4))
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Filled.Search, null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(Icons.Filled.Search, null, modifier = Modifier.size(20.dp), tint = Color.White)
         Spacer(Modifier.width(8.dp))
         Box(Modifier.weight(1f)) {
-            if (value.isEmpty()) Text(MT.search, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+            if (value.isEmpty()) Text(MT.search, color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodyMedium)
             BasicTextField(
                 value = value,
                 onValueChange = onChange,
                 singleLine = true,
-                textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+                textStyle = MaterialTheme.typography.bodyMedium.copy(color = Color.White),
                 modifier = Modifier.fillMaxWidth(),
             )
         }

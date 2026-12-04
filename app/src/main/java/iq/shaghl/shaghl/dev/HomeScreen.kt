@@ -38,6 +38,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -139,19 +140,19 @@ private fun HomeTopBar(
         // 4ag: icon row back to the 4ad layout; the requests icon is now a log/record icon.
         Icon(ShaghlIcons.LogPh, contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.size(26.6.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenRequests))
+            modifier = Modifier.size(26.6.dp).offset(y = (-8).dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenRequests))
         Spacer(Modifier.width(18.dp))
         Icon(ShaghlIcons.BellPh, contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.size(26.6.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenNotifications))
+            modifier = Modifier.size(26.6.dp).offset(y = (-8).dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenNotifications))
         HeaderTitle(title, Modifier.weight(1f), align = androidx.compose.ui.text.style.TextAlign.Center)
         Icon(ShaghlIcons.SearchPh, contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.size(26.6.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenSearch))
+            modifier = Modifier.size(26.6.dp).offset(y = (-8).dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenSearch))
         Spacer(Modifier.width(18.dp))
         Icon(ShaghlIcons.GearPh, contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.size(26.6.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenSettings))
+            modifier = Modifier.size(26.6.dp).offset(y = (-8).dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenSettings))
     }
 }
 

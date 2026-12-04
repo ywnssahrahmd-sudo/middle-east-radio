@@ -87,7 +87,7 @@ val GlassInsetChat = 74.dp
 val GlassInsetInner = 60.dp
 /** 4ab header sizes: Home tall (66), main tabs one shared size (50), Chat its own (58), pushed inner screens their own (44). */
 internal enum class HeaderSize(val height: androidx.compose.ui.unit.Dp, val titleSp: Float) {
-    HOME(66.dp, 29f), TAB(50.dp, 22.5f), CHAT(58.dp, 24f), INNER(44.dp, 23f)
+    HOME(66.dp, 29f), TAB(50.dp, 21.4f), CHAT(58.dp, 24f), INNER(44.dp, 23f)
 }
 /** 4ae: Noto Kufi Arabic (SIL OFL, bundled in res/font, variable weight) for header titles only. */
 @OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
@@ -146,11 +146,8 @@ internal fun HeaderTitle(text: String, modifier: Modifier = Modifier, align: Tex
         style = MaterialTheme.typography.titleLarge.copy(
             fontSize = hs.titleSp.sp,
             fontFamily = if (hs == HeaderSize.TAB) HeaderKufi else MaterialTheme.typography.titleLarge.fontFamily,
-            shadow = androidx.compose.ui.graphics.Shadow(
-                color = androidx.compose.ui.graphics.Color(0x8800284F),
-                offset = androidx.compose.ui.geometry.Offset(0f, 2f),
-                blurRadius = 6f,
-            ),
+            // 4ah: line height with headroom so the ي of الملف الشخصي is never clipped.
+            lineHeight = (hs.titleSp * 1.3f).sp,
         ),
         fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
         color = MaterialTheme.colorScheme.onSurface,
@@ -197,6 +194,9 @@ fun SettingsOverlayScreen(
     modifier: Modifier = Modifier,
 ) {
     var langDialog by remember { mutableStateOf(false) }
+    // 4ah: settings was missing the shimmer placeholder — sweep cover on open, like the tabs.
+    var settingsLoading by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) { delay(SHIMMER_SWEEP_MS.toLong()); settingsLoading = false }
     BackHandler(onBack = onBack)
     Column(
         modifier = modifier.fillMaxSize()
@@ -207,6 +207,14 @@ fun SettingsOverlayScreen(
     ) {
         OverlayHeader(strings.settings, onBack, size = HeaderSize.TAB)
         Spacer(Modifier.height(GlassHeaderInset + 8.dp))
+        Crossfade(
+            targetState = settingsLoading,
+            animationSpec = tween(durationMillis = SHIMMER_CONTENT_FADE_IN_MS),
+            label = "settings-cover",
+        ) { isLoading ->
+            if (isLoading) {
+                ShimmerListCover(runKey = 1, containerColor = MaterialTheme.colorScheme.surface)
+            } else Column {
         SettingsSectionLabel(strings.accountSection)
         SettingsTile(icon = { Icon(ShaghlIcons.BellPh, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp)) },
             label = strings.notifications, onClick = onOpenNotifications)
@@ -238,6 +246,8 @@ fun SettingsOverlayScreen(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             textAlign = TextAlign.Center,
         )
+            }
+        }
     }
     if (langDialog) {
         androidx.compose.material3.ModalBottomSheet(
@@ -332,6 +342,9 @@ fun SearchOverlayScreen(
 ) {
     BackHandler(onBack = onBack)
     var query by remember { mutableStateOf("") }
+    // 4ah: search was missing the shimmer placeholder — sweep cover on open, like the tabs.
+    var searchLoading by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) { delay(SHIMMER_SWEEP_MS.toLong()); searchLoading = false }
     val state by viewModel.search.collectAsStateWithLifecycle()
 
     Column(
@@ -365,7 +378,14 @@ fun SearchOverlayScreen(
                 },
             )
         }
-        when {
+        Crossfade(
+            targetState = searchLoading,
+            animationSpec = tween(durationMillis = SHIMMER_CONTENT_FADE_IN_MS),
+            label = "search-cover",
+        ) { isLoading ->
+        if (isLoading) {
+            ShimmerListCover(runKey = 1, containerColor = MaterialTheme.colorScheme.surface)
+        } else when {
             state.busy -> ShimmerListCover(runKey = 1, containerColor = MaterialTheme.colorScheme.surface)
             state.searched && state.profiles.isEmpty() && state.jobs.isEmpty() ->
                 ShaghlEmptyState(strings.noResults)
@@ -402,6 +422,7 @@ fun SearchOverlayScreen(
                     JobCard(job, strings, language, onClick = { onOpenJob(job) })
                 }
             }
+        }
         }
     }
 }

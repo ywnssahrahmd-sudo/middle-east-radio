@@ -425,7 +425,7 @@ fun JobsTabScreen(
                                 unfocusedBorderColor = Color.Transparent,
                                 focusedBorderColor = Color.Transparent,
                             ),
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                            modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth(0.9f).height(50.dp).align(Alignment.CenterHorizontally),
                         )
                         Spacer(Modifier.height(10.dp))
                         LazyRow(

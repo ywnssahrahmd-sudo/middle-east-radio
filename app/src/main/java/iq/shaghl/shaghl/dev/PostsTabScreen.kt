@@ -1002,7 +1002,7 @@ private fun SupportActionButton(isSupported: Boolean, count: Int, onClick: () ->
     )
     val fillColor = if (isSupported) animFill else Color.Transparent
     val contentTint = if (isSupported) MaterialTheme.colorScheme.onPrimary else primary
-    val borderColor = if (isSupported) primary else MaterialTheme.colorScheme.outlineVariant
+    val borderColor = if (isSupported) primary else MaterialTheme.colorScheme.outline
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = fillColor,

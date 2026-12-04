@@ -48,6 +48,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        MessagesStore.init(this)
         // Images (avatars, post media) load through the same resilient DNS client.
         coil.Coil.setImageLoader(
             coil.ImageLoader.Builder(this)
@@ -193,7 +194,7 @@ private fun MainShell(
         ShaghlTab(strings.tabHome, ShaghlIcons.House, ShaghlIcons.HouseFill),
         ShaghlTab(strings.tabJobs, ShaghlIcons.Jobs, ShaghlIcons.JobsFill),
         ShaghlTab(strings.tabPlatform, ShaghlIcons.Platform, ShaghlIcons.PlatformFill),
-        ShaghlTab(strings.tabMessages, ShaghlIcons.Messages, ShaghlIcons.MessagesFill, badgeCount = 3),
+        ShaghlTab(strings.tabMessages, ShaghlIcons.Messages, ShaghlIcons.MessagesFill, badgeCount = MessagesStore.totalUnread),
         ShaghlTab(strings.tabProfile, ShaghlIcons.Profile, ShaghlIcons.ProfileFill, badgeDot = true, iconScale = 1.05f),
     )
 
@@ -356,7 +357,7 @@ private fun MainShell(
                     refreshToken = tokenRefresher,
                     modifier = Modifier.padding(padding),
                 )
-                3 -> ListTabScreen(strings.tabMessages, strings, visitCounter, modifier = Modifier.padding(padding))
+                3 -> MessagesTabScreen(modifier = Modifier.padding(padding))
                 4 -> ProfileTabScreen(
                     strings = strings,
                     language = language,

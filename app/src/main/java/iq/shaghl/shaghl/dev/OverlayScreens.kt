@@ -243,6 +243,7 @@ fun SettingsOverlayScreen(
     onLanguagePicked: (ShaghlLanguage) -> Unit,
     onOpenNotifications: () -> Unit,
     onOpenApplications: () -> Unit,
+    onOpenAds: () -> Unit = {},
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -273,6 +274,10 @@ fun SettingsOverlayScreen(
             label = strings.notifications, onClick = onOpenNotifications)
         SettingsTile(icon = { Icon(ShaghlIcons.RequestsPlane, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp)) },
             label = strings.myApplications, onClick = onOpenApplications)
+        // 4am TRIAL: الاعلانات section (local sample data only).
+        SettingsSectionLabel("الاعلانات")
+        SettingsTile(icon = { Icon(ShaghlIcons.RequestsPlane, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp)) },
+            label = "الاعلانات", value = "تجريبي", onClick = onOpenAds)
         SettingsSectionLabel(strings.languageLabel)
         SettingsTile(icon = { Icon(androidx.compose.material.icons.Icons.Filled.Language, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp)) },
             label = strings.languageLabel,
@@ -293,7 +298,7 @@ fun SettingsOverlayScreen(
         }
         Spacer(Modifier.height(24.dp))
         Text(
-            strings.aboutVersion + " · 4al",
+            strings.aboutVersion + " · 4am",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),

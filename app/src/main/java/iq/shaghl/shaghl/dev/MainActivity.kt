@@ -303,6 +303,7 @@ private fun MainShell(
                 onLanguagePicked = { lang -> onLanguageChange(lang) }, // stay on Settings
                 onOpenNotifications = { overlay = "notifications" },
                 onOpenApplications = { overlay = "applications" },
+                onOpenAds = { overlay = "ads" },
                 onBack = close,
                 modifier = Modifier,
             )
@@ -329,6 +330,7 @@ private fun MainShell(
                 refreshToken = tokenRefresher,
                 onBack = close,
             )
+            "ads" -> AdsOverlayScreen(onBack = close)
             "postJob" -> PostJobOverlayScreen(
                 strings = strings,
                 language = language,

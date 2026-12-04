@@ -500,6 +500,8 @@ object MessagesStore : iq.shaghl.shaghl.dev.data.RealtimeListener {
 private val Brand = Color(0xFF0880BF)
 // 4aj: my bubble = very dark luxurious black, theirs = dark luxurious grey; text white in both.
 private val MyBubbleBg = Color(0xFF2E2E2E) // 4al: dark grey
+// 4am: one-line switch if white is unreadable on the light grey bubble: set to Color.Black.
+private val TheirBubbleFg = Color.White
 private val TheirBubbleBg = Color(0xFF767676) // 4al: lightest grey keeping white text at >=4.5:1
 
 /** 4ai: darken a color toward black by fraction f (0..1). */
@@ -878,7 +880,7 @@ private fun ChatTopBar(conv: Conversation, onBack: () -> Unit) {
         Spacer(Modifier.width(10.dp))
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(conv.name, style = MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Text(if (conv.name.length > 15) conv.name.take(15) + "…" else conv.name, style = MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             }
             Text(
                 if (conv.typing) MT.typing else if (conv.online) MT.online else MT.offline,
@@ -954,7 +956,7 @@ private fun Bubble(
         RoundedCornerShape(topStart = if (joinedTop) small else big, topEnd = big, bottomEnd = big, bottomStart = if (joinedBottom) small else big)
     }
     val bg = if (m.deleted) Color.Transparent else if (m.mine) MyBubbleBg else TheirBubbleBg
-    val fg = Color.White
+    val fg = if (m.mine) Color.White else TheirBubbleFg
     val quoted = m.replyToId?.let { id -> conv.messages.firstOrNull { it.id == id } }
     Column(
         modifier = modifier.fillMaxWidth().padding(top = if (joinedTop) 2.dp else 8.dp),

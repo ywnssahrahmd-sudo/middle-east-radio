@@ -110,6 +110,8 @@ fun HomeScreen(
             modifier = Modifier.hazeSource(GlassHaze.state).verticalScroll(rememberScrollState()),
         ) {
         Spacer(Modifier.height(GlassHeaderInsetTall + 12.dp))
+        HomeAdSlot() // 4am TRIAL: first card = ad slot (10s per ad, fade right, loop)
+        Spacer(Modifier.height(14.dp))
         if (featured.isNotEmpty()) {
             HomeSectionTitle(strings.homeFeaturedTitle)
             Spacer(Modifier.height(8.dp))

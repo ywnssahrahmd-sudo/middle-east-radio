@@ -1518,23 +1518,23 @@ internal fun PlatformCreate(
             // same blue + white label as the "+ إضافة منشور" button (was a thin outlined
             // pill that only filled once there was content). publish() itself still
             // validates empties, limits and banned words.
+            // 4p (Younis): rounded RECTANGLE (8dp corners); the BOX is 40% smaller than 4o
+            // (94x44dp -> ~56x26dp); the label keeps its 17sp size.
             Surface(
-                shape = RoundedCornerShape(percent = 15),
+                shape = RoundedCornerShape(8.dp),
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(percent = 15))
+                    .clip(RoundedCornerShape(8.dp))
                     .clickable(enabled = !busy) { publish() },
             ) {
-                // 4i: the نشر rectangle is 20% bigger (padding + text) (Younis).
-                Text(
-                    PT.publish,
-                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 17.sp),
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onPrimary,
-                    // 4l (Younis): clearly wider-than-tall (~2:1) — on his phone the
-                    // 20dp padding read as a square. 34dp horizontal fixes the ratio.
-                    modifier = Modifier.padding(horizontal = 34.dp, vertical = 10.dp),
-                )
+                Box(modifier = Modifier.height(26.dp).padding(horizontal = 15.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        PT.publish,
+                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 17.sp, lineHeight = 17.sp),
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                    )
+                }
             }
         }
         Column(

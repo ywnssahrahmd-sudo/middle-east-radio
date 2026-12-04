@@ -30,7 +30,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -73,8 +73,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -83,17 +81,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.layout.onSizeChanged
-import kotlin.math.min
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -184,7 +175,8 @@ private object PT {
     const val noMinePosts = "لا توجد منشورات لك بعد."
     const val noSavedPosts = "لا توجد منشورات محفوظة بعد."
     const val postTooLong = "النص طويل جداً: الحد الأقصى 1000 كلمة."
-    fun publishing(done: Int, total: Int) = if (total > 0) "جاري النشر... $done/$total" else "جاري النشر..."
+    // 4k (Younis): plain publishing indicator — spinner + this text, NO counters.
+    const val publishing = "جاري النشر..."
     const val deletePost = "حذف المنشور"
     const val deleteConfirmTitle = "تأكيد حذف المنشور"
     const val deleteConfirmBody = "هل أنت متأكد من حذف هذا المنشور؟ لا يمكن التراجع."
@@ -631,12 +623,6 @@ internal fun PostCard(
     isDetailsMode: Boolean = false,
     isSaved: Boolean = false,
     onToggleSave: () -> Unit = {},
-    // 4j (Younis): details-mode collapse. collapseContentPx = how many pixels of the
-    // card's upper content (author, text, media) are clipped away; the divider + action
-    // row always stay visible. 0 = fully expanded (and freshly measured).
-    collapseContentPx: Float = 0f,
-    contentNaturalHeightPx: Int = 0,
-    onContentNaturalHeight: (Int) -> Unit = {},
 ) {
     iq.shaghl.core.ui.ShaghlCard {
         Column(
@@ -648,30 +634,24 @@ internal fun PostCard(
                     onClick = onCardClick,
                 ) else Modifier),
         ) {
-            // 4j (Younis): in details mode the card's upper content (author, text,
-            // media) collapses away as the comments scroll, until only the divider +
-            // action row stay pinned just under the header. Short posts never collapse
-            // (collapseContentPx stays 0). Measured fresh whenever fully expanded.
-            if (isDetailsMode && collapseContentPx > 0f && contentNaturalHeightPx > 0) {
-                val visibleDp = with(LocalDensity.current) {
-                    (contentNaturalHeightPx - collapseContentPx).coerceAtLeast(0f).toDp()
-                }
-                // The content translates UP inside the shrinking window, so the author
-                // row scrolls off first and the bottom of the media disappears last —
-                // exactly like a real scroll.
-                Box(modifier = Modifier.height(visibleDp).clipToBounds()) {
-                    Column(modifier = Modifier.graphicsLayer { translationY = -collapseContentPx }) {
-                        PostCardHead(post, viewerId, isAdmin, onEdit, onDelete, onReport, onMediaClick, isDetailsMode)
-                    }
-                }
-            } else if (isDetailsMode) {
-                Column(modifier = Modifier.onSizeChanged { onContentNaturalHeight(it.height) }) {
-                    PostCardHead(post, viewerId, isAdmin, onEdit, onDelete, onReport, onMediaClick, isDetailsMode)
-                }
-            } else {
-                PostCardHead(post, viewerId, isAdmin, onEdit, onDelete, onReport, onMediaClick, isDetailsMode)
-            }
-            Spacer(Modifier.height(14.dp))
+            PostCardHead(post, viewerId, isAdmin, onEdit, onDelete, onReport, onMediaClick, isDetailsMode, showAllMedia = isDetailsMode)
+            PostCardActions(post, onSupport, onOpenComments, isSaved, onToggleSave)
+        }
+    }
+}
+
+/** The bottom strip of a post card: divider + support/comments/save actions. Extracted
+ *  in 4k so the details screen can pin it as a sticky header while the content scrolls. */
+@Composable
+private fun PostCardActions(
+    post: Post,
+    onSupport: () -> Unit,
+    onOpenComments: () -> Unit,
+    isSaved: Boolean,
+    onToggleSave: () -> Unit,
+) {
+    Column {
+        Spacer(Modifier.height(14.dp))
             androidx.compose.material3.HorizontalDivider(
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
             )
@@ -702,7 +682,6 @@ internal fun PostCard(
                     )
                 }
             }
-        }
     }
 }
 
@@ -719,6 +698,12 @@ private fun PostCardHead(
     onReport: () -> Unit,
     onMediaClick: (Int) -> Unit,
     isDetailsMode: Boolean,
+    showAllMedia: Boolean,
+    // 4k: external expansion control for the pinned+capped details card. When
+    // bodyExpanded is non-null the internal 500-char collapse + toggle are skipped —
+    // the caller caps the preview to cappedBodyLines and renders its own toggle.
+    bodyExpanded: Boolean? = null,
+    cappedBodyLines: Int = 4,
 ) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             PlatformAvatar(post.authorName, post.authorAvatarUrl, 44)
@@ -748,30 +733,41 @@ private fun PostCardHead(
         }
         if (!post.body.isNullOrBlank()) {
             Spacer(Modifier.height(12.dp))
-            // 4i: long posts collapse to the first 500 chars with عرض المزيد / عرض أقل
-            // (Younis) — in the feed AND the details card, so comments stay reachable.
             val fullBody = post.body
-            var bodyExpanded by remember(post.id) { mutableStateOf(false) }
-            val collapsed = fullBody.length > 500 && !bodyExpanded
-            Text(
-                if (collapsed) fullBody.take(500).trimEnd() + "…" else fullBody,
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            if (fullBody.length > 500) {
+            if (bodyExpanded == null) {
+                // 4i: long posts collapse to the first 500 chars with عرض المزيد / عرض أقل
+                // (Younis) — in the feed AND whole (uncapped) cards.
+                var localExpanded by remember(post.id) { mutableStateOf(false) }
+                val collapsed = fullBody.length > 500 && !localExpanded
                 Text(
-                    if (collapsed) PT.showMore else PT.showLess,
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { bodyExpanded = !bodyExpanded }
-                        .padding(vertical = 4.dp),
+                    if (collapsed) fullBody.take(500).trimEnd() + "…" else fullBody,
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                if (fullBody.length > 500) {
+                    Text(
+                        if (collapsed) PT.showMore else PT.showLess,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { localExpanded = !localExpanded }
+                            .padding(vertical = 4.dp),
+                    )
+                }
+            } else {
+                // 4k: capped details card — the caller owns expansion; the preview is
+                // line-capped so the pinned card can stay short.
+                Text(
+                    fullBody,
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = if (bodyExpanded) Int.MAX_VALUE else cappedBodyLines,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
         if (post.mediaUrls.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
-            SquareMediaGrid(mediaList = post.mediaUrls, showAll = isDetailsMode, onMediaClick = onMediaClick)
+            SquareMediaGrid(mediaList = post.mediaUrls, showAll = showAllMedia, onMediaClick = onMediaClick)
         }
 }
 
@@ -1052,37 +1048,13 @@ internal fun PlatformDetails(
             }
         },
     ) { innerPadding ->
-        // 4j (Younis, watching 4i scroll on his phone): the card sits OUTSIDE the
-        // comments list. On a long post, dragging up first collapses the card's
-        // text/images until only the action row stays pinned just under the header;
-        // from then on only the comments scroll. Scrolling back down (once the
-        // comments are back at the top) returns the card to full view. Short posts
-        // never collapse — the whole card stays pinned like 4h.
-        val listState = rememberLazyListState()
-        val collapsible = (post.body?.length ?: 0) > 500 || post.mediaUrls.size > 3
-        val collapseState = remember(post.id) { mutableFloatStateOf(0f) }
-        val naturalState = remember(post.id) { mutableIntStateOf(0) }
-        val collapseConnection = remember(post.id) {
-            object : NestedScrollConnection {
-                override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                    val dy = available.y
-                    if (dy < 0f) {
-                        val room = naturalState.intValue.toFloat() - collapseState.floatValue
-                        if (room > 0f) {
-                            val consume = min(-dy, room)
-                            collapseState.floatValue += consume
-                            return Offset(0f, -consume)
-                        }
-                    } else if (dy > 0f && !listState.canScrollBackward && collapseState.floatValue > 0f) {
-                        val consume = min(dy, collapseState.floatValue)
-                        collapseState.floatValue -= consume
-                        return Offset(0f, consume)
-                    }
-                    return Offset.Zero
-                }
-            }
-        }
-        Column(modifier = Modifier.fillMaxSize().padding(innerPadding).then(if (collapsible) Modifier.nestedScroll(collapseConnection) else Modifier)) {
+        // 4k FINAL (Younis): the card stays PINNED at the top, but its height is
+        // capped so at least 3 comments are always visible below it; only the comments
+        // scroll. Tall content fits inside the cap: the text preview is line-capped and
+        // the media grid shrinks to one row (3 tiles + "+N"); the "عرض المزيد" pill
+        // expands the card temporarily (full text + full grid, internally scrollable)
+        // and "عرض أقل" collapses it back. The action row is always visible.
+        Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
         // Tight header (jobs-style): back arrow + title, no empty gap above.
         // 4j: solid background so scrolled content can never show through it (Younis's video).
         Row(
@@ -1095,68 +1067,127 @@ internal fun PlatformDetails(
             Spacer(Modifier.width(4.dp))
             Text(PT.details, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         }
-        Box(modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp)) {
-            PostCard(
-                post = post,
-                viewerId = userId,
-                isAdmin = isAdmin,
-                onCardClick = {},
-                onSupport = onSupport,
-                onOpenComments = {},
-                onReport = onReport,
-                onDelete = onDelete,
-                onEdit = onEdit,
-                onMediaClick = { index -> onOpenMedia(post.mediaUrls, index) },
-                isDetailsMode = true,
-                isSaved = isSaved,
-                onToggleSave = onToggleSave,
-                collapseContentPx = if (collapsible) collapseState.floatValue else 0f,
-                contentNaturalHeightPx = naturalState.intValue,
-                onContentNaturalHeight = { naturalState.intValue = it },
-            )
-        }
-        Text(
-            "${PT.commentsTitle} (${post.commentCount})",
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-            modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 2.dp),
-        )
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxWidth().weight(1f),
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
+        // Shared comment items for both layouts. In these lists each item adds its own
+        // top gap (the long-post list uses spacedBy(0) so the two card halves touch).
+        val commentItems: LazyListScope.() -> Unit = {
             val comments = commentsState.data
             when {
                 comments == null && !commentsState.error -> item(key = "comments_loading") {
                     Text("...", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 16.dp))
                 }
                 commentsState.error -> item(key = "comments_error") {
-                    TextButton(onClick = { viewModel.loadComments(token, refreshToken, post.id) }) { Text("أعد المحاولة") }
+                    Box(modifier = Modifier.padding(top = 12.dp)) {
+                        TextButton(onClick = { viewModel.loadComments(token, refreshToken, post.id) }) { Text("أعد المحاولة") }
+                    }
                 }
                 comments.isNullOrEmpty() -> item(key = "comments_empty") {
                     Text(
                         PT.noComments,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 16.dp),
+                        modifier = Modifier.padding(top = 12.dp, bottom = 16.dp),
                     )
                 }
                 else -> items(comments, key = { it.id }) { comment ->
-                    CommentRow(
-                        comment = comment,
-                        canDelete = isAdmin || comment.authorId == userId,
-                        onDelete = {
-                            // Old bug fix kept: hide keyboard BEFORE deleting.
-                            focusManager.clearFocus(force = true)
-                            keyboard?.hide()
-                            scope.launch {
-                                viewModel.deletePostComment(token, refreshToken, post.id, comment.id)
-                                    .onSuccess { show(PT.commentDeleted) }
-                                    .onFailure { show(describeError(it as? Exception ?: Exception())) }
+                    Box(modifier = Modifier.padding(top = 12.dp)) {
+                        CommentRow(
+                            comment = comment,
+                            canDelete = isAdmin || comment.authorId == userId,
+                            onDelete = {
+                                // Old bug fix kept: hide keyboard BEFORE deleting.
+                                focusManager.clearFocus(force = true)
+                                keyboard?.hide()
+                                scope.launch {
+                                    viewModel.deletePostComment(token, refreshToken, post.id, comment.id)
+                                        .onSuccess { show(PT.commentDeleted) }
+                                        .onFailure { show(describeError(it as? Exception ?: Exception())) }
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+        }
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f)) {
+            // Reserve room for the comments header + ~3 comment rows (Younis: at least
+            // 3 comments visible even on a ~720x1600 phone).
+            val areaMaxHeight = maxHeight
+            val cardCap = (areaMaxHeight - 290.dp).coerceAtLeast(180.dp)
+            var expanded by remember(post.id) { mutableStateOf(false) }
+            Column(modifier = Modifier.fillMaxSize()) {
+                Box(modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp)) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            // Content region: capped when collapsed (extra content is
+                            // clipped, with the toggle pill floating at its bottom edge);
+                            // when expanded it takes nearly the whole area and scrolls
+                            // internally (Younis allowed عرض المزيد to open the full post).
+                            val contentScroll = rememberScrollState()
+                            val contentCap = if (expanded) {
+                                (areaMaxHeight - 145.dp).coerceAtLeast(200.dp)
+                            } else {
+                                (cardCap - 115.dp).coerceAtLeast(80.dp)
                             }
-                        },
-                    )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = contentCap)
+                                    .clipToBounds(),
+                            ) {
+                                Column(
+                                    modifier = Modifier.then(if (expanded) Modifier.verticalScroll(contentScroll) else Modifier),
+                                ) {
+                                    PostCardHead(
+                                        post, userId, isAdmin, onEdit, onDelete, onReport,
+                                        { index -> onOpenMedia(post.mediaUrls, index) },
+                                        isDetailsMode = true,
+                                        showAllMedia = expanded,
+                                        bodyExpanded = expanded,
+                                        cappedBodyLines = 4,
+                                    )
+                                }
+                                // The expand/collapse pill is OUTSIDE the scrollable part
+                                // so it stays pinned at the region's visible bottom edge
+                                // (inside, it would sit at the bottom of the long content).
+                                val hasMore = (post.body?.length ?: 0) > 200 || post.mediaUrls.size > 3
+                                if (hasMore) {
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = MaterialTheme.colorScheme.surface,
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
+                                        modifier = Modifier.align(Alignment.BottomStart).padding(2.dp),
+                                    ) {
+                                        Text(
+                                            if (expanded) PT.showLess else PT.showMore,
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                            color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(50))
+                                                .clickable { expanded = !expanded }
+                                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                                        )
+                                    }
+                                }
+                            }
+                            PostCardActions(post, onSupport, {}, isSaved, onToggleSave)
+                        }
+                    }
+                }
+                Text(
+                    "${PT.commentsTitle} (${post.commentCount})",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 2.dp),
+                )
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 24.dp),
+                ) {
+                    commentItems()
                 }
             }
         }
@@ -1260,9 +1291,6 @@ internal fun PlatformCreate(
     var postText by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<List<PickedMedia>>(emptyList()) }
     var busy by remember { mutableStateOf(false) }
-    // 4e: per-file upload progress shown in the publishing overlay.
-    var uploadDone by remember { mutableStateOf(0) }
-    var uploadTotal by remember { mutableStateOf(0) }
 
     val imageCount = selected.count { !it.isVideo }
     val videoCount = selected.count { it.isVideo }
@@ -1325,6 +1353,9 @@ internal fun PlatformCreate(
     }
 
     fun publish() {
+        // 4k: no double publish — a second tap while busy is ignored (the button is also
+        // disabled and the overlay blocks touches, this is the belt-and-braces guard).
+        if (busy) return
         val text = postText.trim()
         if (text.isEmpty() && selected.isEmpty()) { show(PT.needContent); return }
         PlatformRules.findBannedWord(text)?.let { show(PT.bannedInPost(it)); return }
@@ -1334,17 +1365,12 @@ internal fun PlatformCreate(
         val wordCount = text.split(Regex("\\s+")).count { it.isNotEmpty() }
         if (wordCount > PlatformRules.MAX_POST_WORDS) { show(PT.postTooLong); return }
         busy = true
-        uploadDone = 0
-        uploadTotal = selected.size
         scope.launch {
             // 4d: guard the whole coroutine — an uncaught exception here (expired URI permission,
             // unreadable file, OOM while reading) crashed the app instead of showing an error.
             try {
                 val media = selected.map { pm -> readMediaForUpload(context, pm) }
-                viewModel.publishPost(token, refreshToken, userId, text.ifBlank { null }, media, onProgress = { done, total ->
-                    uploadDone = done
-                    uploadTotal = total
-                })
+                viewModel.publishPost(token, refreshToken, userId, text.ifBlank { null }, media, onProgress = { _, _ -> })
                     .onSuccess { busy = false; onPublished() }
                     .onFailure { busy = false; show(describeError(it as? Exception ?: Exception())) }
             } catch (e: Exception) {
@@ -1375,16 +1401,15 @@ internal fun PlatformCreate(
             Spacer(Modifier.width(4.dp))
             Text(PT.newPost, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
-            // 4g: publish is a transparent outlined rectangle that turns solid/dark once
-            // there is content (Younis). publish() itself validates empties, limits and
-            // banned words.
-            val hasContent = postText.isNotBlank() || selected.isNotEmpty()
+            // 4k (Younis): publish is a SOLID filled blue rectangle with 15% corners,
+            // same blue + white label as the "+ إضافة منشور" button (was a thin outlined
+            // pill that only filled once there was content). publish() itself still
+            // validates empties, limits and banned words.
             Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = if (hasContent) MaterialTheme.colorScheme.primary else Color.Transparent,
-                border = BorderStroke(1.dp, if (hasContent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
+                shape = RoundedCornerShape(percent = 15),
+                color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(percent = 15))
                     .clickable(enabled = !busy) { publish() },
             ) {
                 // 4i: the نشر rectangle is 20% bigger (padding + text) (Younis).
@@ -1392,7 +1417,7 @@ internal fun PlatformCreate(
                     PT.publish,
                     style = MaterialTheme.typography.labelLarge.copy(fontSize = 17.sp),
                     fontWeight = FontWeight.SemiBold,
-                    color = if (hasContent) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
                 )
             }
@@ -1485,7 +1510,8 @@ internal fun PlatformCreate(
                 Text(PT.addMedia())
             }
         }
-        // 4e: publishing overlay with per-file progress; blocks touches while busy.
+        // 4e/4k: publishing overlay — spinner + plain "جاري النشر..." text (Younis: no
+        // numeric counters); blocks touches while busy so publish can't be tapped twice.
         if (busy) {
             Box(
                 modifier = Modifier
@@ -1501,7 +1527,7 @@ internal fun PlatformCreate(
                     ) {
                         CircularProgressIndicator()
                         Spacer(Modifier.height(12.dp))
-                        Text(PT.publishing(uploadDone, uploadTotal), style = MaterialTheme.typography.bodyMedium)
+                        Text(PT.publishing, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }

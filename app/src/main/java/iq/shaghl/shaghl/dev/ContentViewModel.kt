@@ -328,7 +328,8 @@ class ContentViewModel : ViewModel() {
     // ---- Platform (المنصة) phase 4a: comments, create, delete, report, daily limit ----
 
     /** Comments of the post currently open in details. */
-    private val _postComments = MutableStateFlow(ListState<iq.shaghl.shaghl.dev.data.PostComment>())
+    // internal (not private) so UI tests can seed comments directly.
+    internal val _postComments = MutableStateFlow(ListState<iq.shaghl.shaghl.dev.data.PostComment>())
     val postComments: StateFlow<ListState<iq.shaghl.shaghl.dev.data.PostComment>> = _postComments
 
     /** Viewer is a platform admin (delete anything, admin badge). Column read is lenient

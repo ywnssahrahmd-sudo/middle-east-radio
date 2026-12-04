@@ -134,7 +134,7 @@ private fun HomeTopBar(
     onOpenSearch: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
-    GradientHeader(modifier = Modifier.height(72.dp)) {
+    GradientHeader(modifier = Modifier.height(52.dp)) {
         // Start side (right in RTL): requests (paper plane) first, then notifications.
         // Requests uses the filled Cupertino plane so it reads as the distinctive action.
         Icon(ShaghlIcons.RequestsPlane, contentDescription = null,

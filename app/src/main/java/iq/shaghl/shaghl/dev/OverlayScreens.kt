@@ -5,6 +5,7 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -67,20 +69,37 @@ internal val HeaderBrush = androidx.compose.ui.graphics.Brush.linearGradient(
     listOf(androidx.compose.ui.graphics.Color(0xFF06608F), androidx.compose.ui.graphics.Color(0xFF0880BF), androidx.compose.ui.graphics.Color(0xFF34A3DA)),
 )
 
-/** 4v: curved gradient header (28dp bottom corners, Shaghl blue) shared by every screen. Content is white. */
+/** 4x: floating rounded glass header (mockup 2 shape + mockup 4 translucent look): inset card, 24dp corners,
+ *  translucent Shaghl-blue gradient, thin white border, soft shadow. Content is white. */
 @Composable
 internal fun GradientHeader(modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides androidx.compose.ui.graphics.Color.White) {
-        Row(
-            modifier = modifier.fillMaxWidth()
-                .clip(androidx.compose.foundation.shape.RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
-                .background(HeaderBrush)
-                .padding(horizontal = 12.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            content = content,
-        )
+        Box(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 6.dp)) {
+            Row(
+                modifier = modifier.fillMaxWidth()
+                    .androidx_shadow(shape)
+                    .clip(shape)
+                    .background(HeaderGlassBrush)
+                    .border(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.45f), shape)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                content = content,
+            )
+        }
     }
 }
+
+internal val HeaderGlassBrush = androidx.compose.ui.graphics.Brush.linearGradient(
+    listOf(
+        androidx.compose.ui.graphics.Color(0xFF06608F).copy(alpha = 0.88f),
+        androidx.compose.ui.graphics.Color(0xFF0880BF).copy(alpha = 0.82f),
+        androidx.compose.ui.graphics.Color(0xFF34A3DA).copy(alpha = 0.78f),
+    ),
+)
+
+private fun Modifier.androidx_shadow(shape: androidx.compose.ui.graphics.Shape): Modifier =
+    this.shadow(10.dp, shape, ambientColor = androidx.compose.ui.graphics.Color(0xFF0880BF), spotColor = androidx.compose.ui.graphics.Color(0xFF0880BF))
 
 @Composable
 internal fun HeaderTitle(text: String, modifier: Modifier = Modifier) {
@@ -101,7 +120,7 @@ internal fun HeaderCircleButton(onClick: () -> Unit, content: @Composable () -> 
 /** Header bar for pushed screens: back button at the start side, centered title. */
 @Composable
 internal fun OverlayHeader(title: String, onBack: () -> Unit, trailing: (@Composable () -> Unit)? = null) {
-    GradientHeader(modifier = Modifier.height(64.dp)) {
+    GradientHeader(modifier = Modifier.height(48.dp)) {
         HeaderCircleButton(onBack) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(28.dp))
         }

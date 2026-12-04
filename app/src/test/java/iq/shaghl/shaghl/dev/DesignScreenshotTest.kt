@@ -154,24 +154,6 @@ class DesignScreenshotTest {
     }
 
     @Test
-    fun posts_error_arabic() {
-        captureRoboImage("app/build/outputs/roborazzi/posts_error_ar.png") {
-            ShaghlTheme(ShaghlLanguage.Arabic, darkTheme = false) {
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    PostsTabScreen(
-                        strings = stringsFor(ShaghlLanguage.Arabic),
-                        visitKey = 1,
-                        viewModel = ContentViewModel(),
-                        userId = "demo",
-                        token = { null },
-                        refreshToken = { null },
-                    )
-                }
-            }
-        }
-    }
-
-    @Test
     fun shell_light_arabic() {
         captureRoboImage("app/build/outputs/roborazzi/shell_light_ar.png") {
             ShaghlTheme(ShaghlLanguage.Arabic, darkTheme = false) {

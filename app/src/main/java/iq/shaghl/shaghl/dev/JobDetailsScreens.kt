@@ -74,7 +74,7 @@ fun JobDetailsOverlayScreen(
     val isOwn = job.postedBy != null && job.postedBy == viewerId
     BackHandler(onBack = onBack)
     Column(
-        modifier = modifier.fillMaxSize()
+        modifier = modifier.then(smoothEnterModifier()).fillMaxSize()
             .background(MaterialTheme.colorScheme.surface)
             .systemBarsPadding(),
     ) {

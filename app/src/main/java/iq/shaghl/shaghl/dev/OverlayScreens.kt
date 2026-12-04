@@ -55,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -100,6 +101,18 @@ internal val HeaderKufi = androidx.compose.ui.text.font.FontFamily(
     ),
 )
 internal val LocalHeaderSize = androidx.compose.runtime.compositionLocalOf { HeaderSize.TAB }
+
+/** 4aj (Younis): pushed screens glide in softly (fade + short slide from the left edge)
+ *  instead of snapping instantly "like a web page / HTML". */
+@Composable
+internal fun smoothEnterModifier(): Modifier {
+    val a = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(Unit) { a.animateTo(1f, tween(280)) }
+    return Modifier.graphicsLayer {
+        alpha = a.value
+        translationX = (1f - a.value) * -140f
+    }
+}
 
 /** 4aa: glass header #16 (gradient rim). About 20-40% tinted translucent layers, no blur dependency.
  *  Reports ZERO layout height so the screen content scrolls under it; screens add GlassHeaderInset at their top. */
@@ -244,7 +257,7 @@ fun SettingsOverlayScreen(
         }
         Spacer(Modifier.height(24.dp))
         Text(
-            strings.aboutVersion,
+            strings.aboutVersion + " · 4aj",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),

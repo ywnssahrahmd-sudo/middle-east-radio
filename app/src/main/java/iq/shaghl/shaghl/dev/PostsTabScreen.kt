@@ -643,31 +643,19 @@ private fun PostCardActions(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                // 4aj: heart and comments stand adjacent, icon centers ~76dp (~1.2cm) apart.
+                horizontalArrangement = Arrangement.spacedBy(0.dp),
             ) {
                 SupportActionButton(isSupported = post.likedByMe, count = post.likeCount, onClick = onSupport)
                 StackedActionChip(
                     onClick = onOpenComments,
                     icon = ContentIcons.ChatCircle,
                     label = "تعليقات",
+                    count = post.commentCount,
                     tint = MaterialTheme.colorScheme.primary,
                     contentDescription = null,
                     iconSize = 26.dp,
                 )
-                // 4ai: both counters moved to the left, beside the comments icon.
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "(${post.likeCount})",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        "(${post.commentCount})",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
                 Spacer(Modifier.weight(1f))
                 if (showReport) {
                     FloatChip(onClick = onReport, padH = 11.dp) {
@@ -985,24 +973,26 @@ private fun SupportActionButton(isSupported: Boolean, count: Int, onClick: () ->
     // outline heart, liked = filled red heart. Un-supporting stays instant.
     // 4ai (Younis): a supported post fills heart + label + count with the identity blue, not red.
     val tint = MaterialTheme.colorScheme.primary
-    // 4ai: heart and comment icon balanced at 26dp (both ~20% smaller); no count under the label.
+    // 4aj: counter back under the label; heart and comment icon balanced at 26dp.
     StackedActionChip(
         onClick = onClick,
         icon = if (isSupported) ContentIcons.HeartFill else ContentIcons.Heart,
         label = PT.supportIt,
+        count = count,
         tint = tint,
         contentDescription = PT.supportIt,
         iconSize = 26.dp,
     )
 }
 
-/** 4ai (Younis): flat action item — icon on top, its label under it. Counters moved out
- *  of the items: they sit beside the comments icon (see PostCardActions). */
+/** 4ai (Younis): flat action item — icon on top, its label under it. 4aj: the counter
+ *  sits under each item again, and the two items stand ~1cm apart (see PostCardActions). */
 @Composable
 private fun StackedActionChip(
     onClick: () -> Unit,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
+    count: Int,
     tint: Color,
     contentDescription: String?,
     iconSize: androidx.compose.ui.unit.Dp = 26.dp,
@@ -1022,6 +1012,7 @@ private fun StackedActionChip(
         Icon(icon, contentDescription = contentDescription, modifier = Modifier.size(iconSize), tint = tint)
         Spacer(Modifier.height(2.dp))
         Text(label, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = tint)
+        Text("($count)", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = tint)
     }
 }
 
@@ -1178,6 +1169,7 @@ internal fun PlatformDetails(
     fun show(msg: String) = scope.launch { snackbar.showSnackbar(msg) }
 
     Scaffold(
+        modifier = smoothEnterModifier(),
         // 4j: zero content window insets — parent Scaffold already handles the status
         // bar; the defaults doubled it and pushed the header down (Younis's 4j shot).
         contentWindowInsets = WindowInsets(0, 0, 0, 0),

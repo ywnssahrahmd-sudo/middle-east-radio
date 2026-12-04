@@ -236,33 +236,7 @@ internal fun salaryShown(raw: String?, strings: DemoStrings): String? {
     return if (t.all { it.isDigit() }) "$t ${strings.currencyIqd}" else t
 }
 
-/** Poster account name, medium size, shown above the job title (no photo). */
-@Composable
-internal fun PosterName(name: String?) {
-    if (name.isNullOrBlank()) return
-    // 4b: label "اسم الناشر:" + the name in a small rounded rectangle (not a pill).
-    // 4c: the rectangle wraps the name text only; no fixed or minimum width.
-    Row(modifier = Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            "اسم الناشر:",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.width(6.dp))
-        Surface(
-            shape = RoundedCornerShape(8.dp),
-            color = Color(0xFFE8F4FB),
-        ) {
-            Text(
-                name,
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 16.sp, lineHeight = 20.sp),
-                color = MaterialTheme.colorScheme.primary,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 0.dp),
-            )
-        }
-    }
-}
+/** Poster account name — REMOVED in 4aj (Younis: no publisher name anywhere in jobs). */
 
 /** Poster (account that published the job): round photo (initial if none) + name. */
 @Composable
@@ -513,11 +487,13 @@ fun JobsTabScreen(
                                 onRefresh = { viewModel.loadJobs(token, refreshToken, refreshOnly = true) },
                                 modifier = Modifier.fillMaxSize(),
                             ) {
+                                // 4aj: search/filter changes fade the results softly, no web-like snap.
+                                Crossfade(targetState = filtered, animationSpec = tween(250), label = "jobs-filter") { shownJobs ->
                                 LazyColumn(
                                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                                     verticalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
-                                    items(filtered, key = { it.id }) { job ->
+                                    items(shownJobs, key = { it.id }) { job ->
                                         JobCard(
                                             job, strings, language,
                                             onClick = { onOpenDetails(job) },
@@ -526,6 +502,7 @@ fun JobsTabScreen(
                                             },
                                         )
                                     }
+                                }
                                 }
                             }
                         }
@@ -664,9 +641,9 @@ internal fun JobCard(
                 onClick = onClick,
             ),
         ) {
-            // 4b: three-dots menu moved up, aligned with the publisher name row at the end edge.
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(modifier = Modifier.weight(1f)) { PosterName(job.posterName) }
+                // 4aj: publisher name removed from the jobs section completely (4ai missed this card).
+                Spacer(Modifier.weight(1f))
                 if (menu != null) menu()
             }
             Row(verticalAlignment = Alignment.CenterVertically) {

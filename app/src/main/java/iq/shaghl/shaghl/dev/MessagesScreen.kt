@@ -10,6 +10,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -175,6 +176,13 @@ private fun statusInt(s: String) = when (s) { "seen" -> 2; "delivered" -> 1; els
  */
 object MessagesStore : iq.shaghl.shaghl.dev.data.RealtimeListener {
     val conversations = mutableStateListOf<Conversation>()
+
+    /** 4aj: long-press delete hides the thread locally. Server-side delete needs a
+     *  backend endpoint (DELETE /conversations/:id) — it does not exist yet, so the
+     *  thread comes back on the next full reload. */
+    fun hideLocal(c: Conversation) {
+        conversations.remove(c)
+    }
     var error by mutableStateOf<String?>(null)
     var listLoaded by mutableStateOf(false)
     var activeConvId: String? = null
@@ -487,9 +495,9 @@ object MessagesStore : iq.shaghl.shaghl.dev.data.RealtimeListener {
 }
 
 private val Brand = Color(0xFF0880BF)
-// 4ai: my bubble = identity blue lightened 50%; text on it = dark navy.
-private val BrandLight = Color(0xFF84BFDF)
-private val MyBubbleFg = Color(0xFF0B3950)
+// 4aj: my bubble = very dark luxurious black, theirs = dark luxurious grey; text white in both.
+private val MyBubbleBg = Color(0xFF141414)
+private val TheirBubbleBg = Color(0xFF3A3A3A)
 
 /** 4ai: darken a color toward black by fraction f (0..1). */
 private fun Color.darkenedBy(f: Float) = Color(red * (1f - f), green * (1f - f), blue * (1f - f), alpha)
@@ -550,6 +558,9 @@ fun MessagesTabScreen(
 @Composable
 internal fun ConversationsScreen(modifier: Modifier = Modifier, onOpen: (Conversation) -> Unit) {
     var query by remember { mutableStateOf("") }
+    // 4aj: long-press a conversation -> delete / report menu.
+    var menuFor by remember { mutableStateOf<Conversation?>(null) }
+    var reportInfo by remember { mutableStateOf(false) }
     val all = MessagesStore.conversations
     val shown = all.filter { query.isBlank() || it.name.contains(query.trim(), ignoreCase = true) }
     Column(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -569,6 +580,11 @@ internal fun ConversationsScreen(modifier: Modifier = Modifier, onOpen: (Convers
                     Spacer(Modifier.height(12.dp))
                     Text(MT.empty, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+            }
+        } else if (shown.isEmpty()) {
+            // 4aj: centered text when a search matches nothing.
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("لا توجد نتائج", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
             LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
@@ -593,17 +609,49 @@ internal fun ConversationsScreen(modifier: Modifier = Modifier, onOpen: (Convers
                         }
                     }
                 }
-                items(shown, key = { it.id }) { c -> ConversationRow(c) { onOpen(c) } }
+                items(shown, key = { it.id }) { c -> ConversationRow(c, onClick = { onOpen(c) }, onLongPress = { menuFor = c }) }
             }
         }
     }
+
+    menuFor?.let { c ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { menuFor = null },
+            title = { Text(c.name) },
+            text = {
+                Column {
+                    Text(
+                        "حذف المحادثة",
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.fillMaxWidth().clickable { MessagesStore.hideLocal(c); menuFor = null }.padding(vertical = 12.dp),
+                    )
+                    Text(
+                        "إبلاغ عن المحادثة",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.fillMaxWidth().clickable { menuFor = null; reportInfo = true }.padding(vertical = 12.dp),
+                    )
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { menuFor = null }) { Text("إلغاء") }
+            },
+        )
+    }
+    if (reportInfo) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { reportInfo = false },
+        text = { Text("الإبلاغ عن المحادثات يحتاج دعماً من السيرفر، وسيتوفر قريباً.") },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = { reportInfo = false }) { Text("حسناً") }
+        },
+    )
 }
 
 @Composable
 private fun SearchField(value: String, onChange: (String) -> Unit) {
     Row(
         modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(40.dp)
-            .clip(RoundedCornerShape(20.dp)).background(Color(0xFF8DC0E1))
+            .clip(RoundedCornerShape(20.dp)).background(Color(0xFF52A6D2))
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -622,12 +670,13 @@ private fun SearchField(value: String, onChange: (String) -> Unit) {
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun ConversationRow(c: Conversation, onClick: () -> Unit) {
+private fun ConversationRow(c: Conversation, onClick: () -> Unit, onLongPress: () -> Unit) {
     val last = c.last
     val unread = c.unread > 0
     Row(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
+        modifier = Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongPress).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         MsgAvatar(c.name, 56, online = c.online, dotSize = 16, avatarUrl = c.avatarUrl)
@@ -731,7 +780,7 @@ internal fun ChatScreen(conv: Conversation, modifier: Modifier = Modifier, onBac
     val appInset = LocalAppBottomInset.current
     val keyboardLift = with(density) { (imeBottom - appInset.roundToPx()).coerceAtLeast(0).toDp() }
 
-    Column(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Column(modifier = modifier.then(smoothEnterModifier()).fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         ChatTopBar(conv, onBack)
         MessagesStore.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp, modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp, top = GlassInsetChat + 8.dp)) }
         LazyColumn(
@@ -807,9 +856,11 @@ internal fun ChatScreen(conv: Conversation, modifier: Modifier = Modifier, onBac
 @Composable
 private fun ChatTopBar(conv: Conversation, onBack: () -> Unit) {
     GradientHeader(size = HeaderSize.CHAT) {
-        androidx.compose.material3.IconButton(onClick = onBack, modifier = Modifier.offset(x = 10.dp)) {
+        androidx.compose.material3.IconButton(onClick = onBack, modifier = Modifier.offset(x = 14.dp)) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
         }
+        // 4aj: the arrow sits farther from the avatar and name.
+        Spacer(Modifier.width(14.dp))
         MsgAvatar(conv.name, 40, online = conv.online, dotSize = 13, avatarUrl = conv.avatarUrl)
         Spacer(Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {
@@ -888,8 +939,8 @@ private fun Bubble(
     } else {
         RoundedCornerShape(topStart = if (joinedTop) small else big, topEnd = big, bottomEnd = big, bottomStart = if (joinedBottom) small else big)
     }
-    val bg = if (m.deleted) Color.Transparent else if (m.mine) BrandLight else MaterialTheme.colorScheme.surfaceContainerHigh
-    val fg = if (m.mine) MyBubbleFg else MaterialTheme.colorScheme.onSurface
+    val bg = if (m.deleted) Color.Transparent else if (m.mine) MyBubbleBg else TheirBubbleBg
+    val fg = Color.White
     val quoted = m.replyToId?.let { id -> conv.messages.firstOrNull { it.id == id } }
     Column(
         modifier = modifier.fillMaxWidth().padding(top = if (joinedTop) 2.dp else 8.dp),
@@ -1112,29 +1163,30 @@ private fun InputBar(
         }
         if (recording) Row(
             modifier = Modifier.weight(1f).heightIn(min = 40.dp).clip(RoundedCornerShape(22.dp))
-                .background(if (cancelHint) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerHigh.darkenedBy(0.3f))
+                .background(if (cancelHint) MaterialTheme.colorScheme.errorContainer else Brand)
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
             Box(Modifier.size(10.dp).clip(CircleShape).background(Color(0xFFE53935)))
             Spacer(Modifier.width(8.dp))
-            Text(durText(recordMs), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+            Text(durText(recordMs), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = Color.White)
             Spacer(Modifier.width(14.dp))
             Text(if (cancelHint) "أفلت للإلغاء" else "اسحب للإلغاء", style = MaterialTheme.typography.labelMedium,
-                color = if (cancelHint) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                color = if (cancelHint) MaterialTheme.colorScheme.error else Color.White.copy(alpha = 0.85f))
         } else Box(
             modifier = Modifier.weight(1f).heightIn(min = 40.dp).clip(RoundedCornerShape(22.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh.darkenedBy(0.3f))
+                // 4aj: the write bar takes the voice button's identity blue.
+                .background(Brand)
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
-            if (draft.isEmpty()) Text(MT.hint, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+            if (draft.isEmpty()) Text(MT.hint, color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodyMedium)
             BasicTextField(
                 value = draft,
                 onValueChange = onChange,
                 maxLines = 4,
-                textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+                textStyle = MaterialTheme.typography.bodyMedium.copy(color = Color.White),
                 modifier = Modifier.fillMaxWidth(),
             )
         }

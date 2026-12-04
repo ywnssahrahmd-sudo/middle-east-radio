@@ -438,6 +438,10 @@ object ContentApi {
 
     fun deletePost(bearer: String, postId: String) = write("DELETE", "/posts?id=eq.$postId", bearer, null)
 
+    /** 4f: edit a post's body (server allows editing once). */
+    fun updatePost(bearer: String, postId: String, body: String) =
+        write("PATCH", "/posts?id=eq.$postId", bearer, JSONObject().put("body", body.trim()))
+
     fun reportPost(bearer: String, reporterId: String, postId: String, reason: String) {
         val body = JSONObject()
             .put("reporter_id", reporterId).put("target", "post")

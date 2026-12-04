@@ -1,5 +1,6 @@
 package iq.shaghl.shaghl.dev
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -19,7 +20,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -29,6 +33,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -40,6 +45,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -72,6 +78,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
@@ -91,8 +98,16 @@ import iq.shaghl.core.ui.ShaghlErrorState
 import iq.shaghl.core.ui.ShimmerPostsCover
 import iq.shaghl.shaghl.dev.data.Post
 import iq.shaghl.shaghl.dev.data.PostComment
+import android.widget.Toast
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Platform tab texts — Arabic only for now (Kurdish/English pending, same as the
  *  old app's platform screen). Centralized so a later localization pass is one edit. */
@@ -125,6 +140,26 @@ private object PT {
     fun addMedia() = "إضافة صور أو فيديو (حتى ${PlatformRules.MAX_IMAGES_PER_POST} صور و ${PlatformRules.MAX_VIDEOS_PER_POST} فيديو)"
     const val needContent = "اكتب نصاً أو أضف صوراً/فيديو قبل النشر."
     const val mediaPickFailed = "تعذّرت قراءة الملفات المختارة. جرّب اختيارها مرة أخرى."
+    const val editPost = "تعديل المنشور"
+    const val copyText = "نسخ النص"
+    const val textCopied = "تم نسخ النص."
+    const val postEdited = "تم تعديل المنشور."
+    const val saveImage = "حفظ الصورة"
+    const val saveAllImages = "حفظ الكل"
+    const val savedToGallery = "تم الحفظ في المعرض."
+    const val saveFailed = "تعذّر الحفظ. حاول مرة أخرى."
+    fun savedCount(done: Int, total: Int) = "تم حفظ $done من $total في المعرض."
+    const val saveAction = "حفظ"
+    const val cancelAction = "إلغاء"
+    const val editPostHint = "عدّل نص المنشور..."
+    const val savePost = "حفظ المنشور"
+    const val filterNewest = "الأحدث"
+    const val filterAll = "الكل"
+    const val filterMostSupported = "الأكثر دعماً"
+    const val filterMine = "منشوراتي"
+    const val filterSaved = "محفوظاتي"
+    const val noMinePosts = "لا توجد منشورات لك بعد."
+    const val noSavedPosts = "لا توجد منشورات محفوظة بعد."
     const val postTooLong = "النص طويل جداً: الحد الأقصى 1000 كلمة."
     fun publishing(done: Int, total: Int) = if (total > 0) "جاري النشر... $done/$total" else "جاري النشر..."
     const val deletePost = "حذف المنشور"
@@ -166,6 +201,11 @@ fun PostsTabScreen(
     var route by remember(visitKey) { mutableStateOf<PlatformRoute>(PlatformRoute.Feed) }
     var viewerMedia by remember { mutableStateOf<Pair<List<String>, Int>?>(null) }
     var reportPostId by remember { mutableStateOf<String?>(null) }
+    var editPostTarget by remember { mutableStateOf<Post?>(null) }
+
+    // 4f: the system Back arrow/gesture must go one screen back, not exit the app.
+    // (The viewer and dialogs are Dialogs and dismiss on Back by themselves.)
+    BackHandler(enabled = route != PlatformRoute.Feed) { route = PlatformRoute.Feed }
 
     var minShimmer by remember(visitKey) { mutableStateOf(true) }
     LaunchedEffect(visitKey) {
@@ -175,10 +215,12 @@ fun PostsTabScreen(
     LaunchedEffect(visitKey) {
         viewModel.loadPosts(token, refreshToken, userId)
         viewModel.loadPlatformMeta(token, refreshToken, userId)
+        viewModel.loadSavedPosts(context, userId)
     }
     val state by viewModel.posts.collectAsStateWithLifecycle()
     val isAdmin by viewModel.isPlatformAdmin.collectAsStateWithLifecycle()
     val usedToday by viewModel.postsUsedToday.collectAsStateWithLifecycle()
+    val savedIds by viewModel.savedPostIds.collectAsStateWithLifecycle()
     val remaining = (PlatformRules.MAX_DAILY_POSTS - (usedToday ?: 0)).coerceAtLeast(0)
 
     fun show(msg: String) = scope.launch { snackbar.showSnackbar(msg) }
@@ -211,7 +253,10 @@ fun PostsTabScreen(
                     }
                 },
                 onReport = { reportPostId = it },
+                onEdit = { editPostTarget = it },
                 onOpenMedia = { urls, index -> viewerMedia = urls to index },
+                savedIds = savedIds,
+                onToggleSave = { viewModel.toggleSavedPost(context, userId, it.id) },
             )
             is PlatformRoute.Details -> {
                 val post = state.data?.firstOrNull { it.id == r.postId }
@@ -228,6 +273,8 @@ fun PostsTabScreen(
                         feedback = feedback,
                         snackbar = snackbar,
                         onBack = { route = PlatformRoute.Feed },
+                        isSaved = post.id in savedIds,
+                        onToggleSave = { viewModel.toggleSavedPost(context, userId, post.id) },
                         onDelete = {
                             scope.launch {
                                 viewModel.removePost(token, refreshToken, userId, post.id)
@@ -236,6 +283,7 @@ fun PostsTabScreen(
                             }
                         },
                         onReport = { reportPostId = post.id },
+                        onEdit = { editPostTarget = post },
                         onOpenMedia = { urls, index -> viewerMedia = urls to index },
                         onSupport = {
                             if (!post.likedByMe) feedback.playSupport()
@@ -267,6 +315,42 @@ fun PostsTabScreen(
         viewerMedia?.let { (urls, index) ->
             FullScreenMediaDialog(urls = urls, initialIndex = index, onDismiss = { viewerMedia = null })
         }
+        // 4f: edit-post dialog (server allows editing once).
+        editPostTarget?.let { target ->
+            var draft by remember(target.id) { mutableStateOf(target.body.orEmpty()) }
+            var saving by remember(target.id) { mutableStateOf(false) }
+            AlertDialog(
+                onDismissRequest = { if (!saving) editPostTarget = null },
+                title = { Text(PT.editPost, fontWeight = FontWeight.Bold) },
+                text = {
+                    OutlinedTextField(
+                        value = draft,
+                        onValueChange = { draft = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text(PT.editPostHint) },
+                        minLines = 3,
+                        shape = RoundedCornerShape(16.dp),
+                    )
+                },
+                confirmButton = {
+                    Button(
+                        enabled = !saving && draft.isNotBlank(),
+                        shape = ShaghlButtonShape,
+                        onClick = {
+                            saving = true
+                            scope.launch {
+                                viewModel.editPost(token, refreshToken, target.id, draft)
+                                    .onSuccess { saving = false; editPostTarget = null; show(PT.postEdited) }
+                                    .onFailure { saving = false; show(describeError(it as? Exception ?: Exception())) }
+                            }
+                        },
+                    ) { Text(PT.saveAction) }
+                },
+                dismissButton = {
+                    TextButton(enabled = !saving, onClick = { editPostTarget = null }) { Text(PT.cancelAction) }
+                },
+            )
+        }
         reportPostId?.let { pid ->
             ReportPostDialog(
                 onDismiss = { reportPostId = null },
@@ -289,7 +373,7 @@ fun PostsTabScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PlatformFeed(
+internal fun PlatformFeed(
     strings: DemoStrings,
     state: ListState<Post>,
     loading: Boolean,
@@ -305,7 +389,10 @@ private fun PlatformFeed(
     onSupport: (Post) -> Unit,
     onDelete: (Post) -> Unit,
     onReport: (String) -> Unit,
+    onEdit: (Post) -> Unit,
     onOpenMedia: (List<String>, Int) -> Unit,
+    savedIds: Set<String>,
+    onToggleSave: (Post) -> Unit,
 ) {
     Scaffold(
         topBar = {
@@ -343,11 +430,37 @@ private fun PlatformFeed(
             }
         },
     ) { innerPadding ->
+        // 4f: feed filter chips (Younis): الأحدث، الكل (default)، الأكثر دعماً، منشوراتي، محفوظاتي.
+        // Client-side on the already-fetched list (no extra server round-trips).
+        var feedFilter by remember(visitKey) { mutableStateOf(PlatformFeedFilter.ALL) }
+        Column(modifier = Modifier.padding(innerPadding)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            PlatformFeedFilter.entries.forEach { f ->
+                val selected = feedFilter == f
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.clip(RoundedCornerShape(16.dp)).clickable { feedFilter = f },
+                ) {
+                    Text(
+                        f.label(),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                    )
+                }
+            }
+        }
         Crossfade(
             targetState = loading,
             animationSpec = tween(durationMillis = SHIMMER_CONTENT_FADE_IN_MS),
             label = "posts-cover",
-            modifier = Modifier.padding(innerPadding),
         ) { isLoading ->
             when {
                 isLoading -> ShimmerPostsCover(runKey = visitKey)
@@ -357,32 +470,66 @@ private fun PlatformFeed(
                     onRetry = onRetry,
                 )
                 state.data.isNullOrEmpty() -> PlatformEmptyState(onCreate = onCreate)
-                else -> PullToRefreshBox(
-                    isRefreshing = state.refreshing,
-                    onRefresh = onRefresh,
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    LazyColumn(
-                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 96.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        items(state.data!!, key = { it.id }) { post ->
-                            PostCard(
-                                post = post,
-                                canDelete = isAdmin || post.authorId == userId,
-                                onCardClick = { onOpenPost(post.id) },
-                                onSupport = { onSupport(post) },
-                                onOpenComments = { onOpenPost(post.id) },
-                                onReport = { onReport(post.id) },
-                                onDelete = { onDelete(post) },
-                                onMediaClick = { index -> onOpenMedia(post.mediaUrls, index) },
+                else -> {
+                    val shown = remember(state.data, feedFilter, savedIds, userId) {
+                        val base = state.data.orEmpty()
+                        when (feedFilter) {
+                            PlatformFeedFilter.ALL -> base
+                            PlatformFeedFilter.NEWEST -> base.sortedByDescending { it.createdAtMillis }
+                            PlatformFeedFilter.MOST_SUPPORTED -> base.sortedByDescending { it.likeCount }
+                            PlatformFeedFilter.MINE -> base.filter { it.authorId == userId }
+                            PlatformFeedFilter.SAVED -> base.filter { it.id in savedIds }
+                        }
+                    }
+                    if (shown.isEmpty()) {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text(
+                                if (feedFilter == PlatformFeedFilter.SAVED) PT.noSavedPosts else PT.noMinePosts,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                        }
+                    } else PullToRefreshBox(
+                        isRefreshing = state.refreshing,
+                        onRefresh = onRefresh,
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        LazyColumn(
+                            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 96.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            items(shown, key = { it.id }) { post ->
+                                PostCard(
+                                    post = post,
+                                    viewerId = userId,
+                                    isAdmin = isAdmin,
+                                    onCardClick = { onOpenPost(post.id) },
+                                    onSupport = { onSupport(post) },
+                                    onOpenComments = { onOpenPost(post.id) },
+                                    onReport = { onReport(post.id) },
+                                    onDelete = { onDelete(post) },
+                                    onEdit = { onEdit(post) },
+                                    onMediaClick = { index -> onOpenMedia(post.mediaUrls, index) },
+                                    isSaved = post.id in savedIds,
+                                    onToggleSave = { onToggleSave(post) },
+                                )
+                            }
                         }
                     }
                 }
             }
         }
+        }
     }
+}
+
+/** 4f: platform feed filters. Label order shown to the user: الأحدث، الكل، الأكثر دعماً، منشوراتي، محفوظاتي. */
+internal enum class PlatformFeedFilter(val label: () -> String) {
+    NEWEST({ PT.filterNewest }),
+    ALL({ PT.filterAll }),
+    MOST_SUPPORTED({ PT.filterMostSupported }),
+    MINE({ PT.filterMine }),
+    SAVED({ PT.filterSaved }),
 }
 
 @Composable
@@ -426,14 +573,18 @@ internal fun PlatformEmptyState(onCreate: () -> Unit) {
 @Composable
 internal fun PostCard(
     post: Post,
-    canDelete: Boolean,
+    viewerId: String,
+    isAdmin: Boolean,
     onCardClick: () -> Unit,
     onSupport: () -> Unit,
     onOpenComments: () -> Unit,
     onReport: () -> Unit,
     onDelete: () -> Unit,
+    onEdit: () -> Unit,
     onMediaClick: (Int) -> Unit,
     isDetailsMode: Boolean = false,
+    isSaved: Boolean = false,
+    onToggleSave: () -> Unit = {},
 ) {
     iq.shaghl.core.ui.ShaghlCard {
         Column(
@@ -467,26 +618,9 @@ internal fun PostCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                TextButton(onClick = onReport, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
-                    Icon(
-                        ContentIcons.Flag,
-                        contentDescription = PT.report,
-                        modifier = Modifier.size(16.dp),
-                        tint = MaterialTheme.colorScheme.error,
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(PT.report, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error)
-                }
-                if (canDelete) {
-                    IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) {
-                        Icon(
-                            Icons.Outlined.Delete,
-                            contentDescription = PT.deletePost,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
+                // 4f: three-dots menu (edit / delete / copy text / report).
+                // The red report option is hidden from the post owner.
+                PostActionsMenu(post, viewerId, isAdmin, onEdit, onDelete, onReport)
             }
             if (!post.body.isNullOrBlank()) {
                 Spacer(Modifier.height(12.dp))
@@ -521,6 +655,64 @@ internal fun PostCard(
                     Spacer(Modifier.width(6.dp))
                     Text("${post.commentCount} ${PT.comments}", style = MaterialTheme.typography.labelLarge)
                 }
+                // 4f: save-post (bookmark) toggle, at the end of the action row (Younis).
+                Spacer(Modifier.weight(1f))
+                IconButton(onClick = onToggleSave, modifier = Modifier.size(36.dp)) {
+                    Icon(
+                        if (isSaved) ContentIcons.BookmarkFill else ContentIcons.Bookmark,
+                        contentDescription = PT.savePost,
+                        tint = if (isSaved) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** 4f: three-dots menu on a post card. Owner: edit + delete. Admin: delete.
+ *  Everyone (except owner): report (red). Copy text: everyone when the post has text. */
+@Composable
+private fun PostActionsMenu(
+    post: Post,
+    viewerId: String,
+    isAdmin: Boolean,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    onReport: () -> Unit,
+) {
+    val isOwn = post.authorId != null && post.authorId == viewerId
+    val ctx = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }, modifier = Modifier.size(36.dp)) {
+            Icon(
+                Icons.Filled.MoreVert,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            if (isOwn) {
+                DropdownMenuItem(text = { Text(PT.editPost) }, onClick = { open = false; onEdit() })
+            }
+            if (isOwn || isAdmin) {
+                DropdownMenuItem(text = { Text(PT.deletePost) }, onClick = { open = false; onDelete() })
+            }
+            if (!post.body.isNullOrBlank()) {
+                DropdownMenuItem(text = { Text(PT.copyText) }, onClick = {
+                    open = false
+                    clipboard.setText(AnnotatedString(post.body))
+                    Toast.makeText(ctx, PT.textCopied, Toast.LENGTH_SHORT).show()
+                })
+            }
+            if (!isOwn) {
+                DropdownMenuItem(
+                    text = { Text(PT.report, color = MaterialTheme.colorScheme.error) },
+                    onClick = { open = false; onReport() },
+                )
             }
         }
     }
@@ -629,7 +821,7 @@ private fun SquareMediaGrid(mediaList: List<String>, showAll: Boolean, onMediaCl
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PlatformDetails(
+internal fun PlatformDetails(
     post: Post,
     viewModel: ContentViewModel,
     userId: String,
@@ -639,8 +831,11 @@ private fun PlatformDetails(
     feedback: PlatformFeedback,
     snackbar: SnackbarHostState,
     onBack: () -> Unit,
+    isSaved: Boolean,
+    onToggleSave: () -> Unit,
     onDelete: () -> Unit,
     onReport: () -> Unit,
+    onEdit: () -> Unit,
     onOpenMedia: (List<String>, Int) -> Unit,
     onSupport: () -> Unit,
 ) {
@@ -665,16 +860,20 @@ private fun PlatformDetails(
             )
         },
         bottomBar = {
+            // 4f: compact, consistent bar. With the keyboard CLOSED the lift is zero and the
+            // bar sits right above the app bottom bar. With the keyboard OPEN the app bottom
+            // bar hides (MainActivity) and the lift (ime minus system nav) puts the bar
+            // exactly on top of the keyboard with zero gap.
+            val insetDensity = LocalDensity.current
+            val imeBottom = WindowInsets.ime.getBottom(insetDensity)
+            val navBottom = WindowInsets.navigationBars.getBottom(insetDensity)
+            val keyboardLift = with(insetDensity) { (imeBottom - navBottom).coerceAtLeast(0).toDp() }
             Surface(
-                tonalElevation = 4.dp,
-                shadowElevation = 8.dp,
-                // 4e: was navigationBarsPadding().imePadding() — the double inset floated the box
-                // mid-screen with a gap below it. Scaffold's bottomBar already sits above the
-                // system nav bar; only the keyboard inset is needed here.
-                modifier = Modifier.fillMaxWidth().imePadding(),
+                tonalElevation = 2.dp,
+                modifier = Modifier.fillMaxWidth().padding(bottom = keyboardLift),
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     OutlinedTextField(
@@ -702,18 +901,19 @@ private fun PlatformDetails(
                                     .onFailure { show(describeError(it as? Exception ?: Exception())) }
                             }
                         },
-                        enabled = commentDraft.isNotBlank(),
+                        // 4f: always blue/active (the grey disabled look read as broken); an
+                        // empty draft is a no-op instead of disabling the button.
+                        enabled = true,
                         modifier = Modifier.size(48.dp),
                     ) {
-                        // 4e: platform globe with a small plus (Younis) instead of the paper plane.
+                        // 4f: platform globe with the plus CENTERED inside it (Younis).
                         Box(contentAlignment = Alignment.Center) {
                             Icon(ShaghlIcons.Platform, contentDescription = PT.sendComment, modifier = Modifier.size(22.dp))
                             Icon(
                                 Icons.Default.Add,
                                 contentDescription = null,
                                 modifier = Modifier
-                                    .align(Alignment.BottomEnd)
-                                    .size(11.dp)
+                                    .size(12.dp)
                                     .background(MaterialTheme.colorScheme.primary, CircleShape),
                             )
                         }
@@ -722,31 +922,35 @@ private fun PlatformDetails(
             }
         },
     ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(innerPadding),
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            item(key = "post_${post.id}") {
+        // 4f: the post card is PINNED at the top; only the comments list scrolls.
+        Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+            Box(modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp)) {
                 PostCard(
                     post = post,
-                    canDelete = isAdmin || post.authorId == userId,
+                    viewerId = userId,
+                    isAdmin = isAdmin,
                     onCardClick = {},
                     onSupport = onSupport,
                     onOpenComments = {},
                     onReport = onReport,
                     onDelete = onDelete,
+                    onEdit = onEdit,
                     onMediaClick = { index -> onOpenMedia(post.mediaUrls, index) },
                     isDetailsMode = true,
+                    isSaved = isSaved,
+                    onToggleSave = onToggleSave,
                 )
             }
-            item(key = "comments_header") {
-                Text(
-                    "${PT.commentsTitle} (${post.commentCount})",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-            }
+            Text(
+                "${PT.commentsTitle} (${post.commentCount})",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp),
+            )
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
             val comments = commentsState.data
             when {
                 comments == null && !commentsState.error -> item(key = "comments_loading") {
@@ -779,6 +983,7 @@ private fun PlatformDetails(
                         },
                     )
                 }
+            }
             }
         }
     }
@@ -863,7 +1068,7 @@ private fun readMediaForUpload(context: android.content.Context, pm: PickedMedia
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PlatformCreate(
+internal fun PlatformCreate(
     viewModel: ContentViewModel,
     userId: String,
     token: suspend () -> String?,
@@ -983,15 +1188,35 @@ private fun PlatformCreate(
                         Icon(Icons.Default.Close, contentDescription = PT.close)
                     }
                 },
-                actions = {
-                    Button(
-                        onClick = ::publish,
-                        enabled = !busy && remaining > 0 && (postText.isNotBlank() || selected.isNotEmpty()),
-                        shape = ShaghlButtonShape,
-                        modifier = Modifier.padding(end = 12.dp),
-                    ) { Text(PT.publish, fontWeight = FontWeight.Bold) }
-                },
             )
+        },
+        bottomBar = {
+            // 4f: publish is a medium square "+" button (10% rounded corners), low at the
+            // bottom of the composer within reach (Younis). Rides the keyboard like the
+            // details comment bar (ime minus system nav; the app bottom bar hides on ime).
+            val composerDensity = LocalDensity.current
+            val imeBottom = WindowInsets.ime.getBottom(composerDensity)
+            val navBottom = WindowInsets.navigationBars.getBottom(composerDensity)
+            val composerLift = with(composerDensity) { (imeBottom - navBottom).coerceAtLeast(0).toDp() }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = composerLift)
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                Button(
+                    onClick = ::publish,
+                    // 4f: always blue/active (Younis); publish() itself validates empties, the
+                    // daily limit and banned words and shows the reason instead.
+                    enabled = !busy,
+                    shape = RoundedCornerShape(percent = 10),
+                    contentPadding = PaddingValues(0.dp),
+                    modifier = Modifier.size(56.dp),
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = PT.publish, modifier = Modifier.size(28.dp))
+                }
+            }
         },
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
@@ -1132,7 +1357,6 @@ private fun FullScreenMediaDialog(urls: List<String>, initialIndex: Int, onDismi
             }
             Row(
                 modifier = Modifier.fillMaxWidth().padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(
@@ -1141,6 +1365,7 @@ private fun FullScreenMediaDialog(urls: List<String>, initialIndex: Int, onDismi
                 ) {
                     Icon(Icons.Default.Close, contentDescription = PT.close, tint = Color.White)
                 }
+                Spacer(Modifier.width(12.dp))
                 Surface(shape = CircleShape, color = Color.White.copy(alpha = 0.18f)) {
                     Text(
                         "${pagerState.currentPage + 1} / ${urls.size}",
@@ -1148,6 +1373,42 @@ private fun FullScreenMediaDialog(urls: List<String>, initialIndex: Int, onDismi
                         style = MaterialTheme.typography.labelLarge,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
                     )
+                }
+                Spacer(Modifier.weight(1f))
+                // 4f: save current image / save all images to the gallery (Younis).
+                val ctx = LocalContext.current
+                val scope = rememberCoroutineScope()
+                var saving by remember { mutableStateOf(false) }
+                TextButton(
+                    enabled = !saving,
+                    onClick = {
+                        val url = urls.getOrNull(pagerState.currentPage) ?: return@TextButton
+                        saving = true
+                        scope.launch {
+                            val ok = withContext(Dispatchers.IO) { MediaSaver.save(ctx, url) }
+                            saving = false
+                            Toast.makeText(ctx, if (ok) PT.savedToGallery else PT.saveFailed, Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    modifier = Modifier.background(Color.White.copy(alpha = 0.18f), RoundedCornerShape(20.dp)),
+                ) { Text(PT.saveImage, color = Color.White, style = MaterialTheme.typography.labelLarge) }
+                if (urls.size > 1) {
+                    Spacer(Modifier.width(8.dp))
+                    TextButton(
+                        enabled = !saving,
+                        onClick = {
+                            saving = true
+                            scope.launch {
+                                var done = 0
+                                for (u in urls) {
+                                    if (withContext(Dispatchers.IO) { MediaSaver.save(ctx, u) }) done++
+                                }
+                                saving = false
+                                Toast.makeText(ctx, if (done > 0) PT.savedCount(done, urls.size) else PT.saveFailed, Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        modifier = Modifier.background(Color.White.copy(alpha = 0.18f), RoundedCornerShape(20.dp)),
+                    ) { Text(PT.saveAllImages, color = Color.White, style = MaterialTheme.typography.labelLarge) }
                 }
             }
         }

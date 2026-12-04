@@ -192,6 +192,16 @@ class ContentViewModel : ViewModel() {
     private val _posts = MutableStateFlow(ListState<Post>())
     val posts: StateFlow<ListState<Post>> = _posts
 
+    // 4f: locally saved (bookmarked) platform post ids, per user.
+    private val _savedPostIds = MutableStateFlow<Set<String>>(emptySet())
+    val savedPostIds: StateFlow<Set<String>> = _savedPostIds
+    fun loadSavedPosts(context: android.content.Context, userId: String) {
+        _savedPostIds.value = SavedPostsStore.load(context, userId)
+    }
+    fun toggleSavedPost(context: android.content.Context, userId: String, postId: String) {
+        _savedPostIds.value = SavedPostsStore.toggle(context, userId, postId)
+    }
+
     fun loadJobs(token: suspend () -> String?, refresh: suspend () -> String?, refreshOnly: Boolean = false) {
         viewModelScope.launch {
             _jobs.value = _jobs.value.copy(error = false, refreshing = refreshOnly)
@@ -419,6 +429,19 @@ class ContentViewModel : ViewModel() {
         }
         _postsUsedToday.value = (_postsUsedToday.value ?: 0) + 1
         loadPosts(token, refresh, userId, refreshOnly = true)
+        Result.success(Unit)
+    } catch (e: Exception) { Result.failure(e) }
+
+    /** 4f: edit a post's body, then refresh the feed. */
+    suspend fun editPost(
+        token: suspend () -> String?, refresh: suspend () -> String?,
+        postId: String, body: String,
+    ): Result<Unit> = try {
+        withContext(Dispatchers.IO) {
+            fetchWithRetry(token, refresh) { bearer -> ContentApi.updatePost(bearer, postId, body) }
+        }
+        _posts.value = _posts.value.copy(
+            data = _posts.value.data?.map { if (it.id == postId) it.copy(body = body.trim()) else it })
         Result.success(Unit)
     } catch (e: Exception) { Result.failure(e) }
 

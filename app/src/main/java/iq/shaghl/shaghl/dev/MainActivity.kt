@@ -5,7 +5,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -145,6 +148,7 @@ internal fun MainShellForTest() {
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MainShell(
     language: ShaghlLanguage,
@@ -179,6 +183,8 @@ private fun MainShell(
     LaunchedEffect(Unit) { contentVm.loadAppliedJobIds(tokenProvider, tokenRefresher, sessionUserId) }
     LaunchedEffect(Unit) { contentVm.loadAccountType(tokenProvider, tokenRefresher, sessionUserId) }
     var selectedTab by remember { mutableIntStateOf(0) }
+    // 4f: Back from any tab returns home first; only the home tab lets the app exit.
+    androidx.activity.compose.BackHandler(enabled = selectedTab != 0) { selectedTab = 0 }
     val haze = remember { HazeState() }
     // Bump on every tab switch so list tabs replay their one-shot shimmer cover.
     var visitCounter by remember { mutableIntStateOf(0) }
@@ -292,6 +298,9 @@ private fun MainShell(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
+            // 4f: hide the bottom bar while the keyboard is open so screens with an input bar
+            // (post details comment box) can sit flush on top of the keyboard with zero gap.
+            if (!WindowInsets.isImeVisible) {
             ShaghlBottomBar(
                 tabs = tabs,
                 selectedIndex = selectedTab,
@@ -301,6 +310,7 @@ private fun MainShell(
                 },
                 haze = haze,
             )
+            }
         },
     ) { padding ->
         AnimatedContent(

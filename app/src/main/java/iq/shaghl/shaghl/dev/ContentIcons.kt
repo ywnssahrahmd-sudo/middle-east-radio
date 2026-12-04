@@ -19,6 +19,16 @@ object ContentIcons {
             addPath(addPathNodes("M240 102C240 172 136.21 228.66 131.79 231C129.42 232.27 126.58 232.27 124.21 231C119.79 228.66 16 172 16 102C16.04 67.77 43.77 40.04 78 40C98.65 40 116.73 48.88 128 63.89C139.27 48.88 157.35 40 178 40C212.23 40.04 239.96 67.77 240 102Z"), pathFillType = PathFillType.NonZero, fill = SolidColor(Color.Black))
         }.build()
     }
+    val Bookmark: ImageVector by lazy {
+        ImageVector.Builder("bookmark", 24.dp, 24.dp, 256f, 256f).apply {
+            addPath(addPathNodes("M184,32H72A16,16,0,0,0,56,48V224a8,8,0,0,0,12.24,6.78L128,193.43l59.77,37.35A8,8,0,0,0,200,224V48A16,16,0,0,0,184,32Zm0,177.57-51.77-32.35a8,8,0,0,0-8.48,0L72,209.57V48H184Z"), pathFillType = PathFillType.NonZero, fill = SolidColor(Color.Black))
+        }.build()
+    }
+    val BookmarkFill: ImageVector by lazy {
+        ImageVector.Builder("bookmark_fill", 24.dp, 24.dp, 256f, 256f).apply {
+            addPath(addPathNodes("M184,32H72A16,16,0,0,0,56,48V224a8,8,0,0,0,12.24,6.78L128,193.43l59.77,37.35A8,8,0,0,0,200,224V48A16,16,0,0,0,184,32Z"), pathFillType = PathFillType.NonZero, fill = SolidColor(Color.Black))
+        }.build()
+    }
     val ChatCircle: ImageVector by lazy {
         ImageVector.Builder("chat_circle", 24.dp, 24.dp, 256f, 256f).apply {
             addPath(addPathNodes("M128 24C91.48 23.99 57.63 43.14 38.82 74.45C20.02 105.76 19.01 144.64 36.18 176.88L24.83 210.93C22.91 216.68 24.41 223.02 28.69 227.31C32.98 231.59 39.32 233.09 45.07 231.17L79.12 219.82C117.33 240.14 164.12 234.68 196.63 206.11C229.13 177.53 240.54 131.82 225.28 91.33C210.02 50.83 171.27 24.02 128 24ZM128 216C112.53 216.01 97.33 211.94 83.94 204.19C81.96 203.04 79.58 202.8 77.4 203.52L40 216L52.47 178.6C53.2 176.43 52.96 174.04 51.81 172.06C31.87 137.58 37.57 94 65.72 65.81C93.87 37.63 137.44 31.87 171.95 51.77C206.46 71.67 223.29 112.27 212.99 150.75C202.7 189.23 167.83 215.99 128 216Z"), pathFillType = PathFillType.NonZero, fill = SolidColor(Color.Black))

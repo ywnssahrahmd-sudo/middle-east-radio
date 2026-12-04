@@ -880,7 +880,7 @@ private fun ChatTopBar(conv: Conversation, onBack: () -> Unit) {
         Spacer(Modifier.width(10.dp))
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(if (conv.name.length > 15) conv.name.take(15) + "…" else conv.name, style = MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Text(if (conv.name.length > 8) conv.name.take(8) + "…" else conv.name, style = MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             }
             Text(
                 if (conv.typing) MT.typing else if (conv.online) MT.online else MT.offline,

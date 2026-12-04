@@ -721,11 +721,11 @@ internal fun ChatScreen(conv: Conversation, modifier: Modifier = Modifier, onBac
 
     Column(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         ChatTopBar(conv, onBack)
-        MessagesStore.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp, modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp, top = GlassHeaderInset + 8.dp)) }
+        MessagesStore.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp, modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp, top = GlassInsetChat + 8.dp)) }
         LazyColumn(
             state = listState,
             modifier = Modifier.weight(1f).fillMaxWidth().hazeSource(GlassHaze.state),
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = if (MessagesStore.error == null) GlassHeaderInset + 8.dp else 8.dp, bottom = 8.dp),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = if (MessagesStore.error == null) GlassInsetChat + 8.dp else 8.dp, bottom = 8.dp),
         ) {
             item(key = "day") { DaySeparator(conv.messages.firstOrNull()?.time ?: System.currentTimeMillis()) }
             conv.job?.let { j -> item(key = "job") { JobCardInChat(j) } }
@@ -791,7 +791,7 @@ internal fun ChatScreen(conv: Conversation, modifier: Modifier = Modifier, onBac
 
 @Composable
 private fun ChatTopBar(conv: Conversation, onBack: () -> Unit) {
-    GradientHeader {
+    GradientHeader(size = HeaderSize.CHAT) {
         androidx.compose.material3.IconButton(onClick = onBack) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = Color.White)
         }

@@ -127,7 +127,7 @@ fun PostJobOverlayScreen(
             modifier = Modifier.weight(1f).hazeSource(GlassHaze.state).verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp),
         ) {
-            Spacer(Modifier.height(GlassHeaderInset + 8.dp))
+            Spacer(Modifier.height(GlassInsetInner + 8.dp))
             PostJobFieldLabel(strings.postJobJobTitleLabel)
             OutlinedTextField(
                 value = title,

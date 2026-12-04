@@ -87,7 +87,7 @@ fun JobDetailsOverlayScreen(
             modifier = Modifier.weight(1f).hazeSource(GlassHaze.state).verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp),
         ) {
-            Spacer(Modifier.height(GlassHeaderInset))
+            Spacer(Modifier.height(GlassInsetInner))
             PosterName(job.posterName)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 JobSquare(job, size = 64.dp)
@@ -265,7 +265,7 @@ fun ApplyJobOverlayScreen(
     ) {
         OverlayHeader(strings.applyTitle, onBack)
         Column(modifier = Modifier.weight(1f).hazeSource(GlassHaze.state).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-            Spacer(Modifier.height(GlassHeaderInset))
+            Spacer(Modifier.height(GlassInsetInner))
             iq.shaghl.core.ui.ShaghlCard {
                 Row(modifier = Modifier.padding(it), verticalAlignment = Alignment.CenterVertically) {
                     CompanyAvatar(job.companyName, size = 52.dp)

@@ -82,14 +82,20 @@ object GlassHaze { val state = dev.chrisbanes.haze.HazeState() }
 val GlassHeaderInset = 66.dp
 /** Home has the taller header (8 + 66 + 8). */
 val GlassHeaderInsetTall = 82.dp
-internal val LocalHeaderTall = androidx.compose.runtime.compositionLocalOf { false }
+val GlassInsetChat = 74.dp
+val GlassInsetInner = 60.dp
+/** 4ab header sizes: Home tall (66), main tabs one shared size (50), Chat its own (58), pushed inner screens their own (44). */
+internal enum class HeaderSize(val height: androidx.compose.ui.unit.Dp, val titleSp: Float) {
+    HOME(66.dp, 25f), TAB(50.dp, 21f), CHAT(58.dp, 20f), INNER(44.dp, 19f)
+}
+internal val LocalHeaderSize = androidx.compose.runtime.compositionLocalOf { HeaderSize.TAB }
 
 /** 4aa: glass header #16 (gradient rim). About 20-40% tinted translucent layers, no blur dependency.
  *  Reports ZERO layout height so the screen content scrolls under it; screens add GlassHeaderInset at their top. */
 @Composable
 internal fun GradientHeader(
     modifier: Modifier = Modifier,
-    tall: Boolean = false,
+    size: HeaderSize = HeaderSize.TAB,
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
 ) {
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
@@ -97,7 +103,7 @@ internal fun GradientHeader(
     val white = androidx.compose.ui.graphics.Color.White
     androidx.compose.runtime.CompositionLocalProvider(
         androidx.compose.material3.LocalContentColor provides white,
-        LocalHeaderTall provides tall,
+        LocalHeaderSize provides size,
     ) {
         Box(
             Modifier
@@ -116,20 +122,13 @@ internal fun GradientHeader(
                     .background(
                         androidx.compose.ui.graphics.Brush.linearGradient(
                             listOf(
-                                androidx.compose.ui.graphics.Color(0xFF05547D).copy(alpha = 0.66f),
-                                androidx.compose.ui.graphics.Color(0xFF0670AA).copy(alpha = 0.58f),
-                                androidx.compose.ui.graphics.Color(0xFF2A93CC).copy(alpha = 0.50f),
+                                androidx.compose.ui.graphics.Color(0xFF05547D),
+                                androidx.compose.ui.graphics.Color(0xFF0670AA),
+                                androidx.compose.ui.graphics.Color(0xFF1F86C2),
                             ),
                         ),
                     )
-                    .border(
-                        1.5.dp,
-                        androidx.compose.ui.graphics.Brush.linearGradient(
-                            listOf(white.copy(alpha = 0.95f), blue.copy(alpha = 0.85f), white.copy(alpha = 0.95f)),
-                        ),
-                        shape,
-                    )
-                    .height(if (tall) 66.dp else 50.dp)
+                    .height(size.height)
                     .padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 content = content,
@@ -140,11 +139,11 @@ internal fun GradientHeader(
 
 @Composable
 internal fun HeaderTitle(text: String, modifier: Modifier = Modifier) {
-    val tall = LocalHeaderTall.current
+    val hs = LocalHeaderSize.current
     Text(
         text,
         style = MaterialTheme.typography.titleLarge.copy(
-            fontSize = if (tall) 24.sp else 21.sp,
+            fontSize = hs.titleSp.sp,
             shadow = androidx.compose.ui.graphics.Shadow(
                 color = androidx.compose.ui.graphics.Color(0x8800284F),
                 offset = androidx.compose.ui.geometry.Offset(0f, 2f),
@@ -163,15 +162,15 @@ internal fun HeaderTitle(text: String, modifier: Modifier = Modifier) {
 internal fun HeaderCircleButton(onClick: () -> Unit, content: @Composable () -> Unit) {
     Box(
         modifier = Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape)
-            .background(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.2f)).clickable(onClick = onClick),
+            .background(androidx.compose.ui.graphics.Color(0xFF2F8FC8)).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { content() }
 }
 
 /** Header bar for pushed screens: back button at the start side, centered title. */
 @Composable
-internal fun OverlayHeader(title: String, onBack: () -> Unit, trailing: (@Composable () -> Unit)? = null) {
-    GradientHeader {
+internal fun OverlayHeader(title: String, onBack: () -> Unit, trailing: (@Composable () -> Unit)? = null, size: HeaderSize = HeaderSize.INNER) {
+    GradientHeader(size = size) {
         HeaderCircleButton(onBack) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(28.dp))
         }
@@ -203,7 +202,7 @@ fun SettingsOverlayScreen(
             // The overlay branch skips the Scaffold, so it must take the system-bar insets itself.
             .systemBarsPadding(),
     ) {
-        OverlayHeader(strings.settings, onBack)
+        OverlayHeader(strings.settings, onBack, size = HeaderSize.TAB)
         Spacer(Modifier.height(GlassHeaderInset + 8.dp))
         SettingsSectionLabel(strings.accountSection)
         SettingsTile(icon = { Icon(ShaghlIcons.BellPh, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp)) },
@@ -340,7 +339,7 @@ fun SearchOverlayScreen(
             .systemBarsPadding(),
     ) {
         OverlayHeader(strings.search, onBack)
-        Spacer(Modifier.height(GlassHeaderInset))
+        Spacer(Modifier.height(GlassInsetInner))
         Box(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
             androidx.compose.material3.OutlinedTextField(
                 value = query,
@@ -444,10 +443,10 @@ fun NotificationsOverlayScreen(
         val loading = minShimmer || (state.data == null && !state.error)
         Crossfade(targetState = loading, animationSpec = tween(SHIMMER_CONTENT_FADE_IN_MS), label = "notif-cover") { isLoading ->
             when {
-                isLoading -> Box(Modifier.padding(top = GlassHeaderInset)) { ShimmerListCover(runKey = 1, containerColor = MaterialTheme.colorScheme.surface) }
-                state.error -> Box(Modifier.padding(top = GlassHeaderInset)) { ShaghlErrorState(strings.authErrorNetwork, strings.retryLabel,
+                isLoading -> Box(Modifier.padding(top = GlassInsetInner)) { ShimmerListCover(runKey = 1, containerColor = MaterialTheme.colorScheme.surface) }
+                state.error -> Box(Modifier.padding(top = GlassInsetInner)) { ShaghlErrorState(strings.authErrorNetwork, strings.retryLabel,
                     onRetry = { viewModel.loadNotifications(token, refreshToken) }) }
-                state.data.isNullOrEmpty() -> Box(Modifier.padding(top = GlassHeaderInset)) { ShaghlEmptyState(strings.noNotificationsYet) }
+                state.data.isNullOrEmpty() -> Box(Modifier.padding(top = GlassInsetInner)) { ShaghlEmptyState(strings.noNotificationsYet) }
                 else -> PullToRefreshBox(
                     isRefreshing = state.refreshing,
                     onRefresh = { viewModel.loadNotifications(token, refreshToken, refreshOnly = true) },
@@ -455,7 +454,7 @@ fun NotificationsOverlayScreen(
                 ) {
                     LazyColumn(
                         modifier = Modifier.hazeSource(GlassHaze.state),
-                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = GlassHeaderInset + 8.dp, bottom = 8.dp),
+                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = GlassInsetInner + 8.dp, bottom = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         items(state.data!!, key = { it.id }) { n -> NotificationCard(n) }
@@ -529,10 +528,10 @@ fun ApplicationsOverlayScreen(
         val loading = minShimmer || (state.data == null && !state.error)
         Crossfade(targetState = loading, animationSpec = tween(SHIMMER_CONTENT_FADE_IN_MS), label = "apps-cover") { isLoading ->
             when {
-                isLoading -> Box(Modifier.padding(top = GlassHeaderInset)) { ShimmerListCover(runKey = 1, containerColor = MaterialTheme.colorScheme.surface) }
-                state.error -> Box(Modifier.padding(top = GlassHeaderInset)) { ShaghlErrorState(strings.authErrorNetwork, strings.retryLabel,
+                isLoading -> Box(Modifier.padding(top = GlassInsetInner)) { ShimmerListCover(runKey = 1, containerColor = MaterialTheme.colorScheme.surface) }
+                state.error -> Box(Modifier.padding(top = GlassInsetInner)) { ShaghlErrorState(strings.authErrorNetwork, strings.retryLabel,
                     onRetry = { viewModel.loadApplications(token, refreshToken) }) }
-                state.data.isNullOrEmpty() -> Box(Modifier.padding(top = GlassHeaderInset)) { ShaghlEmptyState(strings.noApplicationsYet) }
+                state.data.isNullOrEmpty() -> Box(Modifier.padding(top = GlassInsetInner)) { ShaghlEmptyState(strings.noApplicationsYet) }
                 else -> PullToRefreshBox(
                     isRefreshing = state.refreshing,
                     onRefresh = { viewModel.loadApplications(token, refreshToken, refreshOnly = true) },
@@ -540,7 +539,7 @@ fun ApplicationsOverlayScreen(
                 ) {
                     LazyColumn(
                         modifier = Modifier.hazeSource(GlassHaze.state),
-                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = GlassHeaderInset + 8.dp, bottom = 8.dp),
+                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = GlassInsetInner + 8.dp, bottom = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         items(state.data!!, key = { it.id }) { a -> ApplicationCard(a, strings) }

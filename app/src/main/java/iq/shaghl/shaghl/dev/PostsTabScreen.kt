@@ -477,29 +477,17 @@ internal fun PlatformFeed(
             Spacer(Modifier.weight(1f))
         }
         Spacer(Modifier.height(GlassHeaderInset))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp, vertical = 6.dp),
+        // 4ad: same chips and row as the Jobs tab (SelectableChip, LazyRow, 16dp padding, 8dp gap); Platform keeps its own options.
+        Spacer(Modifier.height(4.dp))
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            PlatformFeedFilter.entries.forEach { f ->
-                val selected = feedFilter == f
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier.clip(RoundedCornerShape(16.dp)).clickable { feedFilter = f },
-                ) {
-                    Text(
-                        f.label(),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-                    )
-                }
+            items(PlatformFeedFilter.entries.toList()) { f ->
+                SelectableChip(f.label(), feedFilter == f) { feedFilter = f }
             }
         }
+        Spacer(Modifier.height(6.dp))
         Crossfade(
             targetState = loading,
             animationSpec = tween(durationMillis = SHIMMER_CONTENT_FADE_IN_MS),

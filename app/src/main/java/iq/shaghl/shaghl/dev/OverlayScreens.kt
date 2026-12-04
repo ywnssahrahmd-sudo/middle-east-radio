@@ -120,11 +120,10 @@ internal fun GradientHeader(
                     .shadow(14.dp, shape, ambientColor = androidx.compose.ui.graphics.Color.Black, spotColor = androidx.compose.ui.graphics.Color.Black)
                     .clip(shape)
                     .background(
-                        androidx.compose.ui.graphics.Brush.verticalGradient(
-                            0f to androidx.compose.ui.graphics.Color(0xFF3D3E40),
-                            0.07f to androidx.compose.ui.graphics.Color(0xFF313536),
-                            0.30f to androidx.compose.ui.graphics.Color(0xFF171B1C),
-                            1f to androidx.compose.ui.graphics.Color(0xFF171B1C),
+                        androidx.compose.ui.graphics.Brush.horizontalGradient(
+                            0f to androidx.compose.ui.graphics.Color(0xFF0F1213),
+                            0.45f to androidx.compose.ui.graphics.Color(0xFF14354D),
+                            1f to androidx.compose.ui.graphics.Color(0xFF0880BF),
                         ),
                     )
                     .border(
@@ -168,7 +167,7 @@ internal fun HeaderTitle(text: String, modifier: Modifier = Modifier) {
 internal fun HeaderCircleButton(onClick: () -> Unit, content: @Composable () -> Unit) {
     Box(
         modifier = Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape)
-            .background(androidx.compose.ui.graphics.Color(0xFF343B3D)).clickable(onClick = onClick),
+            .background(androidx.compose.ui.graphics.Color(0xFF24648C)).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { content() }
 }

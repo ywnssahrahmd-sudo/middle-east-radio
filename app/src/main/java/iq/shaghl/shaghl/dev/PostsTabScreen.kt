@@ -668,30 +668,23 @@ private fun PostCardActions(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 SupportActionButton(isSupported = post.likedByMe, count = post.likeCount, onClick = onSupport)
-                OutlinedButton(
-                    onClick = onOpenComments,
-                    shape = RoundedCornerShape(16.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                ) {
-                    Icon(ContentIcons.ChatCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+                FloatChip(onClick = onOpenComments) {
+                    Icon(ContentIcons.ChatCircle, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(6.dp))
-                    Text("${post.commentCount} ${PT.comments}", style = MaterialTheme.typography.labelLarge)
+                    Text("${post.commentCount}", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.primary)
                 }
-                // 4f: save-post (bookmark) toggle, at the end of the action row (Younis).
                 Spacer(Modifier.weight(1f))
                 if (showReport) {
-                    TextButton(onClick = onReport, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp), modifier = Modifier.defaultMinSize(minWidth = 1.dp, minHeight = 1.dp)) {
-                        Icon(ContentIcons.Flag, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error)
-                        Spacer(Modifier.width(4.dp))
-                        Text(PT.report, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error)
+                    FloatChip(onClick = onReport, padH = 11.dp) {
+                        Icon(ContentIcons.Flag, contentDescription = PT.report, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
                     }
                 }
-                IconButton(onClick = onToggleSave, modifier = Modifier.size(32.dp)) {
+                FloatChip(onClick = onToggleSave, padH = 11.dp) {
                     Icon(
                         if (isSaved) ContentIcons.BookmarkFill else ContentIcons.Bookmark,
                         contentDescription = PT.savePost,
                         tint = if (isSaved) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             }
@@ -993,40 +986,35 @@ private fun SupportActionButton(isSupported: Boolean, count: Int, onClick: () ->
     // 4s (Younis): idle = unfilled heart with the same outline as the comments button;
     // pressed = smooth fill (260ms) with the solid brand blue, white content, no check mark.
     // Un-supporting is instant (no fading shade).
-    val primary = MaterialTheme.colorScheme.primary
-    val animFill by androidx.compose.animation.animateColorAsState(
-        if (isSupported) primary else Color.Transparent,
-        animationSpec = androidx.compose.animation.core.tween(260),
-        label = "supportFill",
-    )
-    val fillColor = if (isSupported) animFill else Color.Transparent
-    val contentTint = if (isSupported) MaterialTheme.colorScheme.onPrimary else primary
-    val borderColor = if (isSupported) primary else MaterialTheme.colorScheme.outline
+    // 4w (Younis picked mockup 5, floating chips): white pill with a soft shadow. Idle = blue
+    // outline heart, liked = filled red heart. Un-supporting stays instant.
+    val tint = if (isSupported) Color(0xFFE0245E) else MaterialTheme.colorScheme.primary
+    FloatChip(onClick = onClick) {
+        Icon(
+            if (isSupported) ContentIcons.HeartFill else ContentIcons.Heart,
+            contentDescription = PT.supportIt,
+            modifier = Modifier.size(18.dp),
+            tint = tint,
+        )
+        Spacer(Modifier.width(6.dp))
+        Text("$count", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = tint)
+    }
+}
+
+/** 4w: the floating white chip used by the post action bar. */
+@Composable
+private fun FloatChip(onClick: () -> Unit, padH: androidx.compose.ui.unit.Dp = 14.dp, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
     Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = fillColor,
-        contentColor = contentTint,
-        border = BorderStroke(1.dp, borderColor),
-        modifier = Modifier
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(
-                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                indication = null,
-                onClick = onClick,
-            ),
+        shape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = 4.dp,
+        modifier = Modifier.clip(RoundedCornerShape(50)).clickable(
+            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+            indication = null,
+            onClick = onClick,
+        ),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-        ) {
-            Icon(
-                if (isSupported) ContentIcons.HeartFill else ContentIcons.Heart,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-            )
-            Spacer(Modifier.width(6.dp))
-            Text("${PT.supportIt} ($count)", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
-        }
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = padH, vertical = 9.dp), content = content)
     }
 }
 

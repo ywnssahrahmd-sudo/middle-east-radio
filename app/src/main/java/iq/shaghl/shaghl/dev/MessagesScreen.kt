@@ -39,6 +39,10 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -115,7 +119,16 @@ class ChatMessage(
     reaction: String? = null,
     deleted: Boolean = false,
     failed: Boolean = false,
+    val type: String = "text", // text | image | audio
+    mediaPath: String? = null,
+    durationMs: Long = 0L,
+    val localFile: java.io.File? = null,
+    uploading: Boolean = false,
 ) {
+    var mediaPath by mutableStateOf(mediaPath)
+    var durationMs by mutableStateOf(durationMs)
+    var uploading by mutableStateOf(uploading)
+    val preview: String get() = when (type) { "image" -> "صورة"; "audio" -> "رسالة صوتية"; else -> text }
     var text by mutableStateOf(text)
     var status by mutableIntStateOf(status)
     var reaction by mutableStateOf(reaction)
@@ -208,6 +221,9 @@ object MessagesStore : iq.shaghl.shaghl.dev.data.RealtimeListener {
 
     private fun describe(e: Throwable): String = when {
         e is iq.shaghl.shaghl.dev.data.MessagesException -> startError(e.code)
+        e is iq.shaghl.shaghl.dev.data.HttpException && e.code == 413 -> "الملف أكبر من 5 ميغابايت"
+        e is iq.shaghl.shaghl.dev.data.HttpException && e.body.contains("blocked") -> "لا يمكن مراسلة هذا المستخدم"
+        e is iq.shaghl.shaghl.dev.data.HttpException && e.body.contains("media_not_uploaded") -> "فشل رفع الملف، حاول مرة ثانية"
         e is iq.shaghl.shaghl.dev.data.HttpException -> "تعذر الاتصال بالخادم (${e.code})"
         else -> "تعذر الاتصال بالخادم"
     }
@@ -268,11 +284,12 @@ object MessagesStore : iq.shaghl.shaghl.dev.data.RealtimeListener {
             if (ex != null) {
                 ex.status = maxOf(ex.status, statusInt(dm.status))
                 ex.reaction = dm.reaction
-                if (dm.deleted) { ex.deleted = true; ex.text = "" }
+                if (dm.deleted) { ex.deleted = true; ex.text = ""; ex.mediaPath = null }
             } else {
                 val m = ChatMessage(
                     key, dm.id, dm.senderId == me, dm.body, dm.createdAt, statusInt(dm.status),
                     dm.replyToId?.toString(), dm.reaction, dm.deleted,
+                    type = dm.type, mediaPath = dm.mediaPath, durationMs = dm.mediaDurationMs,
                 )
                 val idx = c.messages.indexOfFirst { it.time > m.time }
                 if (idx < 0) c.messages.add(m) else c.messages.add(idx, m)
@@ -321,26 +338,59 @@ object MessagesStore : iq.shaghl.shaghl.dev.data.RealtimeListener {
         dispatchSend(c, tmp, replyTo?.dbId)
     }
 
+    /** 4w: image or voice note. Upload first, then insert the message row; failed -> tap to retry. */
+    fun sendMedia(c: Conversation, type: String, file: java.io.File, durationMs: Long, replyTo: ChatMessage?) {
+        val tmp = ChatMessage("tmp-${++tmpCounter}", null, true, "", System.currentTimeMillis(), replyToId = replyTo?.id,
+            type = type, durationMs = durationMs, localFile = file, uploading = true)
+        c.messages.add(tmp)
+        stopTyping(c)
+        dispatchSend(c, tmp, replyTo?.dbId)
+    }
+
     private fun dispatchSend(c: Conversation, tmp: ChatMessage, replyDbId: Long?) {
         val b = backend ?: return
         scope?.launch {
             try {
-                val dm = b.send(c.id, me, tmp.text, replyDbId)
+                val dm = if (tmp.type == "text") b.send(c.id, me, tmp.text, replyDbId) else {
+                    tmp.uploading = true
+                    val path = tmp.mediaPath ?: run {
+                        val f = tmp.localFile ?: throw MessagesError("media_missing")
+                        val audio = tmp.type == "audio"
+                        b.uploadMedia(c.id, f, if (audio) "audio/mp4" else "image/jpeg", if (audio) "m4a" else "jpg")
+                    }
+                    tmp.mediaPath = path
+                    b.sendMedia(c.id, me, tmp.type, path, if (tmp.type == "audio") tmp.durationMs else null, replyDbId)
+                }
                 val key = dm.id.toString()
                 val i = c.messages.indexOf(tmp)
                 if (c.messages.any { it.id == key }) {
                     if (i >= 0) c.messages.removeAt(i)
                 } else if (i >= 0) {
-                    c.messages[i] = ChatMessage(key, dm.id, true, dm.body, dm.createdAt, statusInt(dm.status), dm.replyToId?.toString(), dm.reaction, dm.deleted)
+                    c.messages[i] = ChatMessage(key, dm.id, true, dm.body, dm.createdAt, statusInt(dm.status), dm.replyToId?.toString(), dm.reaction, dm.deleted, type = dm.type, mediaPath = dm.mediaPath, durationMs = dm.mediaDurationMs, localFile = tmp.localFile)
                 }
                 c.lastMessageAt = dm.createdAt
                 conversations.sortByDescending { it.sortKey }
                 error = null
             } catch (e: Exception) {
                 tmp.failed = true
+                tmp.uploading = false
                 error = describe(e)
             }
         }
+    }
+
+    private class MessagesError(code: String) : Exception(code)
+
+    private val urlCache = HashMap<String, Pair<String, Long>>()
+
+    /** Signed URL for a chat-media path, cached until about 5 minutes before it expires (1 h). */
+    suspend fun mediaUrl(path: String): String? {
+        val now = System.currentTimeMillis()
+        urlCache[path]?.let { if (it.second > now) return it.first }
+        val b = backend ?: return null
+        val u = try { b.signedUrl(path) } catch (_: Exception) { null } ?: return null
+        urlCache[path] = u to (now + 55 * 60_000L)
+        return u
     }
 
     fun retry(c: Conversation, m: ChatMessage) {
@@ -363,8 +413,9 @@ object MessagesStore : iq.shaghl.shaghl.dev.data.RealtimeListener {
         val id = m.dbId ?: return
         val b = backend ?: return
         val old = m.text
+        val media = m.mediaPath
         m.deleted = true; m.text = ""
-        scope?.launch { try { b.delete(id) } catch (e: Exception) { m.deleted = false; m.text = old; error = describe(e) } }
+        scope?.launch { try { if (media != null) { try { b.removeMedia(media) } catch (_: Exception) { } }; b.delete(id) } catch (e: Exception) { m.deleted = false; m.text = old; error = describe(e) } }
     }
 
     fun typingPing(c: Conversation) {
@@ -581,8 +632,8 @@ private fun ConversationRow(c: Conversation, onClick: () -> Unit) {
             val preview = when {
                 last == null -> ""
                 last.deleted -> MT.deleted
-                last.mine -> MT.you + ": " + last.text
-                else -> last.text
+                last.mine -> MT.you + ": " + last.preview
+                else -> last.preview
             }
             Text(
                 preview,
@@ -619,6 +670,36 @@ internal fun ChatScreen(conv: Conversation, modifier: Modifier = Modifier, onBac
     var selected by remember { mutableStateOf<ChatMessage?>(null) }
     val listState = rememberLazyListState()
     val clipboard = LocalClipboardManager.current
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val uiScope = androidx.compose.runtime.rememberCoroutineScope()
+    val recorder = remember { VoiceRecorder(ctx) }
+    var recording by remember { mutableStateOf(false) }
+    var recordMs by remember { mutableStateOf(0L) }
+    var cancelHint by remember { mutableStateOf(false) }
+    var showRationale by remember { mutableStateOf(false) }
+    val permLauncher = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
+    val imagePicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) uiScope.launch {
+            val out = java.io.File(ctx.cacheDir, "img_${System.currentTimeMillis()}.jpg")
+            val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ChatMediaUtil.compressImage(ctx, uri, out) }
+            if (ok) { MessagesStore.sendMedia(conv, "image", out, 0L, replyTo); replyTo = null } else MessagesStore.error = "تعذر تجهيز الصورة"
+        }
+    }
+    fun finishRecording(cancel: Boolean) {
+        if (!recording) return
+        recording = false; cancelHint = false
+        if (cancel) { recorder.cancel(); return }
+        val r = recorder.stop() ?: return
+        MessagesStore.sendMedia(conv, "audio", r.first, r.second, replyTo); replyTo = null
+    }
+    LaunchedEffect(recording) {
+        while (recording) {
+            recordMs = recorder.elapsedMs
+            if (recordMs >= ChatMediaUtil.MAX_VOICE_MS) { finishRecording(false); break }
+            kotlinx.coroutines.delay(200)
+        }
+    }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { recorder.cancel(); ChatAudioPlayer.stop() } }
 
     LaunchedEffect(conv.id) { MessagesStore.openThread(conv) }
     androidx.compose.runtime.DisposableEffect(conv.id) { onDispose { MessagesStore.closeThread(conv) } }
@@ -675,16 +756,33 @@ internal fun ChatScreen(conv: Conversation, modifier: Modifier = Modifier, onBac
                         draft = ""; replyTo = null
                     }
                 },
+                onPickImage = { imagePicker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                recording = recording, recordMs = recordMs, cancelHint = cancelHint,
+                onMicStart = {
+                    if (androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        showRationale = true; false
+                    } else if (recorder.start()) { ChatAudioPlayer.stop(); recordMs = 0; recording = true; true } else { MessagesStore.error = "تعذر بدء التسجيل"; false }
+                },
+                onMicFinish = { cancel -> finishRecording(cancel) },
+                onCancelHint = { cancelHint = it },
             )
         }
     }
+
+    if (showRationale) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { showRationale = false },
+        title = { Text("إذن الميكروفون") },
+        text = { Text("نحتاج إذن الميكروفون حتى تسجّل رسالة صوتية وترسلها بالمحادثة. ما نسجّل شي إلا لما تضغط وتمسك زر الميكروفون.") },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { showRationale = false; permLauncher.launch(android.Manifest.permission.RECORD_AUDIO) }) { Text("السماح") } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { showRationale = false }) { Text("لاحقاً") } },
+    )
 
     selected?.let { m ->
         MessageMenu(
             onDismiss = { selected = null },
             onReact = { e -> MessagesStore.react(m, e); selected = null },
             onReply = { if (!m.deleted) replyTo = m; selected = null },
-            onCopy = { clipboard.setText(AnnotatedString(m.text)); selected = null },
+            onCopy = { if (m.type == "text") clipboard.setText(AnnotatedString(m.text)); selected = null },
             onDelete = { MessagesStore.delete(m); selected = null },
             canDelete = m.mine && !m.deleted && m.dbId != null,
         )
@@ -791,11 +889,15 @@ private fun Bubble(
                             Spacer(Modifier.width(8.dp))
                             Column {
                                 Text(if (quoted.mine) MT.you else conv.name, color = fg, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                Text(if (quoted.deleted) MT.deleted else quoted.text, color = fg.copy(alpha = 0.85f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(if (quoted.deleted) MT.deleted else quoted.preview, color = fg.copy(alpha = 0.85f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
-                    Text(m.text, color = fg, style = MaterialTheme.typography.bodyLarge)
+                    when (m.type) {
+                        "image" -> ImageBody(m)
+                        "audio" -> AudioBody(m, fg)
+                        else -> Text(m.text, color = fg, style = MaterialTheme.typography.bodyLarge)
+                    }
                 }
             }
             m.reaction?.let { e ->
@@ -819,6 +921,97 @@ private fun Bubble(
             }
         }
     }
+}
+
+@Composable
+private fun ImageBody(m: ChatMessage) {
+    val model by androidx.compose.runtime.produceState<Any?>(m.localFile, m.localFile, m.mediaPath) {
+        value = m.localFile ?: m.mediaPath?.let { MessagesStore.mediaUrl(it) }
+    }
+    var full by remember { mutableStateOf(false) }
+    Box(
+        modifier = Modifier.size(width = 220.dp, height = 220.dp).clip(RoundedCornerShape(14.dp))
+            .background(Color.Black.copy(alpha = 0.08f)).clickable(enabled = model != null && !m.uploading) { full = true },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (model != null) coil.compose.AsyncImage(model = model, contentDescription = "صورة", modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+        else androidx.compose.material3.CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+        if (m.uploading) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)), contentAlignment = Alignment.Center) {
+            androidx.compose.material3.CircularProgressIndicator(modifier = Modifier.size(32.dp), strokeWidth = 3.dp, color = Color.White)
+        }
+    }
+    if (full && model != null) Dialog(
+        onDismissRequest = { full = false },
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(Modifier.fillMaxSize().background(Color.Black).clickable { full = false }, contentAlignment = Alignment.Center) {
+            coil.compose.AsyncImage(model = model, contentDescription = "صورة", modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+            androidx.compose.material3.IconButton(onClick = { full = false }, modifier = Modifier.align(Alignment.TopStart).padding(16.dp)) {
+                Icon(Icons.Filled.Close, null, tint = Color.White)
+            }
+        }
+    }
+}
+
+private fun durText(ms: Long): String { val s = (ms / 1000).toInt(); return "%d:%02d".format(s / 60, s % 60) }
+
+@Composable
+private fun AudioBody(m: ChatMessage, fg: Color) {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val active = ChatAudioPlayer.activeKey == m.id
+    val playing = active && ChatAudioPlayer.playing
+    val progress = if (active && m.durationMs > 0) (ChatAudioPlayer.positionMs.toFloat() / m.durationMs).coerceIn(0f, 1f) else 0f
+    Row(modifier = Modifier.width(210.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier.size(38.dp).clip(CircleShape).background(fg.copy(alpha = 0.2f))
+                .clickable(enabled = !m.uploading) {
+                    scope.launch {
+                        val src = m.localFile?.absolutePath ?: m.mediaPath?.let { MessagesStore.mediaUrl(it) }
+                        if (src != null) ChatAudioPlayer.toggle(m.id, src)
+                    }
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            if (m.uploading) androidx.compose.material3.CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = fg)
+            else if (playing) Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) { repeat(2) { Box(Modifier.size(width = 4.dp, height = 14.dp).background(fg)) } }
+            else Icon(Icons.Filled.PlayArrow, null, tint = fg, modifier = Modifier.size(26.dp))
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            androidx.compose.material3.LinearProgressIndicator(
+                progress = { progress }, modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
+                color = fg, trackColor = fg.copy(alpha = 0.25f),
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(durText(if (active && playing) ChatAudioPlayer.positionMs.toLong() else m.durationMs), color = fg.copy(alpha = 0.85f), fontSize = 11.sp)
+        }
+    }
+}
+
+/** Hold to record, release to send, swipe sideways to cancel. onStart returns false when it could not start. */
+@Composable
+private fun MicHold(onStart: () -> Boolean, onFinish: (Boolean) -> Unit, onCancelHint: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier.size(40.dp).pointerInput(Unit) {
+            while (true) { awaitPointerEventScope {
+                awaitFirstDown()
+                if (!onStart()) { waitForUpOrCancellation(); return@awaitPointerEventScope }
+                var dx = 0f
+                var cancelled = false
+                while (true) {
+                    val ev = awaitPointerEvent()
+                    val ch = ev.changes.first()
+                    dx += ch.positionChange().x
+                    val now = kotlin.math.abs(dx) > 90.dp.toPx()
+                    if (now != cancelled) { cancelled = now; onCancelHint(now) }
+                    if (!ch.pressed) break
+                    ch.consume()
+                }
+                onFinish(cancelled)
+            } }
+        },
+        contentAlignment = Alignment.Center,
+    ) { MicIcon(Brand, Modifier.fillMaxSize()) }
 }
 
 /** Sent = one grey tick, delivered = two grey ticks, seen = two blue ticks. */
@@ -859,7 +1052,7 @@ private fun ReplyBar(conv: Conversation, r: ChatMessage, onClose: () -> Unit) {
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
             Text(if (r.mine) MT.you else conv.name, color = Brand, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-            Text(r.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(r.preview, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         androidx.compose.material3.IconButton(onClick = onClose, modifier = Modifier.size(32.dp)) {
             Icon(Icons.Filled.Close, null, modifier = Modifier.size(18.dp))
@@ -868,17 +1061,35 @@ private fun ReplyBar(conv: Conversation, r: ChatMessage, onClose: () -> Unit) {
 }
 
 @Composable
-private fun InputBar(draft: String, onChange: (String) -> Unit, onSend: () -> Unit) {
+private fun InputBar(
+    draft: String, onChange: (String) -> Unit, onSend: () -> Unit,
+    onPickImage: () -> Unit = {},
+    recording: Boolean = false, recordMs: Long = 0L, cancelHint: Boolean = false,
+    onMicStart: () -> Boolean = { false }, onMicFinish: (Boolean) -> Unit = {}, onCancelHint: (Boolean) -> Unit = {},
+) {
     Row(
         modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Attach and image need file upload/storage for chats, not built yet: icons only.
-        Icon(Icons.Filled.Add, null, tint = Brand, modifier = Modifier.size(28.dp).clickable { })
-        Spacer(Modifier.width(6.dp))
-        Icon(ContentIcons.Image, null, tint = Brand, modifier = Modifier.size(24.dp).clickable { })
-        Spacer(Modifier.width(8.dp))
-        Box(
+        if (!recording) {
+            Icon(Icons.Filled.Add, null, tint = Brand, modifier = Modifier.size(28.dp).clickable { })
+            Spacer(Modifier.width(6.dp))
+            Icon(ContentIcons.Image, null, tint = Brand, modifier = Modifier.size(24.dp).clickable(onClick = onPickImage))
+            Spacer(Modifier.width(8.dp))
+        }
+        if (recording) Row(
+            modifier = Modifier.weight(1f).heightIn(min = 40.dp).clip(RoundedCornerShape(22.dp))
+                .background(if (cancelHint) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerHigh)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(10.dp).clip(CircleShape).background(Color(0xFFE53935)))
+            Spacer(Modifier.width(8.dp))
+            Text(durText(recordMs), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            Text(if (cancelHint) "أفلت للإلغاء" else "اسحب للإلغاء", style = MaterialTheme.typography.labelMedium,
+                color = if (cancelHint) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+        } else Box(
             modifier = Modifier.weight(1f).heightIn(min = 40.dp).clip(RoundedCornerShape(22.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                 .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -902,8 +1113,7 @@ private fun InputBar(draft: String, onChange: (String) -> Unit, onSend: () -> Un
                 Icon(ContentIcons.PaperPlane, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp).rotate(-45f))
             }
         } else {
-            // Voice notes need audio upload: mic shown, no action yet.
-            MicIcon(Brand, Modifier.size(40.dp).clickable { })
+            MicHold(onMicStart, onMicFinish, onCancelHint)
         }
     }
 }

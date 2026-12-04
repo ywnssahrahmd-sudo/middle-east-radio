@@ -69,6 +69,18 @@ class MessagesScreenTest {
     }
 
     @Test
+    fun chat_media_render() {
+        val a = fixtures()
+        a.messages.add(ChatMessage("m-audio", 901L, false, "", System.currentTimeMillis(), type = "audio", mediaPath = "conversations/x/a.m4a", durationMs = 37_000))
+        a.messages.add(ChatMessage("m-audio2", 902L, true, "", System.currentTimeMillis(), type = "audio", mediaPath = "conversations/x/b.m4a", durationMs = 125_000))
+        a.messages.add(ChatMessage("m-img", 903L, true, "", System.currentTimeMillis(), type = "image", mediaPath = "conversations/x/c.jpg", uploading = true))
+        assert(a.messages.last().preview == "صورة")
+        assert(a.messages[a.messages.size - 3].preview == "رسالة صوتية")
+        host { ChatScreen(a, onBack = {}) }
+        rule.onRoot().captureRoboImage("app/build/outputs/roborazzi/messages_media_4w.png")
+    }
+
+    @Test
     fun list_empty_state() {
         MessagesStore.reset()
         MessagesStore.listLoaded = true

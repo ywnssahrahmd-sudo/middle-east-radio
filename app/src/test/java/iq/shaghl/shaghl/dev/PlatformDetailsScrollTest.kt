@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -106,7 +107,7 @@ class PlatformDetailsScrollTest {
     fun details_allSixImages_reportVisible_commentsScroll_boxPinned() {
         show(post("p1", "هذا منشور طويل للتجربة. ".repeat(60).trim() + " نهاية المنشور.", 6), 12)
         rule.onNodeWithText("كاتب المنشور").assertIsDisplayed()
-        rule.onNodeWithText("ابلاغ").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithContentDescription("ابلاغ").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("اكتب تعليقك هنا...").assertExists()
         rule.onNode(androidx.compose.ui.test.hasScrollAction()).performScrollToIndex(13); rule.waitForIdle()
         rule.onRoot().captureRoboImage("app/build/outputs/roborazzi/details_4o.png")
@@ -182,7 +183,7 @@ class PlatformDetailsShortViewportTest {
     fun details_allSixImages_reportVisible_commentsScroll_boxPinned() {
         show(post("p1", "هذا منشور طويل للتجربة. ".repeat(60).trim() + " نهاية المنشور.", 6), 12)
         rule.onNodeWithText("كاتب المنشور").assertIsDisplayed()
-        rule.onNodeWithText("ابلاغ").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithContentDescription("ابلاغ").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("اكتب تعليقك هنا...").assertExists()
         rule.onNode(androidx.compose.ui.test.hasScrollAction()).performScrollToIndex(13); rule.waitForIdle()
         rule.onRoot().captureRoboImage("app/build/outputs/roborazzi/details_short_4o.png")

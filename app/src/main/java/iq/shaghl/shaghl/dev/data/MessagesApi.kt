@@ -6,6 +6,7 @@ import java.io.IOException
 import java.net.URLEncoder
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
@@ -20,6 +21,9 @@ data class DbMessage(
     val status: String, // sent | delivered | seen
     val createdAt: Long,
     val deleted: Boolean,
+    val type: String = "text", // text | image | audio
+    val mediaPath: String? = null,
+    val mediaDurationMs: Long = 0L,
 )
 
 data class DbConversation(
@@ -55,6 +59,9 @@ fun parseDbMessage(o: JSONObject): DbMessage = DbMessage(
     status = o.optString("status", "sent").ifEmpty { "sent" },
     createdAt = parseIsoMillis(o.optString("created_at")),
     deleted = o.optBoolean("deleted", false),
+    type = o.optString("type", "text").ifEmpty { "text" },
+    mediaPath = if (o.isNull("media_path") || !o.has("media_path")) null else o.optString("media_path").ifEmpty { null },
+    mediaDurationMs = o.optLong("media_duration_ms", 0L),
 )
 
 fun parseDbConversation(o: JSONObject): DbConversation = DbConversation(
@@ -80,6 +87,12 @@ interface MessagesBackend {
     suspend fun delete(messageId: Long)
     suspend fun startConversation(other: String, jobId: String?): String
     suspend fun job(jobId: String): JobBrief?
+    /** 4w: upload a local file to the private chat-media bucket, returns the storage path. */
+    suspend fun uploadMedia(conversationId: String, file: java.io.File, contentType: String, ext: String): String = throw MessagesException("unsupported")
+    /** Insert a media message (the file must already be uploaded). */
+    suspend fun sendMedia(conversationId: String, senderId: String, type: String, path: String, durationMs: Long?, replyToId: Long?): DbMessage = throw MessagesException("unsupported")
+    suspend fun signedUrl(path: String): String? = null
+    suspend fun removeMedia(path: String) {}
 }
 
 class MessagesException(val code: String) : Exception(code)
@@ -200,6 +213,59 @@ class HttpMessagesBackend(
             if (!res.isSuccessful) throw MessagesException(rpcErrorCode(text))
             // PostgREST returns the uuid as a JSON string.
             text.trim().trim('"')
+        }
+    }
+
+    override suspend fun uploadMedia(conversationId: String, file: java.io.File, contentType: String, ext: String): String {
+        val path = "conversations/$conversationId/${java.util.UUID.randomUUID()}.$ext"
+        withAuth { t ->
+            val req = Request.Builder()
+                .url("${AuthApi.SUPABASE_URL}/storage/v1/object/chat-media/$path")
+                .header("apikey", AuthApi.ANON_KEY)
+                .header("Authorization", "Bearer $t")
+                .header("x-upsert", "false")
+                .post(file.asRequestBody(contentType.toMediaType()))
+                .build()
+            ResilientHttp.client.newCall(req).execute().use { res ->
+                val text = res.body?.string().orEmpty()
+                if (!res.isSuccessful) throw HttpException(res.code, text.take(300))
+            }
+        }
+        return path
+    }
+
+    override suspend fun sendMedia(conversationId: String, senderId: String, type: String, path: String, durationMs: Long?, replyToId: Long?): DbMessage = withAuth { t ->
+        val o = JSONObject().put("conversation_id", conversationId).put("sender_id", senderId).put("body", "")
+            .put("type", type).put("media_path", path)
+        if (durationMs != null) o.put("media_duration_ms", durationMs)
+        if (replyToId != null) o.put("reply_to_id", replyToId)
+        parseDbMessage(JSONArray(call("POST", "/messages", t, o, returning = true)).getJSONObject(0))
+    }
+
+    override suspend fun signedUrl(path: String): String? = withAuth { t ->
+        val req = Request.Builder()
+            .url("${AuthApi.SUPABASE_URL}/storage/v1/object/sign/chat-media/$path")
+            .header("apikey", AuthApi.ANON_KEY)
+            .header("Authorization", "Bearer $t")
+            .post(JSONObject().put("expiresIn", 3600).toString().toRequestBody(json))
+            .build()
+        ResilientHttp.client.newCall(req).execute().use { res ->
+            val text = res.body?.string().orEmpty()
+            if (res.code == 401) throw HttpException(401, text.take(200))
+            if (!res.isSuccessful) return@use null
+            val u = JSONObject(text).optString("signedURL").ifEmpty { return@use null }
+            if (u.startsWith("http")) u else if (u.startsWith("/storage/v1")) AuthApi.SUPABASE_URL + u else AuthApi.SUPABASE_URL + "/storage/v1" + u
+        }
+    }
+
+    override suspend fun removeMedia(path: String) {
+        withAuth { t ->
+            val req = Request.Builder()
+                .url("${AuthApi.SUPABASE_URL}/storage/v1/object/chat-media/$path")
+                .header("apikey", AuthApi.ANON_KEY)
+                .header("Authorization", "Bearer $t")
+                .delete().build()
+            ResilientHttp.client.newCall(req).execute().use { res -> if (!res.isSuccessful && res.code == 401) throw HttpException(401) }
         }
     }
 

@@ -54,10 +54,15 @@ class PlatformFeedback(context: Context) {
                 .build()
         }.getOrNull() ?: return null
         runCatching {
+            sp.setOnLoadCompleteListener { p, sampleId, status ->
+                if (status == 0) {
+                    val play = synchronized(this) { loadedIds.add(sampleId); loaded = true; (pendingId == sampleId).also { if (it) pendingId = 0 } }
+                    if (play) runCatching { p.play(sampleId, 1.0f, 1.0f, 1, 0, 1.0f) }
+                }
+            }
             idSupport = sp.load(appContext, R.raw.snd_support, 1)
             idComment = sp.load(appContext, R.raw.snd_comment, 1)
             idPublish = sp.load(appContext, R.raw.snd_publish, 1)
-            sp.setOnLoadCompleteListener { _, _, _ -> loaded = true }
         }
         soundPool = sp
         return sp
@@ -70,43 +75,42 @@ class PlatformFeedback(context: Context) {
         return toneGenerator
     }
 
-    private fun playSound(rawId: Int, fallbackTone: Int, fallbackDurationMs: Int) {
-        val played = runCatching {
-            val sp = pool() ?: return@runCatching false
+    private val loadedIds = HashSet<Int>()
+    private var pendingId = 0
+
+    init { pool() } // 4w: preload at construction so the first tap already has its sound ready.
+
+    /** 4w: only our bundled sound ever plays. If the pool has not finished loading, the
+     *  latest tap plays the moment its sample is ready; there is no ToneGenerator/system
+     *  fallback any more (that beep was the "device sound" Younis heard). */
+    private fun playSound(rawId: Int) {
+        runCatching {
+            val sp = pool() ?: return
             val id = when (rawId) {
                 R.raw.snd_support -> idSupport
                 R.raw.snd_comment -> idComment
                 else -> idPublish
             }
-            // SoundPool.play returns 0 on failure. If the load has not finished yet the
-            // first tap can race it; the ToneGenerator fallback covers that tap.
-            id != 0 && sp.play(id, 1.0f, 1.0f, 1, 0, 1.0f) != 0
-        }.getOrDefault(false)
-        if (!played) {
-            runCatching {
-                val gen = generator() ?: return
-                if (!gen.startTone(fallbackTone, fallbackDurationMs)) {
-                    runCatching { gen.release() }
-                    toneGenerator = null
-                }
-            }.onFailure { toneGenerator = null }
+            if (id == 0) return
+            if (synchronized(this) { id in loadedIds }) sp.play(id, 1.0f, 1.0f, 1, 0, 1.0f)
+            else synchronized(this) { pendingId = id }
         }
     }
 
     /** ادعمه (support): thump + light 12ms vibration. Only after a like SUCCEEDS. */
     fun playSupport() {
-        playSound(R.raw.snd_support, ToneGenerator.TONE_PROP_BEEP, 90)
+        playSound(R.raw.snd_support)
         vibrateLight()
     }
 
     /** Posting a comment: sound only. */
     fun playComment() {
-        playSound(R.raw.snd_comment, ToneGenerator.TONE_PROP_ACK, 110)
+        playSound(R.raw.snd_comment)
     }
 
     /** Post published successfully: sound only. */
     fun playPublished() {
-        playSound(R.raw.snd_publish, ToneGenerator.TONE_PROP_BEEP2, 180)
+        playSound(R.raw.snd_publish)
     }
 
     private fun vibrateLight() {

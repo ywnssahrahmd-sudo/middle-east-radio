@@ -9,6 +9,10 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import iq.shaghl.core.ui.ShaghlLanguage
 import iq.shaghl.core.ui.ShaghlTheme
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.fillMaxWidth
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -72,6 +76,48 @@ class DesignScreenshotTest {
             ShaghlTheme(ShaghlLanguage.Arabic, darkTheme = false) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     HomeScreen(stringsFor(ShaghlLanguage.Arabic), 0, jobs = demoJobs, startLoaded = true)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun chat_blue_options() {
+        // 4an: three numbered blue pairs for the chat bubbles (mine / theirs), white text.
+        val opts = listOf(
+            Triple("1", 0xFF1E3A8A, 0xFF2563EB),
+            Triple("2", 0xFF0A4F63, 0xFF0E7C9B),
+            Triple("3", 0xFF312E81, 0xFF4F46E5),
+        )
+        captureRoboImage("app/build/outputs/roborazzi/chat_blue_options.png") {
+            ShaghlTheme(ShaghlLanguage.Arabic, darkTheme = false) {
+                androidx.compose.foundation.layout.Row(
+                    Modifier.fillMaxSize().padding(8.dp),
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                ) {
+                    opts.forEach { (n, mine, theirs) ->
+                        androidx.compose.foundation.layout.Column(
+                            Modifier.weight(1f),
+                            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                        ) {
+                            androidx.compose.material3.Text("نموذج " + n, fontSize = 16.sp)
+                            fun bubble(c: Long, t: String, end: Boolean) = @androidx.compose.runtime.Composable {
+                                androidx.compose.foundation.layout.Box(
+                                    Modifier.fillMaxWidth(),
+                                    contentAlignment = if (end) androidx.compose.ui.Alignment.CenterEnd else androidx.compose.ui.Alignment.CenterStart,
+                                ) {
+                                    androidx.compose.foundation.layout.Box(
+                                        Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
+                                            .background(androidx.compose.ui.graphics.Color(c)).padding(horizontal = 12.dp, vertical = 8.dp),
+                                    ) { androidx.compose.material3.Text(t, color = androidx.compose.ui.graphics.Color.White, fontSize = 14.sp) }
+                                }
+                            }
+                            bubble(mine, "مرحباً، شلونك؟", true)()
+                            bubble(theirs, "تمام الحمدلله", false)()
+                            bubble(mine, "الساعة العاشرة صباحاً", true)()
+                            bubble(theirs, "تمام، شكراً لكم", false)()
+                        }
+                    }
                 }
             }
         }

@@ -499,10 +499,10 @@ object MessagesStore : iq.shaghl.shaghl.dev.data.RealtimeListener {
 
 private val Brand = Color(0xFF0880BF)
 // 4aj: my bubble = very dark luxurious black, theirs = dark luxurious grey; text white in both.
-private val MyBubbleBg = Color(0xFF2E2E2E) // 4al: dark grey
+private val MyBubbleBg = Color(0xFF1E3A8A) // 4an provisional option 1: deep navy
 // 4am: one-line switch if white is unreadable on the light grey bubble: set to Color.Black.
 private val TheirBubbleFg = Color.White
-private val TheirBubbleBg = Color(0xFF767676) // 4al: lightest grey keeping white text at >=4.5:1
+private val TheirBubbleBg = Color(0xFF2563EB) // 4an provisional option 1: royal blue, white text 5.17:1
 
 /** 4ai: darken a color toward black by fraction f (0..1). */
 private fun Color.darkenedBy(f: Float) = Color(red * (1f - f), green * (1f - f), blue * (1f - f), alpha)
@@ -663,7 +663,7 @@ internal fun ConversationsScreen(modifier: Modifier = Modifier, onOpen: (Convers
 private fun SearchField(value: String, onChange: (String) -> Unit) {
     Row(
         modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(40.dp)
-            .clip(RoundedCornerShape(20.dp)).background(Color(0xFF52A6D2))
+            .clip(RoundedCornerShape(20.dp)).background(Brand) // 4an: brand blue #0880BF (his "ازرق الهوية")
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -869,13 +869,13 @@ internal fun ChatScreen(conv: Conversation, modifier: Modifier = Modifier, onBac
 private fun ChatTopBar(conv: Conversation, onBack: () -> Unit) {
     GradientHeader(size = HeaderSize.CHAT) {
         // 4al (his note "السهم يزحف شوي"): the arrow slides a little to the right, 0.3cm (~19dp).
-        androidx.compose.material3.IconButton(onClick = onBack, modifier = Modifier.absoluteOffset(x = 19.dp)) {
+        androidx.compose.material3.IconButton(onClick = onBack, modifier = Modifier) { // 4an: arrow back in place
             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
         }
         // 4ak (his literal words): avatar + name shift right by 20% of the screen width;
         // the arrow stays at the edge, which leaves it clearly farther from them.
-        val shiftRight = (LocalConfiguration.current.screenWidthDp * 0.2f).dp
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.absoluteOffset(x = shiftRight).weight(1f)) {
+        val shiftRight = (LocalConfiguration.current.screenWidthDp * 0.1f).dp
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f).padding(start = shiftRight)) {
         MsgAvatar(conv.name, 40, online = conv.online, dotSize = 13, avatarUrl = conv.avatarUrl)
         Spacer(Modifier.width(10.dp))
         Column {

@@ -78,7 +78,7 @@ fun JobDetailsOverlayScreen(
             .background(MaterialTheme.colorScheme.surface)
             .systemBarsPadding(),
     ) {
-        OverlayHeader(strings.jobDetailsTitle, onBack, backOffset = 21.5.dp, trailing = if (viewModel != null) {
+        OverlayHeader(strings.jobDetailsTitle, onBack, backOffset = 5.75.dp, trailing = if (viewModel != null) {
             {
                 JobActionsMenu(job, strings, viewerId, viewModel, token, refreshToken, { onEdit() }, onDeleted = onDeleted)
             }

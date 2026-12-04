@@ -182,7 +182,7 @@ internal fun AdminHome(s: Session, onLogout: () -> Unit) {
                 Row3(r.optString("body").take(80), r.optJSONObject("profiles")?.optString("full_name").orEmpty(), if (r.optBoolean("is_hidden", false)) "مخفي" else null)
             }
             4 -> DataList(s, "profiles", "/profiles?order=created_at.desc&limit=100&select=*", searchColumn = "full_name") { r ->
-                Row3(r.optString("full_name").ifBlank { "(بدون اسم)" }, listOf(r.optString("account_type"), r.optString("profession")).filter { it.isNotBlank() && it != "null" }.joinToString(" • "), if (r.optBoolean("is_admin", false)) "ادمن" else null)
+                Row3(r.optString("full_name").ifBlank { "(بدون اسم)" }, listOf(r.optString("account_type"), r.optString("profession")).filter { it.isNotBlank() && it != "null" }.joinToString(" • "), null)
             }
             else -> Verification(s)
         }
@@ -299,7 +299,7 @@ private fun Verification(s: Session) {
         Surface(color = Brand.copy(alpha = 0.08f), modifier = Modifier.fillMaxWidth()) {
             Text(
                 if (has) "التوثيق للقراءة فقط الآن. التفعيل والالغاء يحتاجان صلاحيات ادمن بقاعدة البيانات."
-                else "عمود التوثيق (verified) غير موجود بعد في قاعدة البيانات. هذه الشاشة للقراءة فقط الآن، والتفعيل والالغاء بعد اضافة العمود والصلاحيات.",
+                else "عمود التوثيق (is_verified) غير ظاهر في البيانات. هذه الشاشة للقراءة فقط الآن.",
                 fontSize = 13.sp, modifier = Modifier.padding(12.dp),
             )
         }

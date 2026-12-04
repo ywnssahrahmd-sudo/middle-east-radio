@@ -80,7 +80,16 @@ object AdminApi {
         }
     } catch (e: Exception) { -1 }
 
-    fun isAdmin(userId: String, token: String): Boolean = try {
-        list("/profiles?id=eq.$userId&select=is_admin&limit=1", token).firstOrNull()?.optBoolean("is_admin", false) == true
-    } catch (e: Exception) { false }
+    fun isAdmin(userId: String, token: String): Boolean {
+        try {
+            val b = Request.Builder().url("$URL/rest/v1/rpc/is_admin").header("apikey", KEY)
+                .header("Authorization", "Bearer $token").header("Content-Type", "application/json")
+                .post("{}".toRequestBody(JSON)).build()
+            client.newCall(b).execute().use { res ->
+                val t = res.body?.string().orEmpty().trim()
+                if (res.isSuccessful) return t == "true"
+            }
+        } catch (e: Exception) { }
+        return try { list("/admin_users?user_id=eq.$userId&select=user_id&limit=1", token).isNotEmpty() } catch (e: Exception) { false }
+    }
 }

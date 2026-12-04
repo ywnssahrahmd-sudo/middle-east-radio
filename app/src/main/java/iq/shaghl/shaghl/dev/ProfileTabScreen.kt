@@ -90,12 +90,7 @@ fun ProfileTabScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
-        Text(
-            text = strings.tabProfileTitle,
-            style = MaterialTheme.typography.headlineSmall,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
-            textAlign = TextAlign.Center,
-        )
+        GradientHeader { HeaderTitle(strings.tabProfileTitle, Modifier.weight(1f).padding(vertical = 6.dp)) }
         Crossfade(
             targetState = loading,
             animationSpec = tween(durationMillis = SHIMMER_CONTENT_FADE_IN_MS),

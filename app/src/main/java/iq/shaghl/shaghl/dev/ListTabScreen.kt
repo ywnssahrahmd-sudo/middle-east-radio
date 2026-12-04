@@ -53,14 +53,7 @@ fun ListTabScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 10.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(text = title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
-        }
+        GradientHeader { HeaderTitle(title, Modifier.weight(1f).padding(vertical = 6.dp)) }
         Crossfade(
             targetState = loading,
             animationSpec = tween(durationMillis = SHIMMER_CONTENT_FADE_IN_MS),

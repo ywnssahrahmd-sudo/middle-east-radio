@@ -33,6 +33,7 @@ data class Job(
     val areaNameEn: String? = null,
     val posterName: String? = null,
     val posterAvatarUrl: String? = null,
+    val createdAtMillis: Long = 0L,
 )
 
 /** One قضاء (district) row from /areas. */
@@ -143,6 +144,7 @@ private fun parseJob(j: JSONObject): Job {
         areaNameEn = j.optJSONObject("areas")?.optNullableString("name_en"),
         posterName = j.optJSONObject("profiles")?.optNullableString("full_name"),
         posterAvatarUrl = j.optJSONObject("profiles")?.optNullableString("avatar_url"),
+        createdAtMillis = iq.shaghl.shaghl.dev.PlatformRules.parseSupabaseTime(j.optNullableString("created_at")),
     )
 }
 

@@ -63,33 +63,50 @@ import iq.shaghl.shaghl.dev.data.AppNotification
 import iq.shaghl.shaghl.dev.data.ApplicationItem
 import kotlinx.coroutines.delay
 
-/** Header bar for pushed screens: back arrow at the start side, centered title. */
+internal val HeaderBrush = androidx.compose.ui.graphics.Brush.linearGradient(
+    listOf(androidx.compose.ui.graphics.Color(0xFF06608F), androidx.compose.ui.graphics.Color(0xFF0880BF), androidx.compose.ui.graphics.Color(0xFF34A3DA)),
+)
+
+/** 4v: curved gradient header (28dp bottom corners, Shaghl blue) shared by every screen. Content is white. */
+@Composable
+internal fun GradientHeader(modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides androidx.compose.ui.graphics.Color.White) {
+        Row(
+            modifier = modifier.fillMaxWidth()
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
+                .background(HeaderBrush)
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            content = content,
+        )
+    }
+}
+
+@Composable
+internal fun HeaderTitle(text: String, modifier: Modifier = Modifier) {
+    Text(text, style = MaterialTheme.typography.headlineSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+        color = androidx.compose.ui.graphics.Color.White, textAlign = TextAlign.Center, modifier = modifier)
+}
+
+/** Translucent circular action button used inside the gradient header. */
+@Composable
+internal fun HeaderCircleButton(onClick: () -> Unit, content: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape)
+            .background(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.2f)).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { content() }
+}
+
+/** Header bar for pushed screens: back button at the start side, centered title. */
 @Composable
 internal fun OverlayHeader(title: String, onBack: () -> Unit, trailing: (@Composable () -> Unit)? = null) {
-    Row(
-        modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier.size(48.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(21.dp)).clickable(onClick = onBack),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(28.dp),
-            )
+    GradientHeader(modifier = Modifier.height(64.dp)) {
+        HeaderCircleButton(onBack) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(28.dp))
         }
-        Text(
-            text = title,
-            style = MaterialTheme.typography.headlineSmall,
-            modifier = Modifier.weight(1f),
-            textAlign = TextAlign.Center,
-        )
-        Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-            trailing?.invoke()
-        }
+        HeaderTitle(title, Modifier.weight(1f), )
+        Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) { trailing?.invoke() }
     }
 }
 
@@ -347,7 +364,7 @@ fun NotificationsOverlayScreen(
                 { Text(
                     strings.markAllRead,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = androidx.compose.ui.graphics.Color.White,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.clickable { viewModel.markAllNotificationsRead(token, refreshToken) },
                 ) }

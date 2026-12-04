@@ -36,6 +36,35 @@ object PlatformRules {
     /** ISO-8601 for PostgREST gte filters. */
     fun currentIraqDayStartIso(): String = currentIraqDayStart().toString()
 
+    private val AR_MONTHS = arrayOf("يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر")
+
+    private fun baghdad(ms: Long): ZonedDateTime = ZonedDateTime.ofInstant(Instant.ofEpochMilli(ms), IRAQ_ZONE)
+
+    /** 12-hour clock with ص/م, Baghdad time regardless of the phone's timezone: "3:53 م". */
+    fun formatBaghdadTime(ms: Long): String {
+        val z = baghdad(ms)
+        val h = if (z.hour % 12 == 0) 12 else z.hour % 12
+        return "$h:${"%02d".format(z.minute)} ${if (z.hour < 12) "ص" else "م"}"
+    }
+
+    /** "4 ديسمبر 2026" */
+    fun formatBaghdadDate(ms: Long): String {
+        val z = baghdad(ms)
+        return "${z.dayOfMonth} ${AR_MONTHS[z.monthValue - 1]} ${z.year}"
+    }
+
+    /** "4 ديسمبر 2026 • 3:53 م" (Baghdad, UTC+3). */
+    fun formatBaghdadFull(ms: Long): String = "${formatBaghdadDate(ms)} • ${formatBaghdadTime(ms)}"
+
+    /** Small elements: "4/12 • 3:53 م" (adds the year when it is not the current Baghdad year). */
+    fun formatBaghdadCompact(ms: Long): String {
+        val z = baghdad(ms)
+        val year = if (z.year != baghdad(System.currentTimeMillis()).year) "/${z.year}" else ""
+        return "${z.dayOfMonth}/${z.monthValue}$year • ${formatBaghdadTime(ms)}"
+    }
+
+    fun sameBaghdadDay(a: Long, b: Long): Boolean = baghdad(a).toLocalDate() == baghdad(b).toLocalDate()
+
     fun formatRelativeTimeArabic(timestampMillis: Long, nowMillis: Long = System.currentTimeMillis()): String {
         val diff = (nowMillis - timestampMillis).coerceAtLeast(0L)
         val minutes = diff / 60_000L

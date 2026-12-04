@@ -101,6 +101,14 @@ fun JobDetailsOverlayScreen(
                     }
                 }
             }
+            if (job.createdAtMillis > 0L) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "نُشرت " + PlatformRules.formatBaghdadFull(job.createdAtMillis),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Spacer(Modifier.height(12.dp))
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

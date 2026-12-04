@@ -356,11 +356,7 @@ fun JobsTabScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface)
     ) {
-        Text(
-            strings.tabJobs,
-            style = MaterialTheme.typography.headlineSmall,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-        )
+        GradientHeader { HeaderTitle(strings.tabJobs, Modifier.weight(1f).padding(vertical = 6.dp)) }
         val loading = minShimmer || (state.data == null && !state.error)
         Crossfade(
             targetState = loading,
@@ -707,6 +703,14 @@ internal fun JobCard(
                 }
                 Spacer(Modifier.weight(1f))
                 JobTypeChip(strings, job.jobType)
+            }
+            if (job.createdAtMillis > 0L) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "نُشرت " + PlatformRules.formatBaghdadFull(job.createdAtMillis),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }

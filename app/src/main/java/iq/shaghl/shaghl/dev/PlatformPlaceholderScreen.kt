@@ -20,11 +20,7 @@ fun PlatformPlaceholderScreen(title: String, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
     ) {
-        Text(
-            title,
-            style = MaterialTheme.typography.headlineSmall,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-        )
+        GradientHeader { HeaderTitle(title, Modifier.weight(1f).padding(vertical = 6.dp)) }
         Column(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,

@@ -78,10 +78,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Date
-import java.util.Locale
 
 // ---------------------------------------------------------------------------
 // 4t: Messages tab, Messenger-style. LOCAL ONLY for now: conversations live in this
@@ -437,16 +433,12 @@ object MessagesStore : iq.shaghl.shaghl.dev.data.RealtimeListener {
 private val Brand = Color(0xFF0880BF)
 private val OnlineGreen = Color(0xFF31A24C)
 
-private fun timeText(ms: Long): String = SimpleDateFormat("h:mm", Locale.ENGLISH).format(Date(ms))
+private fun timeText(ms: Long): String = PlatformRules.formatBaghdadTime(ms)
 
-private fun sameDay(a: Long, b: Long): Boolean {
-    val x = Calendar.getInstance().apply { timeInMillis = a }
-    val y = Calendar.getInstance().apply { timeInMillis = b }
-    return x.get(Calendar.YEAR) == y.get(Calendar.YEAR) && x.get(Calendar.DAY_OF_YEAR) == y.get(Calendar.DAY_OF_YEAR)
-}
+private fun sameDay(a: Long, b: Long): Boolean = PlatformRules.sameBaghdadDay(a, b)
 
 private fun dayLabel(ms: Long): String =
-    if (sameDay(ms, System.currentTimeMillis())) MT.today else SimpleDateFormat("d/M/yyyy", Locale.ENGLISH).format(Date(ms))
+    if (sameDay(ms, System.currentTimeMillis())) MT.today + "، " + PlatformRules.formatBaghdadDate(ms) else PlatformRules.formatBaghdadDate(ms)
 
 @Composable
 private fun MsgAvatar(name: String, size: Int, online: Boolean = false, dotSize: Int = 12, avatarUrl: String? = null) {
@@ -468,11 +460,6 @@ private fun MsgAvatar(name: String, size: Int, online: Boolean = false, dotSize:
             )
         }
     }
-}
-
-@Composable
-private fun VerifiedMark() {
-    Icon(ContentIcons.SealCheck, contentDescription = null, tint = Brand, modifier = Modifier.size(15.dp))
 }
 
 // ---------------------------------------------------------------------------
@@ -504,12 +491,8 @@ internal fun ConversationsScreen(modifier: Modifier = Modifier, onOpen: (Convers
     val all = MessagesStore.conversations
     val shown = all.filter { query.isBlank() || it.name.contains(query.trim(), ignoreCase = true) }
     Column(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        Text(
-            MT.title,
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
-        )
+        GradientHeader { HeaderTitle(MT.title, Modifier.weight(1f).padding(vertical = 6.dp)) }
+        Spacer(Modifier.height(8.dp))
         SearchField(query, { query = it })
         Spacer(Modifier.height(8.dp))
         if (all.isEmpty()) {
@@ -594,7 +577,6 @@ private fun ConversationRow(c: Conversation, onClick: () -> Unit) {
                     fontWeight = if (unread) FontWeight.Bold else FontWeight.SemiBold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
                 )
-                if (c.verified) { Spacer(Modifier.width(4.dp)); VerifiedMark() }
             }
             val preview = when {
                 last == null -> ""
@@ -612,7 +594,7 @@ private fun ConversationRow(c: Conversation, onClick: () -> Unit) {
         }
         Spacer(Modifier.width(8.dp))
         Column(horizontalAlignment = Alignment.End) {
-            if (last != null) Text(timeText(last.time), style = MaterialTheme.typography.labelSmall, color = if (unread) Brand else MaterialTheme.colorScheme.onSurfaceVariant)
+            if (last != null) Text(PlatformRules.formatBaghdadCompact(last.time), style = MaterialTheme.typography.labelSmall, color = if (unread) Brand else MaterialTheme.colorScheme.onSurfaceVariant)
             if (unread) {
                 Spacer(Modifier.height(6.dp))
                 Box(
@@ -711,29 +693,25 @@ internal fun ChatScreen(conv: Conversation, modifier: Modifier = Modifier, onBac
 
 @Composable
 private fun ChatTopBar(conv: Conversation, onBack: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    GradientHeader {
         androidx.compose.material3.IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = Brand)
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = Color.White)
         }
         MsgAvatar(conv.name, 40, online = conv.online, dotSize = 13, avatarUrl = conv.avatarUrl)
         Spacer(Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(conv.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                if (conv.verified) { Spacer(Modifier.width(4.dp)); VerifiedMark() }
+                Text(conv.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             }
             Text(
                 if (conv.typing) MT.typing else if (conv.online) MT.online else MT.offline,
                 style = MaterialTheme.typography.labelSmall,
-                color = if (conv.online) OnlineGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = Color.White.copy(alpha = 0.85f),
             )
         }
         // Real calls need a telephony/VoIP backend we do not have: icon is shown, no action.
         androidx.compose.material3.IconButton(onClick = {}) {
-            Icon(Icons.Filled.Call, contentDescription = null, tint = Brand)
+            Icon(Icons.Filled.Call, contentDescription = null, tint = Color.White)
         }
     }
 }
@@ -755,7 +733,7 @@ private fun JobCardInChat(j: JobCardInfo) {
     ) {
         Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Brand.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
-                Icon(ContentIcons.SealCheck, null, tint = Brand, modifier = Modifier.size(22.dp))
+                Text(j.company.firstOrNull()?.toString() ?: "و", color = Brand, fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.width(12.dp))
             Column {

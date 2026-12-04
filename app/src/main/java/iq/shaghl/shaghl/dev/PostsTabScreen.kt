@@ -467,15 +467,14 @@ internal fun PlatformFeed(
         // 4l (Younis): title style + vertical position IDENTICAL to the jobs tab —
         // same plain headlineSmall (no Bold), and the row aligns to the TOP so the
         // taller add-post button can't push the title's offset down (his video).
-        Row(
-            modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
-            Text(strings.tabPlatform, style = MaterialTheme.typography.headlineSmall)
+        GradientHeader {
+            Spacer(Modifier.weight(1f))
+            HeaderTitle(strings.tabPlatform, Modifier.padding(vertical = 6.dp))
             if (isAdmin) {
                 Spacer(Modifier.width(8.dp))
                 AdminBadge()
             }
+            Spacer(Modifier.weight(1f))
         }
         Row(
             modifier = Modifier
@@ -745,7 +744,7 @@ private fun PostCardHead(
                     }
                 }
                 Text(
-                    PlatformRules.formatRelativeTimeArabic(post.createdAtMillis),
+                    PlatformRules.formatBaghdadFull(post.createdAtMillis),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1351,7 +1350,7 @@ private fun CommentRow(comment: PostComment, canDelete: Boolean, onDelete: () ->
                     }
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        PlatformRules.formatRelativeTimeArabic(comment.createdAtMillis),
+                        PlatformRules.formatBaghdadCompact(comment.createdAtMillis),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

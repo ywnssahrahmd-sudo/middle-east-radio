@@ -384,4 +384,19 @@ class DesignScreenshotTest {
             }
         }
     }
+
+    @Test
+    fun apply_4at() {
+        captureRoboImage("app/build/outputs/roborazzi/apply_4at.png") {
+            ShaghlTheme(ShaghlLanguage.Arabic, darkTheme = false) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    ApplyJobOverlayScreen(
+                        strings = stringsFor(ShaghlLanguage.Arabic), language = ShaghlLanguage.Arabic,
+                        job = sampleJob, viewModel = ContentViewModel(), userId = "someone",
+                        token = { null }, refreshToken = { null }, onDone = {}, onBack = {},
+                    )
+                }
+            }
+        }
+    }
 }

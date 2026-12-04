@@ -263,12 +263,14 @@ fun ApplyJobOverlayScreen(
             .background(MaterialTheme.colorScheme.surface)
             .systemBarsPadding(),
     ) {
-        OverlayHeader(strings.applyTitle, onBack)
+        // 4at: title shifted right toward the back arrow like the other screens in 4as (note: اسحبه يمين 5%).
+        OverlayHeader(strings.applyTitle, onBack, titleShift = 10.dp)
         Column(modifier = Modifier.weight(1f).hazeSource(GlassHaze.state).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
             Spacer(Modifier.height(GlassInsetInner))
             iq.shaghl.core.ui.ShaghlCard {
                 Row(modifier = Modifier.padding(it), verticalAlignment = Alignment.CenterVertically) {
-                    CompanyAvatar(job.companyName, size = 52.dp)
+                    // 4at: profession image (category photo), not the company initial square.
+                    JobSquare(job, size = 52.dp)
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Text(job.title, style = MaterialTheme.typography.titleMedium)

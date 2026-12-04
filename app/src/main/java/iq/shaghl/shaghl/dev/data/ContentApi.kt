@@ -279,6 +279,12 @@ object ContentApi {
         return if (arr.length() == 0) null else parseJob(arr.getJSONObject(0))
     }
 
+    /** 4at: null when the job is deleted OR no longer active, so the chat job card disappears. */
+    fun getActiveJob(bearer: String, jobId: String): Job? {
+        val arr = JSONArray(get("/jobs?id=eq.$jobId&is_active=eq.true&select=$JOB_SELECT", bearer))
+        return if (arr.length() == 0) null else parseJob(arr.getJSONObject(0))
+    }
+
     fun deleteJob(bearer: String, jobId: String) = write("DELETE", "/jobs?id=eq.$jobId", bearer, null)
 
     fun reportJob(bearer: String, reporterId: String, jobId: String, reason: String) {

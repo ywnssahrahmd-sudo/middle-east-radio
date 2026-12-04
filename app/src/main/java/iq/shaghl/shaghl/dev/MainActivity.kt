@@ -247,7 +247,9 @@ private fun MainShell(
             userId = sessionUserId,
             token = tokenProvider,
             refreshToken = tokenRefresher,
-            onDone = { applyForJob = null; detailJob = null },
+            // 4at: after a successful apply, land back on the job details (which now instantly shows
+            // قدّمت على هذه الوظيفة + مراسلة صاحب العمل via appliedJobIds), not on the jobs list.
+            onDone = { applyForJob = null },
             onBack = { fadeBack.begin { applyForJob = null } },
         )
         }

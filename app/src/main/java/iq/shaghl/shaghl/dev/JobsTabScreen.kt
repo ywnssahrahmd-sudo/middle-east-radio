@@ -318,6 +318,13 @@ fun JobsTabScreen(
     var govFilter by remember { mutableStateOf<Int?>(null) }
     var areaFilter by remember { mutableStateOf<Int?>(null) }
     var myOnly by remember { mutableStateOf(false) }
+    // 4at: typing in search or changing filters shows the shimmer skeleton briefly (his words: اجعلها يحمل).
+    var filtering by remember { mutableStateOf(false) }
+    LaunchedEffect(query, typeFilter, govFilter, areaFilter, myOnly) {
+        filtering = true
+        delay(350)
+        filtering = false
+    }
     var areaOptions by remember { mutableStateOf<List<iq.shaghl.shaghl.dev.data.Area>>(emptyList()) }
     // Districts of the picked governorate (single-select row under the governorate row).
     androidx.compose.runtime.LaunchedEffect(govFilter) {
@@ -334,7 +341,7 @@ fun JobsTabScreen(
     ) {
         GradientHeader { HeaderTitle(strings.tabJobs, Modifier.weight(1f)) }
         Spacer(Modifier.height(GlassHeaderInset))
-        val loading = minShimmer || (state.data == null && !state.error)
+        val loading = minShimmer || filtering || (state.data == null && !state.error)
         Crossfade(
             targetState = loading,
             animationSpec = tween(durationMillis = SHIMMER_CONTENT_FADE_IN_MS),

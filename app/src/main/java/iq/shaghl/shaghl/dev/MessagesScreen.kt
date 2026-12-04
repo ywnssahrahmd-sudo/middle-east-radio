@@ -106,6 +106,7 @@ private object MT {
     const val online = "متصل الآن"
     const val offline = "غير متصل"
     const val typing = "يكتب..."
+    const val soon = "قريبا"
     const val hint = "اكتب رسالة..."
     const val today = "اليوم"
     const val reply = "رد"
@@ -278,8 +279,9 @@ object MessagesStore : iq.shaghl.shaghl.dev.data.RealtimeListener {
                 c.unread = if (activeConvId == c.id) 0 else (unread[dc.id] ?: 0)
                 lastByConv[dc.id]?.let { mergeInto(c, listOf(it)) }
                 gateway?.joinConversation(dc.id)
-                if (c.job == null && c.jobId != null) scope?.launch {
-                    try { b.job(c.jobId)?.let { j -> c.job = JobCardInfo(j.title, j.company, j.city) } } catch (_: Exception) { }
+                // 4at: re-check on every list load; a deleted/hidden job clears the card (the chat stays).
+                if (c.jobId != null) scope?.launch {
+                    try { c.job = b.job(c.jobId)?.let { j -> JobCardInfo(j.title, j.company, j.city) } } catch (_: Exception) { }
                 }
                 // Anything that reached me but is still "sent" is now delivered.
                 if (recent.any { it.conversationId == dc.id && it.senderId != me && it.status == "sent" } && activeConvId != dc.id) {
@@ -896,8 +898,9 @@ private fun ChatTopBar(conv: Conversation, onBack: () -> Unit) {
             )
         }
         }
-        // Real calls need a telephony/VoIP backend we do not have: icon is shown, no action.
-        androidx.compose.material3.IconButton(onClick = {}) {
+        // 4at: calls are postponed — pressing the call button shows "قريبا".
+        val callCtx = androidx.compose.ui.platform.LocalContext.current
+        androidx.compose.material3.IconButton(onClick = { android.widget.Toast.makeText(callCtx, MT.soon, android.widget.Toast.LENGTH_SHORT).show() }) {
             Icon(Icons.Filled.Call, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
         }
     }
@@ -920,8 +923,19 @@ private fun JobCardInChat(j: JobCardInfo) {
         modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
     ) {
         Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Brand.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
-                Text(j.company.firstOrNull()?.toString() ?: "و", color = Brand, fontWeight = FontWeight.Bold)
+            // 4at: the job's profession image (category photo), like the jobs list; letter only as fallback.
+            val cat = remember(j.title) { categoryForTitle(j.title) }
+            if (cat != null) {
+                androidx.compose.foundation.Image(
+                    painter = androidx.compose.ui.res.painterResource(cat.photo),
+                    contentDescription = null,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)),
+                )
+            } else {
+                Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Brand.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+                    Text(j.company.firstOrNull()?.toString() ?: "و", color = Brand, fontWeight = FontWeight.Bold)
+                }
             }
             Spacer(Modifier.width(12.dp))
             Column {
@@ -1002,15 +1016,17 @@ private fun Bubble(
                     }
                 }
             }
-        }
-        // 4ar: the reaction sits UNDER the bubble (no overlap), bigger white badge with a light border.
-        m.reaction?.let { e ->
-            Box(
-                modifier = Modifier.padding(top = 3.dp, start = 6.dp, end = 6.dp).size(28.dp)
-                    .clip(CircleShape).background(Color.White)
-                    .border(BorderStroke(1.dp, Color(0xFFD5DBE0)), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) { ReactionIcon(e, Modifier.size(20.dp)) }
+            // 4at: the reaction badge sits ON the bubble's bottom-outer corner, overlapping the edge, smaller.
+            m.reaction?.let { e ->
+                Box(
+                    modifier = Modifier.align(androidx.compose.ui.BiasAbsoluteAlignment(if (m.mine) -1f else 1f, 1f))
+                        .absoluteOffset(x = if (m.mine) (-2).dp else 2.dp, y = 10.dp)
+                        .size(20.dp)
+                        .clip(CircleShape).background(Color.White)
+                        .border(BorderStroke(1.dp, Color(0xFFD5DBE0)), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) { ReactionIcon(e, Modifier.size(14.dp)) }
+            }
         }
         if (m.failed) {
             Text("فشل الإرسال، اضغط للمحاولة", color = MaterialTheme.colorScheme.error, fontSize = 11.sp,
@@ -1183,9 +1199,9 @@ private fun InputBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (!recording) {
+            // 4at: the "+" behind the smiley is removed; the smiley alone opens the professions sheet.
             Box(Modifier.size(30.dp).clickable { showProf = true }, contentAlignment = Alignment.Center) {
                 Icon(ContentIcons.Smiley, null, tint = Brand, modifier = Modifier.size(26.dp))
-                Icon(Icons.Filled.Add, null, tint = Brand, modifier = Modifier.size(13.dp).align(Alignment.TopEnd))
             }
             Spacer(Modifier.width(6.dp))
             Icon(ContentIcons.Image, null, tint = Brand, modifier = Modifier.size(24.dp).clickable(onClick = onPickImage))
@@ -1201,7 +1217,25 @@ private fun InputBar(
             Box(Modifier.size(10.dp).clip(CircleShape).background(Color(0xFFE53935)))
             Spacer(Modifier.width(8.dp))
             Text(durText(recordMs), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = Color.White)
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
+            // 4at: live waveform — five bars dancing in white on the brand blue while recording;
+            // when canceling (slide-to-cancel armed) they shrink and fade to the error tint.
+            val waveT = androidx.compose.animation.core.rememberInfiniteTransition(label = "rec-wave")
+            val phase by waveT.animateFloat(
+                0f, (2 * kotlin.math.PI).toFloat(),
+                androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.LinearEasing)),
+                label = "phase",
+            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                for (i in 0 until 5) {
+                    val h = if (cancelHint) 4f else 6f + 10f * (0.5f + 0.5f * kotlin.math.sin(phase + i * 1.1f))
+                    Box(
+                        Modifier.width(3.dp).height(h.dp).clip(CircleShape)
+                            .background(if (cancelHint) MaterialTheme.colorScheme.error.copy(alpha = 0.45f) else Color.White.copy(alpha = if (i % 2 == 0) 0.95f else 0.7f)),
+                    )
+                }
+            }
+            Spacer(Modifier.width(12.dp))
             Text(if (cancelHint) "أفلت للإلغاء" else "اسحب للإلغاء", style = MaterialTheme.typography.labelMedium,
                 color = if (cancelHint) MaterialTheme.colorScheme.error else Color.White.copy(alpha = 0.85f))
         } else Box(

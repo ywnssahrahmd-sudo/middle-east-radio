@@ -270,7 +270,7 @@ class HttpMessagesBackend(
     }
 
     override suspend fun job(jobId: String): JobBrief? = withAuth { t ->
-        val j = ContentApi.getJob(t, jobId) ?: return@withAuth null
+        val j = ContentApi.getActiveJob(t, jobId) ?: return@withAuth null
         JobBrief(j.title, j.companyName.orEmpty(), (j.areaNameAr ?: j.governorateNameAr).orEmpty())
     }
 }

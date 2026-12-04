@@ -1,5 +1,6 @@
 package iq.shaghl.shaghl.dev
 
+import androidx.compose.ui.unit.sp
 import dev.chrisbanes.haze.hazeSource
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.layout.layout
@@ -77,23 +78,27 @@ internal val HeaderBrush = androidx.compose.ui.graphics.Brush.linearGradient(
  *  Modifier.hazeSource(GlassHaze.state); the header blurs whatever scrolls under it. */
 object GlassHaze { val state = dev.chrisbanes.haze.HazeState() }
 
-/** Height reserved at the top of every screen for the floating header (8 top + 52 slim card + 8 bottom). */
-val GlassHeaderInset = 68.dp
+/** Height reserved at the top of every screen for the floating header (8 top + 50 slim card + 8 bottom). */
+val GlassHeaderInset = 66.dp
+/** Home has the taller header (8 + 66 + 8). */
+val GlassHeaderInsetTall = 82.dp
+internal val LocalHeaderTall = androidx.compose.runtime.compositionLocalOf { false }
 
-/** 4y: floating fully-glass header (4x shape and sizes, same blue gradient as a light tint over a live blur).
+/** 4aa: glass header #16 (gradient rim). About 20-40% tinted translucent layers, no blur dependency.
  *  Reports ZERO layout height so the screen content scrolls under it; screens add GlassHeaderInset at their top. */
 @Composable
-internal fun GradientHeader(modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
-    val shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+internal fun GradientHeader(
+    modifier: Modifier = Modifier,
+    tall: Boolean = false,
+    content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
+) {
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
     val blue = androidx.compose.ui.graphics.Color(0xFF0880BF)
-    val style = dev.chrisbanes.haze.HazeStyle(
-        backgroundColor = androidx.compose.ui.graphics.Color(0xFFEAF4FA),
-        tints = listOf(dev.chrisbanes.haze.HazeTint(blue.copy(alpha = 0.22f))),
-        blurRadius = 28.dp,
-        noiseFactor = 0.03f,
-        fallbackTint = dev.chrisbanes.haze.HazeTint(blue.copy(alpha = 0.50f)),
-    )
-    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides androidx.compose.ui.graphics.Color.White) {
+    val white = androidx.compose.ui.graphics.Color.White
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.material3.LocalContentColor provides white,
+        LocalHeaderTall provides tall,
+    ) {
         Box(
             Modifier
                 .zIndex(10f)
@@ -111,63 +116,46 @@ internal fun GradientHeader(modifier: Modifier = Modifier, content: @Composable 
                     .background(
                         androidx.compose.ui.graphics.Brush.linearGradient(
                             listOf(
-                                androidx.compose.ui.graphics.Color(0xFF06608F).copy(alpha = 0.92f),
-                                blue.copy(alpha = 0.88f),
-                                androidx.compose.ui.graphics.Color(0xFF34A3DA).copy(alpha = 0.82f),
+                                androidx.compose.ui.graphics.Color(0xFF05547D).copy(alpha = 0.66f),
+                                androidx.compose.ui.graphics.Color(0xFF0670AA).copy(alpha = 0.58f),
+                                androidx.compose.ui.graphics.Color(0xFF2A93CC).copy(alpha = 0.50f),
                             ),
                         ),
                     )
                     .border(
-                        1.dp,
-                        androidx.compose.ui.graphics.Brush.verticalGradient(
-                            listOf(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.70f), androidx.compose.ui.graphics.Color.White.copy(alpha = 0.16f)),
+                        1.5.dp,
+                        androidx.compose.ui.graphics.Brush.linearGradient(
+                            listOf(white.copy(alpha = 0.95f), blue.copy(alpha = 0.85f), white.copy(alpha = 0.95f)),
                         ),
                         shape,
                     )
-                    .height(52.dp)
-                    .padding(4.dp),
+                    .height(if (tall) 66.dp else 50.dp)
+                    .padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
-            ) {
-                // Mockup 4: inner frosted pill (translucent white, light rim) on the blue band.
-                val inner = androidx.compose.foundation.shape.RoundedCornerShape(9.dp)
-                Row(
-                    Modifier.fillMaxSize()
-                        .clip(inner)
-                        .background(
-                            androidx.compose.ui.graphics.Brush.linearGradient(
-                                listOf(
-                                    androidx.compose.ui.graphics.Color.White.copy(alpha = 0.30f),
-                                    androidx.compose.ui.graphics.Color.White.copy(alpha = 0.12f),
-                                ),
-                            ),
-                        )
-                        .background(
-                            androidx.compose.ui.graphics.Brush.radialGradient(
-                                listOf(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.35f), androidx.compose.ui.graphics.Color.Transparent),
-                                center = androidx.compose.ui.geometry.Offset(60f, 0f),
-                                radius = 360f,
-                            ),
-                        )
-                        .border(
-                            1.dp,
-                            androidx.compose.ui.graphics.Brush.verticalGradient(
-                                listOf(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.80f), androidx.compose.ui.graphics.Color.White.copy(alpha = 0.20f)),
-                            ),
-                            inner,
-                        )
-                        .padding(horizontal = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    content = content,
-                )
-            }
+                content = content,
+            )
         }
     }
 }
 
 @Composable
 internal fun HeaderTitle(text: String, modifier: Modifier = Modifier) {
-    Text(text, style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-        color = androidx.compose.ui.graphics.Color.White, textAlign = TextAlign.Center, modifier = modifier)
+    val tall = LocalHeaderTall.current
+    Text(
+        text,
+        style = MaterialTheme.typography.titleLarge.copy(
+            fontSize = if (tall) 24.sp else 21.sp,
+            shadow = androidx.compose.ui.graphics.Shadow(
+                color = androidx.compose.ui.graphics.Color(0x8800284F),
+                offset = androidx.compose.ui.geometry.Offset(0f, 2f),
+                blurRadius = 6f,
+            ),
+        ),
+        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+        color = androidx.compose.ui.graphics.Color.White,
+        textAlign = TextAlign.Center,
+        modifier = modifier,
+    )
 }
 
 /** Translucent circular action button used inside the gradient header. */

@@ -78,12 +78,12 @@ fun HomeScreen(
             label = "tab-cover",
         ) { isLoading ->
             if (isLoading) {
-                Box(Modifier.padding(top = GlassHeaderInset)) { ShimmerHomeCover(runKey = visitKey) }
+                Box(Modifier.padding(top = GlassHeaderInsetTall)) { ShimmerHomeCover(runKey = visitKey) }
             } else {
         Column(
             modifier = Modifier.hazeSource(GlassHaze.state).verticalScroll(rememberScrollState()),
         ) {
-        Spacer(Modifier.height(GlassHeaderInset + 12.dp))
+        Spacer(Modifier.height(GlassHeaderInsetTall + 12.dp))
         Text(
             text = strings.welcome,
             style = MaterialTheme.typography.headlineSmall.copy(fontSize = 19.2.sp, letterSpacing = (-0.3).sp),
@@ -135,7 +135,7 @@ private fun HomeTopBar(
     onOpenSearch: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
-    GradientHeader {
+    GradientHeader(tall = true) {
         // Start side (right in RTL): requests (paper plane) first, then notifications.
         // Requests uses the filled Cupertino plane so it reads as the distinctive action.
         Icon(ShaghlIcons.RequestsPlane, contentDescription = null,

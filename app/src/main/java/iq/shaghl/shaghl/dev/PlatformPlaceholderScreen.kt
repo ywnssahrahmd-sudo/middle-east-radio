@@ -1,5 +1,7 @@
 package iq.shaghl.shaghl.dev
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,7 +22,8 @@ fun PlatformPlaceholderScreen(title: String, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
     ) {
-        GradientHeader { HeaderTitle(title, Modifier.weight(1f).padding(vertical = 6.dp)) }
+        GradientHeader { HeaderTitle(title, Modifier.weight(1f)) }
+        Spacer(Modifier.height(GlassHeaderInset))
         Column(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,

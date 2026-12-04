@@ -476,6 +476,7 @@ internal fun PlatformFeed(
             }
             Spacer(Modifier.weight(1f))
         }
+        Spacer(Modifier.height(GlassHeaderInset))
         Row(
             modifier = Modifier
                 .fillMaxWidth()

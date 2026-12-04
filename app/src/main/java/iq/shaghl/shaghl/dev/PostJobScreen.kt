@@ -1,5 +1,6 @@
 package iq.shaghl.shaghl.dev
 
+import dev.chrisbanes.haze.hazeSource
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -123,10 +124,10 @@ fun PostJobOverlayScreen(
     ) {
         OverlayHeader(if (editJob != null) strings.editJobTitle else strings.postJobTitle, onBack)
         Column(
-            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())
+            modifier = Modifier.weight(1f).hazeSource(GlassHaze.state).verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp),
         ) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(GlassHeaderInset + 8.dp))
             PostJobFieldLabel(strings.postJobJobTitleLabel)
             OutlinedTextField(
                 value = title,

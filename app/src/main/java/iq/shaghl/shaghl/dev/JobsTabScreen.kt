@@ -356,7 +356,8 @@ fun JobsTabScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface)
     ) {
-        GradientHeader { HeaderTitle(strings.tabJobs, Modifier.weight(1f).padding(vertical = 6.dp)) }
+        GradientHeader { HeaderTitle(strings.tabJobs, Modifier.weight(1f)) }
+        Spacer(Modifier.height(GlassHeaderInset))
         val loading = minShimmer || (state.data == null && !state.error)
         Crossfade(
             targetState = loading,

@@ -1,5 +1,6 @@
 package iq.shaghl.shaghl.dev
 
+import dev.chrisbanes.haze.hazeSource
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -542,8 +543,8 @@ internal fun ConversationsScreen(modifier: Modifier = Modifier, onOpen: (Convers
     val all = MessagesStore.conversations
     val shown = all.filter { query.isBlank() || it.name.contains(query.trim(), ignoreCase = true) }
     Column(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        GradientHeader { HeaderTitle(MT.title, Modifier.weight(1f).padding(vertical = 6.dp)) }
-        Spacer(Modifier.height(8.dp))
+        GradientHeader { HeaderTitle(MT.title, Modifier.weight(1f)) }
+        Spacer(Modifier.height(GlassHeaderInset + 8.dp))
         SearchField(query, { query = it })
         Spacer(Modifier.height(8.dp))
         if (all.isEmpty()) {
@@ -720,12 +721,11 @@ internal fun ChatScreen(conv: Conversation, modifier: Modifier = Modifier, onBac
 
     Column(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         ChatTopBar(conv, onBack)
-        HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
-        MessagesStore.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp, modifier = Modifier.fillMaxWidth().padding(8.dp)) }
+        MessagesStore.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp, modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp, top = GlassHeaderInset + 8.dp)) }
         LazyColumn(
             state = listState,
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            modifier = Modifier.weight(1f).fillMaxWidth().hazeSource(GlassHaze.state),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = if (MessagesStore.error == null) GlassHeaderInset + 8.dp else 8.dp, bottom = 8.dp),
         ) {
             item(key = "day") { DaySeparator(conv.messages.firstOrNull()?.time ?: System.currentTimeMillis()) }
             conv.job?.let { j -> item(key = "job") { JobCardInChat(j) } }

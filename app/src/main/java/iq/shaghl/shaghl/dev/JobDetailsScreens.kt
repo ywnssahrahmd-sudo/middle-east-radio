@@ -1,5 +1,6 @@
 package iq.shaghl.shaghl.dev
 
+import dev.chrisbanes.haze.hazeSource
 import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.foundation.background
@@ -83,9 +84,10 @@ fun JobDetailsOverlayScreen(
             }
         } else null)
         Column(
-            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())
+            modifier = Modifier.weight(1f).hazeSource(GlassHaze.state).verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp),
         ) {
+            Spacer(Modifier.height(GlassHeaderInset))
             PosterName(job.posterName)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 JobSquare(job, size = 64.dp)
@@ -262,7 +264,8 @@ fun ApplyJobOverlayScreen(
             .systemBarsPadding(),
     ) {
         OverlayHeader(strings.applyTitle, onBack)
-        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+        Column(modifier = Modifier.weight(1f).hazeSource(GlassHaze.state).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+            Spacer(Modifier.height(GlassHeaderInset))
             iq.shaghl.core.ui.ShaghlCard {
                 Row(modifier = Modifier.padding(it), verticalAlignment = Alignment.CenterVertically) {
                     CompanyAvatar(job.companyName, size = 52.dp)

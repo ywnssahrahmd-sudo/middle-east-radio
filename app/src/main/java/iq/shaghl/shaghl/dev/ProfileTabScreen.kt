@@ -1,5 +1,7 @@
 package iq.shaghl.shaghl.dev
 
+import androidx.compose.foundation.layout.Box
+import dev.chrisbanes.haze.hazeSource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -97,12 +99,12 @@ fun ProfileTabScreen(
             label = "tab-cover",
         ) { isLoading ->
             if (isLoading) {
-                ShimmerProfileCover(runKey = visitKey)
+                Box(Modifier.padding(top = GlassHeaderInset)) { ShimmerProfileCover(runKey = visitKey) }
             } else {
         Column(
-            modifier = Modifier.verticalScroll(rememberScrollState()),
+            modifier = Modifier.hazeSource(GlassHaze.state).verticalScroll(rememberScrollState()),
         ) {
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(GlassHeaderInset + 8.dp))
 
         // Account card (phase 2): real name from profiles + email + sign out.
         SettingsGroupLabel(strings.accountSection)

@@ -1,5 +1,6 @@
 package iq.shaghl.shaghl.dev
 
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -53,7 +54,8 @@ fun ListTabScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        GradientHeader { HeaderTitle(title, Modifier.weight(1f).padding(vertical = 6.dp)) }
+        GradientHeader { HeaderTitle(title, Modifier.weight(1f)) }
+        Spacer(Modifier.height(GlassHeaderInset))
         Crossfade(
             targetState = loading,
             animationSpec = tween(durationMillis = SHIMMER_CONTENT_FADE_IN_MS),

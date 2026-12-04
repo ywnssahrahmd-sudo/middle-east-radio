@@ -793,23 +793,23 @@ internal fun ChatScreen(conv: Conversation, modifier: Modifier = Modifier, onBac
 private fun ChatTopBar(conv: Conversation, onBack: () -> Unit) {
     GradientHeader(size = HeaderSize.CHAT) {
         androidx.compose.material3.IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = Color.White)
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
         }
         MsgAvatar(conv.name, 40, online = conv.online, dotSize = 13, avatarUrl = conv.avatarUrl)
         Spacer(Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(conv.name, style = MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp), fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Text(conv.name, style = MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             }
             Text(
                 if (conv.typing) MT.typing else if (conv.online) MT.online else MT.offline,
                 style = MaterialTheme.typography.labelSmall,
-                color = Color.White.copy(alpha = 0.85f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         // Real calls need a telephony/VoIP backend we do not have: icon is shown, no action.
         androidx.compose.material3.IconButton(onClick = {}) {
-            Icon(Icons.Filled.Call, contentDescription = null, tint = Color.White)
+            Icon(Icons.Filled.Call, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
         }
     }
 }

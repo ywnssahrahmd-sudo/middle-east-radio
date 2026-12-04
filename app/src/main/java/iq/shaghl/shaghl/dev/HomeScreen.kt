@@ -136,22 +136,21 @@ private fun HomeTopBar(
     onOpenSettings: () -> Unit,
 ) {
     GradientHeader(size = HeaderSize.HOME) {
-        // 4ae: title on the start side (right in RTL); all four actions grouped at the end (left).
-        HeaderTitle(title, Modifier.weight(1f))
-        Icon(ShaghlIcons.RequestsPlane, contentDescription = null,
-            tint = Color.White,
+        // 4ag: icon row back to the 4ad layout; the requests icon is now a log/record icon.
+        Icon(ShaghlIcons.LogPh, contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.size(26.6.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenRequests))
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(18.dp))
         Icon(ShaghlIcons.BellPh, contentDescription = null,
-            tint = Color.White,
+            tint = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.size(26.6.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenNotifications))
-        Spacer(Modifier.width(14.dp))
+        HeaderTitle(title, Modifier.weight(1f), align = androidx.compose.ui.text.style.TextAlign.Center)
         Icon(ShaghlIcons.SearchPh, contentDescription = null,
-            tint = Color.White,
+            tint = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.size(26.6.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenSearch))
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(18.dp))
         Icon(ShaghlIcons.GearPh, contentDescription = null,
-            tint = Color.White,
+            tint = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.size(26.6.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenSettings))
     }
 }

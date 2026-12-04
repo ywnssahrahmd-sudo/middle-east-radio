@@ -87,7 +87,7 @@ val GlassInsetChat = 74.dp
 val GlassInsetInner = 60.dp
 /** 4ab header sizes: Home tall (66), main tabs one shared size (50), Chat its own (58), pushed inner screens their own (44). */
 internal enum class HeaderSize(val height: androidx.compose.ui.unit.Dp, val titleSp: Float) {
-    HOME(66.dp, 29f), TAB(50.dp, 25f), CHAT(58.dp, 24f), INNER(44.dp, 23f)
+    HOME(66.dp, 29f), TAB(50.dp, 22.5f), CHAT(58.dp, 24f), INNER(44.dp, 23f)
 }
 /** 4ae: Noto Kufi Arabic (SIL OFL, bundled in res/font, variable weight) for header titles only. */
 @OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
@@ -106,13 +106,14 @@ internal val LocalHeaderSize = androidx.compose.runtime.compositionLocalOf { Hea
 internal fun GradientHeader(
     modifier: Modifier = Modifier,
     size: HeaderSize = HeaderSize.TAB,
+    maskColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.background,
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
 ) {
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
     val blue = androidx.compose.ui.graphics.Color(0xFF0880BF)
     val white = androidx.compose.ui.graphics.Color.White
     androidx.compose.runtime.CompositionLocalProvider(
-        androidx.compose.material3.LocalContentColor provides white,
+        androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurface,
         LocalHeaderSize provides size,
     ) {
         Box(
@@ -123,23 +124,13 @@ internal fun GradientHeader(
                     layout(p.width, 0) { p.place(0, 0) }
                 }
                 .fillMaxWidth()
-                .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+                .background(maskColor)
+                .padding(start = 6.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
         ) {
             Row(
                 modifier = modifier.fillMaxWidth()
-                    .shadow(10.dp, shape, ambientColor = blue, spotColor = blue)
-                    .clip(shape)
-                    .background(
-                        androidx.compose.ui.graphics.Brush.linearGradient(
-                            listOf(
-                                androidx.compose.ui.graphics.Color(0xFF05547D),
-                                androidx.compose.ui.graphics.Color(0xFF0670AA),
-                                androidx.compose.ui.graphics.Color(0xFF1F86C2),
-                            ),
-                        ),
-                    )
                     .height(size.height)
-                    .padding(horizontal = 10.dp),
+                    .padding(start = 20.dp, end = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 content = content,
             )
@@ -148,7 +139,7 @@ internal fun GradientHeader(
 }
 
 @Composable
-internal fun HeaderTitle(text: String, modifier: Modifier = Modifier) {
+internal fun HeaderTitle(text: String, modifier: Modifier = Modifier, align: TextAlign = TextAlign.Start) {
     val hs = LocalHeaderSize.current
     Text(
         text,
@@ -162,8 +153,8 @@ internal fun HeaderTitle(text: String, modifier: Modifier = Modifier) {
             ),
         ),
         fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-        color = androidx.compose.ui.graphics.Color.White,
-        textAlign = TextAlign.Start,
+        color = MaterialTheme.colorScheme.onSurface,
+        textAlign = align,
         modifier = modifier,
     )
 }
@@ -173,7 +164,7 @@ internal fun HeaderTitle(text: String, modifier: Modifier = Modifier) {
 internal fun HeaderCircleButton(onClick: () -> Unit, content: @Composable () -> Unit) {
     Box(
         modifier = Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape)
-            .background(androidx.compose.ui.graphics.Color(0xFF2F8FC8)).clickable(onClick = onClick),
+            .background(MaterialTheme.colorScheme.surfaceVariant).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { content() }
 }
@@ -181,10 +172,11 @@ internal fun HeaderCircleButton(onClick: () -> Unit, content: @Composable () -> 
 /** Header bar for pushed screens: back button at the start side, centered title. */
 @Composable
 internal fun OverlayHeader(title: String, onBack: () -> Unit, trailing: (@Composable () -> Unit)? = null, size: HeaderSize = HeaderSize.INNER) {
-    GradientHeader(size = size) {
+    GradientHeader(size = size, maskColor = MaterialTheme.colorScheme.surface) {
         HeaderCircleButton(onBack) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(28.dp))
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(28.dp))
         }
+        Spacer(Modifier.width(14.dp))
         HeaderTitle(title, Modifier.weight(1f), )
         Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) { trailing?.invoke() }
     }

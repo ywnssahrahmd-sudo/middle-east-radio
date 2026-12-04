@@ -142,6 +142,13 @@ object ShaghlIcons {
             }
         }.build()
     }
+    /** 4ag: log/record icon (document with lines), Phosphor-style outline, 256 grid. */
+    val LogPh: ImageVector by lazy {
+        ImageVector.Builder("logph", 24.dp, 24.dp, 256f, 256f).apply {
+            addPath(addPathNodes("M56 24H200A16 16 0 0 1 216 40V216A16 16 0 0 1 200 232H56A16 16 0 0 1 40 216V40A16 16 0 0 1 56 24ZM56 40V216H200V40Z"), pathFillType = PathFillType.EvenOdd, fill = SolidColor(Color.Black))
+            addPath(addPathNodes("M88 88H168V104H88ZM88 120H168V136H88ZM88 152H144V168H88Z"), pathFillType = PathFillType.NonZero, fill = SolidColor(Color.Black))
+        }.build()
+    }
     /** Phosphor regular (user's pick, option 5). 256x256 native, no flip. */
     val RequestsPlane: ImageVector by lazy {
         ImageVector.Builder("requestsplane", 24.dp, 24.dp, 256f, 256f).apply {

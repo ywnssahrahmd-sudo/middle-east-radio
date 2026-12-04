@@ -452,13 +452,16 @@ private fun MainShell(
                 4 -> ProfileTabScreen(
                     strings = strings,
                     language = language,
-                    onLanguageChange = {}, // language lives in Settings now
+                    onLanguageChange = onLanguageChange,
                     darkMode = darkMode,
                     onDarkModeChange = onDarkModeChange,
                     visitKey = visitCounter,
                     accountEmail = accountEmail,
                     fetchAccountName = fetchAccountName,
                     onSignOut = onSignOut,
+                    token = tokenProvider,
+                    refreshToken = tokenRefresher,
+                    userId = sessionUserId,
                     modifier = Modifier.padding(padding),
                 )
         }

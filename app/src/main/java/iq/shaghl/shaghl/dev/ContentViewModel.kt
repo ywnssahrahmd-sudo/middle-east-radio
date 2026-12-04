@@ -21,6 +21,10 @@ data class ListState<T>(
     val errorDetail: String? = null,
 )
 
+/** 4av: max comment length; must match the DB CHECK constraint comments_body_len.
+ *  Confirmed by the Supabase agent: trimmed body 1-250 chars. */
+internal const val COMMENT_MAX_LEN = 250
+
 internal fun describeError(e: Exception): String = when (e) {
     is HttpException -> {
         // PostgREST error bodies name the exact problem (bad column, filter, RLS...).
@@ -28,7 +32,10 @@ internal fun describeError(e: Exception): String = when (e) {
             org.json.JSONObject(e.body).optString("message")
         } catch (_: Exception) { "" }
         val detail = msg.ifBlank { e.body }.take(160)
-        if (detail.isBlank()) "HTTP ${e.code}" else "HTTP ${e.code}: $detail"
+        // 4av (Younis): never show the raw constraint error — friendly Arabic instead.
+        if (detail.contains("comments_body_len")) {
+            "التعليق طويل، الحد الأقصى $COMMENT_MAX_LEN حرف. قصّره وحاول مرة ثانية."
+        } else if (detail.isBlank()) "HTTP ${e.code}" else "HTTP ${e.code}: $detail"
     }
     else -> e.javaClass.simpleName + ": " + (e.message ?: "?")
 }

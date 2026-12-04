@@ -44,6 +44,42 @@ data class Area(
     val nameEn: String?,
 )
 
+/** 4av: own-profile row for the حسابي page. */
+data class MyProfile(
+    val fullName: String,
+    val profession: String? = null,
+    val bio: String? = null,
+    val city: String? = null,
+    val avatarUrl: String? = null,
+)
+
+/** 4av: one accepted colleague from list_connections. */
+data class Colleague(
+    val connectionId: String,
+    val odUserId: String,
+    val fullName: String,
+    val avatarUrl: String? = null,
+    val profession: String? = null,
+)
+
+/** 4av: one work_experience row (أعمالي). */
+data class WorkEntry(
+    val id: String,
+    val title: String,
+    val company: String? = null,
+    val city: String? = null,
+    val fromYear: Int = 0,
+    val toYear: Int? = null,
+    val isCurrent: Boolean = false,
+)
+
+/** 4av: حسابي stats card counts. */
+data class MyStats(
+    val posts: Int = 0,
+    val applications: Int = 0,
+    val jobsPosted: Int = 0,
+)
+
 data class ProfileResult(
     val id: String,
     val fullName: String,
@@ -254,6 +290,89 @@ object ContentApi {
     fun acceptTerms(bearer: String) {
         write("POST", "/rpc/accept_terms", bearer, JSONObject())
     }
+
+    /** 4av: the signed-in user's own profile for the حسابي page. city was added with the
+     *  profile-page migration; if the column is missing yet (400), retry without it. */
+    fun myProfile(bearer: String, userId: String): MyProfile {
+        val full = "/profiles?id=eq.$userId&select=full_name,profession,bio,city,avatar_url&limit=1"
+        val body = try { get(full, bearer) } catch (e: HttpException) {
+            if (e.code == 400) get("/profiles?id=eq.$userId&select=full_name,profession,bio,avatar_url&limit=1", bearer) else throw e
+        }
+        val arr = JSONArray(body)
+        if (arr.length() == 0) return MyProfile("")
+        val j = arr.getJSONObject(0)
+        return MyProfile(
+            fullName = j.optString("full_name", ""),
+            profession = j.optNullableString("profession"),
+            bio = j.optNullableString("bio"),
+            city = j.optNullableString("city"),
+            avatarUrl = j.optNullableString("avatar_url"),
+        )
+    }
+
+    /** 4av: PATCH one or more profiles columns for the signed-in user. */
+    fun updateMyProfile(bearer: String, userId: String, fields: JSONObject) {
+        write("PATCH", "/profiles?id=eq.$userId", bearer, fields)
+    }
+
+    /** 4av: accepted colleagues via the list_connections RPC (زملائي). */
+    fun myColleagues(bearer: String): List<Colleague> {
+        val body = writeReturning("POST", "/rpc/list_connections", bearer, JSONObject().put("p_status", "accepted"))
+        val arr = JSONArray(body)
+        val out = ArrayList<Colleague>(arr.length())
+        for (i in 0 until arr.length()) {
+            val j = arr.getJSONObject(i)
+            out.add(Colleague(
+                connectionId = j.optString("connection_id"),
+                odUserId = j.optString("user_id"),
+                fullName = j.optString("full_name", ""),
+                avatarUrl = j.optNullableString("avatar_url"),
+                profession = j.optNullableString("profession"),
+            ))
+        }
+        return out
+    }
+
+    /** 4av: own work-experience entries (أعمالي), newest first. */
+    fun myWorkExperience(bearer: String, userId: String): List<WorkEntry> {
+        val arr = JSONArray(get("/work_experience?user_id=eq.$userId&order=from_year.desc&limit=50", bearer))
+        val out = ArrayList<WorkEntry>(arr.length())
+        for (i in 0 until arr.length()) {
+            val j = arr.getJSONObject(i)
+            out.add(WorkEntry(
+                id = j.optString("id"),
+                title = j.optString("title", ""),
+                company = j.optNullableString("company"),
+                city = j.optNullableString("city"),
+                fromYear = j.optInt("from_year"),
+                toYear = if (j.isNull("to_year")) null else j.optInt("to_year"),
+                isCurrent = j.optBoolean("is_current"),
+            ))
+        }
+        return out
+    }
+
+    /** 4av: add a work-experience entry; returns the new row id. */
+    fun addWorkExperience(bearer: String, userId: String, title: String, company: String?, city: String?, fromYear: Int, toYear: Int?, isCurrent: Boolean): String {
+        val j = JSONObject()
+            .put("user_id", userId)
+            .put("title", title)
+            .put("from_year", fromYear)
+            .put("is_current", isCurrent)
+        if (!company.isNullOrBlank()) j.put("company", company)
+        if (!city.isNullOrBlank()) j.put("city", city)
+        if (!isCurrent && toYear != null) j.put("to_year", toYear)
+        return writeReturning("POST", "/work_experience", bearer, j)
+    }
+
+    private fun countRows(bearer: String, path: String): Int = JSONArray(get(path, bearer)).length()
+
+    /** 4av: حسابي stats — my posts, my applications, my posted jobs. */
+    fun myStats(bearer: String, userId: String): MyStats = MyStats(
+        posts = countRows(bearer, "/posts?author_id=eq.$userId&select=id&limit=500"),
+        applications = countRows(bearer, "/applications?applicant_id=eq.$userId&select=id&limit=500"),
+        jobsPosted = countRows(bearer, "/jobs?posted_by=eq.$userId&select=id&limit=500"),
+    )
 
     fun updateJob(
         bearer: String, jobId: String, title: String, description: String, jobType: String,

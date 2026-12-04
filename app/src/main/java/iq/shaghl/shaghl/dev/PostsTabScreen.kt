@@ -1241,14 +1241,25 @@ internal fun PlatformDetails(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    OutlinedTextField(
-                        value = commentDraft,
-                        onValueChange = { commentDraft = it },
-                        modifier = Modifier.weight(1f),
-                        placeholder = { Text(PT.commentHint) },
-                        maxLines = 3,
-                        shape = RoundedCornerShape(20.dp),
-                    )
+                    Column(Modifier.weight(1f)) {
+                        OutlinedTextField(
+                            value = commentDraft,
+                            // 4av (Younis): cap at the DB limit so the raw 400 never happens.
+                            onValueChange = { if (it.length <= COMMENT_MAX_LEN) commentDraft = it },
+                            placeholder = { Text(PT.commentHint) },
+                            maxLines = 3,
+                            shape = RoundedCornerShape(20.dp),
+                        )
+                        // 4av: live counter, only near the cap so it stays out of the way.
+                        if (commentDraft.length >= COMMENT_MAX_LEN - 50) {
+                            Text(
+                                "${commentDraft.length}/$COMMENT_MAX_LEN",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (commentDraft.length >= COMMENT_MAX_LEN) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 2.dp, start = 12.dp),
+                            )
+                        }
+                    }
                     Spacer(Modifier.width(8.dp))
                     FilledIconButton(
                         onClick = {

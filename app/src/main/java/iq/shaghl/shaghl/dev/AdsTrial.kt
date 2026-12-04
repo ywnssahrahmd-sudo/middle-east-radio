@@ -82,9 +82,9 @@ internal fun HomeAdSlot(ads: List<TrialAd> = AdsTrial.ads, seconds: Int = AdsTri
         AnimatedContent(
             targetState = idx,
             transitionSpec = {
-                // Absolute directions: the new ad enters from the left, the old one leaves to the RIGHT.
-                (fadeIn(tween(700)) + slideInHorizontally(tween(700)) { -it / 5 }) togetherWith
-                    (fadeOut(tween(700)) + slideOutHorizontally(tween(700)) { it / 5 })
+                // 4ap (his pick #1): soft crossfade; the leaving ad zooms 1.0 -> 1.05 while it fades.
+                fadeIn(tween(700)) togetherWith
+                    (fadeOut(tween(700)) + androidx.compose.animation.scaleOut(tween(700), targetScale = 1.05f))
             },
             label = "ad-slot",
         ) { i ->

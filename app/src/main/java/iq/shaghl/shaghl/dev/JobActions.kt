@@ -64,18 +64,13 @@ internal fun JobActionsMenu(
                 modifier = Modifier.size(22.dp),
             )
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.width(88.dp)) {
-            if (isOwn) {
-                DropdownMenuItem(text = { Text(strings.editJob) }, onClick = { open = false; onEdit(job) })
-                DropdownMenuItem(
-                    text = { Text(strings.deleteJob, color = MaterialTheme.colorScheme.error) },
-                    onClick = { open = false; confirmDelete = true },
-                )
-            } else {
-                DropdownMenuItem(text = { Text(strings.reportJob, style = MaterialTheme.typography.bodySmall) }, modifier = Modifier.height(34.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp), onClick = { open = false; reporting = true })
-            }
-            // 4e: copy-link item removed (Younis).
-        }
+        if (open) ActionMenuDialog(
+            items = if (isOwn) listOf(
+                ActionMenuItem(strings.editJob) { onEdit(job) },
+                ActionMenuItem(strings.deleteJob, danger = true) { confirmDelete = true },
+            ) else listOf(ActionMenuItem(strings.reportJob) { reporting = true }),
+            onDismiss = { open = false },
+        )
     }
 
     if (confirmDelete) {

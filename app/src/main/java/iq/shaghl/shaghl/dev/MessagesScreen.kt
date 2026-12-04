@@ -499,10 +499,10 @@ object MessagesStore : iq.shaghl.shaghl.dev.data.RealtimeListener {
 
 private val Brand = Color(0xFF0880BF)
 // 4aj: my bubble = very dark luxurious black, theirs = dark luxurious grey; text white in both.
-private val MyBubbleBg = Color(0xFF1E3A8A) // 4an provisional option 1: deep navy
+private val MyBubbleBg = Color(0xFF0A4F63) // 4ap option 2 (his pick): deep teal
 // 4am: one-line switch if white is unreadable on the light grey bubble: set to Color.Black.
 private val TheirBubbleFg = Color.White
-private val TheirBubbleBg = Color(0xFF2563EB) // 4an provisional option 1: royal blue, white text 5.17:1
+private val TheirBubbleBg = Color(0xFF0E7C9B) // 4ap option 2 (his pick): teal blue, white 4.8:1
 
 /** 4ai: darken a color toward black by fraction f (0..1). */
 private fun Color.darkenedBy(f: Float) = Color(red * (1f - f), green * (1f - f), blue * (1f - f), alpha)
@@ -556,11 +556,11 @@ fun MessagesTabScreen(
         // 4ak: closing the chat fades out (Back button in the bar and the gesture alike).
         val chatFade = rememberFadeOutBack()
         val chatFadeAlpha = fadeOutBackAlpha(chatFade.closing)
-        androidx.activity.compose.BackHandler { chatFade.begin { openId = null } }
+        androidx.activity.compose.BackHandler { chatFade.begin(280L) { openId = null } }
         ChatScreen(
             open,
-            modifier = modifier.graphicsLayer { alpha = chatFadeAlpha },
-            onBack = { chatFade.begin { openId = null } },
+            modifier = modifier.then(slideFadeOutModifier(chatFade.closing)),
+            onBack = { chatFade.begin(280L) { openId = null } },
         )
     } else {
         ConversationsScreen(modifier = modifier, onOpen = { openId = it.id })
@@ -875,12 +875,12 @@ private fun ChatTopBar(conv: Conversation, onBack: () -> Unit) {
         // 4ak (his literal words): avatar + name shift right by 20% of the screen width;
         // the arrow stays at the edge, which leaves it clearly farther from them.
         val shiftRight = (LocalConfiguration.current.screenWidthDp * 0.1f).dp
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f).padding(start = shiftRight)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f).absoluteOffset(x = 5.dp) /* 4ap: icon pad 12dp - 5dp = ~7dp visible gap */) {
         MsgAvatar(conv.name, 40, online = conv.online, dotSize = 13, avatarUrl = conv.avatarUrl)
         Spacer(Modifier.width(10.dp))
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(if (conv.name.length > 8) conv.name.take(8) + "…" else conv.name, style = MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Text(if (conv.name.length > 10) conv.name.take(10) + "…" else conv.name, style = MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             }
             Text(
                 if (conv.typing) MT.typing else if (conv.online) MT.online else MT.offline,
@@ -1000,7 +1000,7 @@ private fun Bubble(
                     modifier = Modifier.align(if (m.mine) Alignment.BottomStart else Alignment.BottomEnd).offset(y = 10.dp)
                         .clip(CircleShape).background(MaterialTheme.colorScheme.surface)
                         .border(BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)), CircleShape).padding(horizontal = 5.dp, vertical = 1.dp),
-                ) { Text(e, fontSize = 13.sp) }
+                ) { ReactionIcon(e, Modifier.size(15.dp)) }
             }
         }
         if (m.failed) {
@@ -1248,7 +1248,7 @@ private fun MessageMenu(
                 Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Emojis.forEach { e ->
                         Box(Modifier.size(42.dp).clip(CircleShape).clickable { onReact(e) }, contentAlignment = Alignment.Center) {
-                            Text(e, fontSize = 24.sp)
+                            ReactionIcon(e, Modifier.size(26.dp))
                         }
                     }
                 }

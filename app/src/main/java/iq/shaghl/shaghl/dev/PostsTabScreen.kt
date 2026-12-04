@@ -232,7 +232,7 @@ fun PostsTabScreen(
     // 4ak: that back navigation fades the closing screen out instead of snapping.
     val routeFade = rememberFadeOutBack()
     val routeFadeAlpha = fadeOutBackAlpha(routeFade.closing)
-    BackHandler(enabled = route != PlatformRoute.Feed) { routeFade.begin { route = PlatformRoute.Feed } }
+    BackHandler(enabled = route != PlatformRoute.Feed) { routeFade.begin(280L) { route = PlatformRoute.Feed } }
 
     var minShimmer by remember(visitKey) { mutableStateOf(true) }
     LaunchedEffect(visitKey) {
@@ -252,7 +252,7 @@ fun PostsTabScreen(
 
     fun show(msg: String) = scope.launch { snackbar.showSnackbar(msg) }
 
-    Box(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).graphicsLayer { alpha = routeFadeAlpha }) {
+    Box(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).then(slideFadeOutModifier(routeFade.closing))) {
         when (val r = route) {
             PlatformRoute.Feed -> PlatformFeed(
                 strings = strings,
@@ -295,7 +295,7 @@ fun PostsTabScreen(
                         refreshToken = refreshToken,
                         feedback = feedback,
                         snackbar = snackbar,
-                        onBack = { routeFade.begin { route = PlatformRoute.Feed } },
+                        onBack = { routeFade.begin(280L) { route = PlatformRoute.Feed } },
                         isSaved = post.id in savedIds,
                         onToggleSave = { viewModel.toggleSavedPost(context, userId, post.id) },
                         onDelete = { deletePostTarget = post },
@@ -990,27 +990,18 @@ private fun PostActionsMenu(
                 modifier = Modifier.size(20.dp),
             )
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            if (isOwn) {
-                DropdownMenuItem(text = { Text(PT.editPost) }, onClick = { open = false; onEdit() })
-            }
-            if (isOwn || isAdmin) {
-                DropdownMenuItem(text = { Text(PT.deletePost) }, onClick = { open = false; onDelete() })
-            }
-            if (!post.body.isNullOrBlank()) {
-                DropdownMenuItem(text = { Text(PT.copyText) }, onClick = {
-                    open = false
+        if (open) ActionMenuDialog(
+            items = buildList {
+                if (isOwn) add(ActionMenuItem(PT.editPost) { onEdit() })
+                if (isOwn || isAdmin) add(ActionMenuItem(PT.deletePost) { onDelete() })
+                if (!post.body.isNullOrBlank()) add(ActionMenuItem(PT.copyText) {
                     clipboard.setText(AnnotatedString(post.body))
                     Toast.makeText(ctx, PT.textCopied, Toast.LENGTH_SHORT).show()
                 })
-            }
-            if (!isOwn) {
-                DropdownMenuItem(
-                    text = { Text(PT.report, color = MaterialTheme.colorScheme.error) },
-                    onClick = { open = false; onReport() },
-                )
-            }
-        }
+                if (!isOwn) add(ActionMenuItem(PT.report, danger = true) { onReport() })
+            },
+            onDismiss = { open = false },
+        )
     }
 }
 

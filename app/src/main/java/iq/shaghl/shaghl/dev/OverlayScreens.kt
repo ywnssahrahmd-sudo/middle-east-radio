@@ -122,11 +122,11 @@ internal fun smoothEnterModifier(): Modifier {
 internal class FadeOutBack internal constructor(private val scope: kotlinx.coroutines.CoroutineScope) {
     var closing by mutableStateOf(false)
         private set
-    fun begin(action: () -> Unit) {
+    fun begin(ms: Long = 240L, action: () -> Unit) {
         if (closing) return
         closing = true
         scope.launch {
-            kotlinx.coroutines.delay(240)
+            kotlinx.coroutines.delay(ms)
             closing = false
             action()
         }
@@ -148,6 +148,21 @@ internal fun fadeOutBackAlpha(closing: Boolean): Float {
         label = "back-fade",
     )
     return a.value
+}
+
+/** 4ap (his notes 4+5): leaving the chat / a post plays the REVERSE of the pushed-screen enter
+ *  (smoothEnterModifier): fade out while sliding back 140px to the left, 280ms. */
+@Composable
+internal fun slideFadeOutModifier(closing: Boolean): Modifier {
+    val a = androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (closing) 0f else 1f,
+        animationSpec = tween(if (closing) 280 else 0),
+        label = "back-slide-fade",
+    ).value
+    return Modifier.graphicsLayer {
+        alpha = a
+        translationX = (1f - a) * -140f
+    }
 }
 
 /** 4aa: glass header #16 (gradient rim). About 20-40% tinted translucent layers, no blur dependency.
@@ -298,7 +313,7 @@ fun SettingsOverlayScreen(
         }
         Spacer(Modifier.height(24.dp))
         Text(
-            strings.aboutVersion + " · 4ao",
+            strings.aboutVersion + " · 4ap",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),

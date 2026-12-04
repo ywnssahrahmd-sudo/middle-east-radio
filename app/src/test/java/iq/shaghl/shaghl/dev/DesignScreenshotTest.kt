@@ -2,6 +2,7 @@ package iq.shaghl.shaghl.dev
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
@@ -76,6 +77,27 @@ class DesignScreenshotTest {
             ShaghlTheme(ShaghlLanguage.Arabic, darkTheme = false) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     HomeScreen(stringsFor(ShaghlLanguage.Arabic), 0, jobs = demoJobs, startLoaded = true)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun menus_4ap() {
+        captureRoboImage("app/build/outputs/roborazzi/menus_4ap.png") {
+            ShaghlTheme(ShaghlLanguage.Arabic, darkTheme = false) {
+                androidx.compose.foundation.layout.Column(
+                    Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF6B6F78)).padding(16.dp),
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp),
+                ) {
+                    Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface) {
+                        androidx.compose.foundation.layout.Row(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
+                            ReactionKeys.forEach { k ->
+                                androidx.compose.foundation.layout.Box(Modifier.size(42.dp), contentAlignment = androidx.compose.ui.Alignment.Center) { ReactionIcon(k, Modifier.size(26.dp)) }
+                            }
+                        }
+                    }
+                    ActionMenuCard(listOf(ActionMenuItem("تعديل") {}, ActionMenuItem("حذف", danger = true) {}, ActionMenuItem("نسخ النص") {}), {})
                 }
             }
         }

@@ -12,4 +12,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "shaghl-kotlin"
-include(":app", ":core:ui")
+include(":app", ":core:ui", ":admin")

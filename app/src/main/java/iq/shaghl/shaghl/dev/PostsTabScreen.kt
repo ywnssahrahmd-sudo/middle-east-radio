@@ -987,10 +987,23 @@ private fun SupportActionButton(isSupported: Boolean, count: Int, onClick: () ->
     // must be INSTANT — a plain Surface with no color animation and no ripple, so
     // un-liking never shows the fading light shade/flash he disliked. The liked look is
     // unchanged: solid primary fill + filled heart.
+    // 4q (Younis): pressing ادعمه smoothly fills with a primary-tinted color like the
+    // HAKAM segment selection (no check mark). The fill animates IN (~260ms); un-liking
+    // stays instant (no fading shade).
+    val primary = MaterialTheme.colorScheme.primary
+    val idle = MaterialTheme.colorScheme.secondaryContainer
+    val idleContent = MaterialTheme.colorScheme.onSecondaryContainer
+    val animFill by androidx.compose.animation.animateColorAsState(
+        if (isSupported) primary.copy(alpha = 0.22f) else idle,
+        animationSpec = androidx.compose.animation.core.tween(260),
+        label = "supportFill",
+    )
+    val fillColor = if (isSupported) animFill else idle
+    val contentTint = if (isSupported) primary else idleContent
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = if (isSupported) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = if (isSupported) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondaryContainer,
+        color = fillColor,
+        contentColor = contentTint,
         modifier = Modifier
             .clip(RoundedCornerShape(16.dp))
             .clickable(

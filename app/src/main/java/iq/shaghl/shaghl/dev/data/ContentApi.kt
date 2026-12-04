@@ -580,10 +580,16 @@ object ContentApi {
 
     fun setLiked(bearer: String, userId: String, postId: String, liked: Boolean) {
         if (liked) {
-            write(
-                "POST", "/likes", bearer,
-                JSONObject().put("post_id", postId).put("user_id", userId),
-            )
+            // 4j: likes are one-way in the app; a 409 means the row already exists,
+            // which IS the desired end state — treat it as success, not a rollback.
+            try {
+                write(
+                    "POST", "/likes", bearer,
+                    JSONObject().put("post_id", postId).put("user_id", userId),
+                )
+            } catch (e: HttpException) {
+                if (e.code != 409) throw e
+            }
         } else {
             write("DELETE", "/likes?post_id=eq.$postId&user_id=eq.$userId", bearer, null)
         }

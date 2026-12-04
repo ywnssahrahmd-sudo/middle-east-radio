@@ -54,6 +54,30 @@ class DesignScreenshotTest {
     }
 
     @Test
+    fun home_loaded_arabic() {
+        // 4ak: the loaded Home (past the shimmer) - featured carousel, category chips, latest jobs.
+        fun j(id: String, title: String, company: String, salary: String, created: Long) =
+            iq.shaghl.shaghl.dev.data.Job(
+                id = id, title = title, description = "", salaryText = salary, jobType = "دوام كامل",
+                companyName = company, governorateId = null, governorateNameAr = "بغداد",
+                governorateNameCkb = null, governorateNameEn = null, qualifications = null,
+                workHours = null, experienceYears = null, skills = emptyList(), createdAtMillis = created,
+            )
+        val demoJobs = listOf(
+            j("1", "كاشير", "ماركت الرحمن", "300000", 3L),
+            j("2", "سائق توصيل", "شركة النور للتوصيل", "450000", 2L),
+            j("3", "مبرمج تطبيقات", "تقنية الرافدين", "900000", 1L),
+        )
+        captureRoboImage("app/build/outputs/roborazzi/home_loaded_ar.png") {
+            ShaghlTheme(ShaghlLanguage.Arabic, darkTheme = false) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    HomeScreen(stringsFor(ShaghlLanguage.Arabic), 0, jobs = demoJobs, startLoaded = true)
+                }
+            }
+        }
+    }
+
+    @Test
     fun jobs_error_arabic() {
         captureRoboImage("app/build/outputs/roborazzi/jobs_error_ar.png") {
             ShaghlTheme(ShaghlLanguage.Arabic, darkTheme = false) {

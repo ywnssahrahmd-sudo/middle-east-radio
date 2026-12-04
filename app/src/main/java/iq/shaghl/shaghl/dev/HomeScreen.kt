@@ -7,14 +7,20 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -29,6 +35,8 @@ import kotlinx.coroutines.delay
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import iq.shaghl.core.ui.ShaghlLanguage
+import iq.shaghl.shaghl.dev.data.Job
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
@@ -43,26 +51,34 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Phase-1 static replica of the v62 home screen (from home_ar_light.png), so
- * the design system can be compared against the shipped Flutter build side by
- * side. Buttons are visual only; real screens arrive in later phases.
+ * 4ak (Younis): Home holds ONLY the top bar (notifications, السجل, search, settings) and
+ *  the bottom tab bar, plus: (1) an auto-changing featured-jobs carousel (5s), (2) a small
+ *  category chips row, (3) the latest jobs list. The old welcome/action cards are gone.
  */
 @Composable
 fun HomeScreen(
     strings: DemoStrings,
     visitKey: Int,
     modifier: Modifier = Modifier,
+    jobs: List<Job> = emptyList(),
+    language: ShaghlLanguage = ShaghlLanguage.Arabic,
+    onOpenJob: (Job) -> Unit = {},
+    startLoaded: Boolean = false, // screenshot tests: skip the shimmer cover
     onOpenRequests: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
     onOpenSearch: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
 ) {
-    var loading by remember(visitKey) { mutableStateOf(true) }
+    var loading by remember(visitKey) { mutableStateOf(!startLoaded) }
     LaunchedEffect(visitKey) {
         delay(SHIMMER_SWEEP_MS.toLong())
         loading = false
@@ -81,50 +97,173 @@ fun HomeScreen(
             if (isLoading) {
                 Box(Modifier.padding(top = GlassHeaderInsetTall)) { ShimmerHomeCover(runKey = visitKey) }
             } else {
+        var selectedCat by remember { mutableStateOf<JobCategory?>(null) }
+        val ordered = remember(jobs) { jobs.sortedByDescending { it.createdAtMillis } }
+        // Featured source: the newest jobs until the backend featured flag lands (4ak proposal).
+        val featured = remember(ordered) { ordered.take(5) }
+        val latest = remember(ordered, selectedCat) {
+            val base = if (selectedCat == null) ordered else ordered.filter { categoryForTitle(it.title) == selectedCat }
+            base.take(8)
+        }
         Column(
             modifier = Modifier.hazeSource(GlassHaze.state).verticalScroll(rememberScrollState()),
         ) {
         Spacer(Modifier.height(GlassHeaderInsetTall + 12.dp))
-        Text(
-            text = strings.welcome,
-            style = MaterialTheme.typography.headlineSmall.copy(fontSize = 19.2.sp, letterSpacing = (-0.3).sp),
-            modifier = Modifier.fillMaxWidth(),
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = strings.homeSubtitle,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.fillMaxWidth(),
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(16.dp))
-
-        HomeActionCard(
-            title = strings.homeCardSearchTitle,
-            subtitle = strings.homeCardSearchSubtitle,
-            icon = ShaghlIcons.Search,
-            filled = true,
-        )
+        if (featured.isNotEmpty()) {
+            HomeSectionTitle(strings.homeFeaturedTitle)
+            Spacer(Modifier.height(8.dp))
+            FeaturedJobsCarousel(featured, strings, onOpenJob)
+            Spacer(Modifier.height(14.dp))
+        }
+        HomeCategoryChips(selectedCat, strings.homeAllCategories) { selectedCat = it }
         Spacer(Modifier.height(12.dp))
-        HomeActionCard(
-            title = strings.homeCardPostTitle,
-            subtitle = strings.homeCardPostSubtitle,
-            icon = DemoIcons.Document,
-            filled = true,
-        )
-        Spacer(Modifier.height(12.dp))
-        HomeActionCard(
-            title = strings.homeCardCompaniesTitle,
-            subtitle = strings.homeCardCompaniesSubtitle,
-            icon = DemoIcons.Buildings,
-            filled = false,
-        )
+        HomeSectionTitle(strings.homeLatestTitle)
+        Spacer(Modifier.height(8.dp))
+        if (latest.isEmpty()) {
+            Text(
+                text = strings.jobsEmpty,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
+                textAlign = TextAlign.Center,
+            )
+        } else {
+            latest.forEach { job ->
+                Box(Modifier.padding(horizontal = 16.dp)) {
+                    JobCard(job = job, strings = strings, language = language, onClick = { onOpenJob(job) })
+                }
+                Spacer(Modifier.height(10.dp))
+            }
+        }
         Spacer(Modifier.height(16.dp))
         }
             }
         }
+    }
+}
+
+@Composable
+private fun HomeSectionTitle(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+    )
+}
+
+/** Rectangular featured card: category photo (or company initial) + title, company, salary.
+ *  Auto-advances every 5 seconds and loops. Tap opens the job. */
+@Composable
+private fun FeaturedJobsCarousel(featured: List<Job>, strings: DemoStrings, onOpenJob: (Job) -> Unit) {
+    val listState = rememberLazyListState()
+    LaunchedEffect(featured.size) {
+        if (featured.size > 1) {
+            while (true) {
+                delay(5000)
+                val next = (listState.firstVisibleItemIndex + 1) % featured.size
+                listState.animateScrollToItem(next)
+            }
+        }
+    }
+    LazyRow(
+        state = listState,
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        items(featured.size) { i ->
+            FeaturedJobCard(featured[i], strings, onOpenJob)
+        }
+    }
+}
+
+@Composable
+private fun FeaturedJobCard(job: Job, strings: DemoStrings, onOpenJob: (Job) -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    val cardWidth = (LocalConfiguration.current.screenWidthDp - 48).dp
+    Row(
+        modifier = Modifier
+            .width(cardWidth)
+            .height(148.dp)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), shape)
+            .clickable { onOpenJob(job) },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val cat = remember(job.title) { categoryForTitle(job.title) }
+        if (cat != null) {
+            Image(
+                painter = painterResource(cat.photo),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.width(132.dp).fillMaxHeight(),
+            )
+        } else {
+            Box(
+                modifier = Modifier.width(132.dp).fillMaxHeight(),
+                contentAlignment = Alignment.Center,
+            ) {
+                CompanyAvatar(job.companyName ?: job.title, 72.dp)
+            }
+        }
+        Column(Modifier.weight(1f).padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Text(
+                text = job.title,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            job.companyName?.let {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            salaryShown(job.salaryText, strings)?.let {
+                Text(text = it, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+    }
+}
+
+/** Small category chips row: الكل + every category (label = its first Arabic keyword). */
+@Composable
+private fun HomeCategoryChips(selected: JobCategory?, allLabel: String, onSelect: (JobCategory?) -> Unit) {
+    LazyRow(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item { HomeChip(allLabel, selected == null) { onSelect(null) } }
+        items(JobCategories.size) { i ->
+            val c = JobCategories[i]
+            HomeChip(c.label, selected == c) { onSelect(if (selected == c) null else c) }
+        }
+    }
+}
+
+@Composable
+private fun HomeChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(50)
+    Box(
+        modifier = Modifier
+            .clip(shape)
+            .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface)
+            .border(1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f), shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+    ) {
+        Text(
+            text = label,
+            fontSize = 12.5.sp,
+            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+        )
     }
 }
 
@@ -140,73 +279,18 @@ private fun HomeTopBar(
         // 4ag: icon row back to the 4ad layout; the requests icon is now a log/record icon.
         Icon(ShaghlIcons.LogPh, contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.size(26.6.dp).offset(y = (-8).dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenRequests))
+            modifier = Modifier.size(26.6.dp).offset(y = (-31.5).dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenRequests))
         Spacer(Modifier.width(18.dp))
         Icon(ShaghlIcons.BellPh, contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.size(26.6.dp).offset(y = (-8).dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenNotifications))
+            modifier = Modifier.size(26.6.dp).offset(y = (-31.5).dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenNotifications))
         HeaderTitle(title, Modifier.weight(1f), align = androidx.compose.ui.text.style.TextAlign.Center)
         Icon(ShaghlIcons.SearchPh, contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.size(26.6.dp).offset(y = (-8).dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenSearch))
+            modifier = Modifier.size(26.6.dp).offset(y = (-31.5).dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenSearch))
         Spacer(Modifier.width(18.dp))
         Icon(ShaghlIcons.GearPh, contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.size(26.6.dp).offset(y = (-8).dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenSettings))
-    }
-}
-
-@Composable
-private fun HomeActionCard(
-    title: String,
-    subtitle: String,
-    icon: ImageVector,
-    filled: Boolean,
-) {
-    val shape = RoundedCornerShape(22.dp)
-    val container = if (filled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
-    val contentColor = if (filled) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-    val tileColor = if (filled) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.secondaryContainer
-    val tileIconColor = if (filled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .clip(shape)
-            .then(if (filled) Modifier else Modifier.border(1.dp, MaterialTheme.colorScheme.primary, shape))
-            .background(container)
-            .padding(horizontal = 18.dp, vertical = 22.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // Icon tile at the start side (right in RTL).
-        Box(
-            modifier = Modifier
-                .size(62.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(tileColor),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, contentDescription = null, tint = tileIconColor, modifier = Modifier.size(30.dp))
-        }
-        Column(
-            modifier = Modifier.weight(1f).padding(horizontal = 14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(text = title, style = MaterialTheme.typography.headlineSmall.copy(fontSize = 19.2.sp, letterSpacing = (-0.3).sp), color = contentColor)
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (filled) contentColor.copy(alpha = 0.92f) else MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-        }
-        Icon(
-            Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-            contentDescription = null,
-            tint = if (filled) contentColor else MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.size(28.dp),
-        )
+            modifier = Modifier.size(26.6.dp).offset(y = (-31.5).dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenSettings))
     }
 }

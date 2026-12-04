@@ -44,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -112,6 +113,40 @@ internal fun smoothEnterModifier(): Modifier {
         alpha = a.value
         translationX = (1f - a.value) * -140f
     }
+}
+
+/** 4ak (Younis): Back (the on-screen arrow AND the system gesture) must fade the closing
+ *  screen out instead of the old instant, web-like swap. `begin` runs the clear action
+ *  after a ~240ms fade; the screen stays composed (and fading) until then. */
+internal class FadeOutBack internal constructor(private val scope: kotlinx.coroutines.CoroutineScope) {
+    var closing by mutableStateOf(false)
+        private set
+    fun begin(action: () -> Unit) {
+        if (closing) return
+        closing = true
+        scope.launch {
+            kotlinx.coroutines.delay(240)
+            closing = false
+            action()
+        }
+    }
+}
+
+@Composable
+internal fun rememberFadeOutBack(): FadeOutBack {
+    val scope = rememberCoroutineScope()
+    return remember { FadeOutBack(scope) }
+}
+
+/** Alpha for a screen that is fading out on Back: 1 normally, animates to 0 while closing. */
+@Composable
+internal fun fadeOutBackAlpha(closing: Boolean): Float {
+    val a = androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (closing) 0f else 1f,
+        animationSpec = tween(220),
+        label = "back-fade",
+    )
+    return a.value
 }
 
 /** 4aa: glass header #16 (gradient rim). About 20-40% tinted translucent layers, no blur dependency.
@@ -184,8 +219,8 @@ internal fun HeaderCircleButton(onClick: () -> Unit, content: @Composable () -> 
 @Composable
 internal fun OverlayHeader(title: String, onBack: () -> Unit, trailing: (@Composable () -> Unit)? = null, size: HeaderSize = HeaderSize.INNER) {
     GradientHeader(size = size, maskColor = MaterialTheme.colorScheme.surface) {
-        // 4ai: back arrow moved 10dp toward the (right) edge.
-        Box(Modifier.offset(x = 10.dp)) {
+        // 4ak (his literal words): back arrow 0.4cm (~25dp) toward the right edge.
+        Box(Modifier.offset(x = 25.dp)) {
             HeaderCircleButton(onBack) {
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(28.dp))
             }
@@ -257,7 +292,7 @@ fun SettingsOverlayScreen(
         }
         Spacer(Modifier.height(24.dp))
         Text(
-            strings.aboutVersion + " · 4aj",
+            strings.aboutVersion + " · 4ak",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),

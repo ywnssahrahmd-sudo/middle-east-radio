@@ -58,6 +58,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -78,6 +79,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -548,8 +550,15 @@ fun MessagesTabScreen(
     }
     val open = openId?.let { MessagesStore.find(it) }
     if (open != null) {
-        androidx.activity.compose.BackHandler { openId = null }
-        ChatScreen(open, modifier = modifier, onBack = { openId = null })
+        // 4ak: closing the chat fades out (Back button in the bar and the gesture alike).
+        val chatFade = rememberFadeOutBack()
+        val chatFadeAlpha = fadeOutBackAlpha(chatFade.closing)
+        androidx.activity.compose.BackHandler { chatFade.begin { openId = null } }
+        ChatScreen(
+            open,
+            modifier = modifier.graphicsLayer { alpha = chatFadeAlpha },
+            onBack = { chatFade.begin { openId = null } },
+        )
     } else {
         ConversationsScreen(modifier = modifier, onOpen = { openId = it.id })
     }
@@ -856,14 +865,16 @@ internal fun ChatScreen(conv: Conversation, modifier: Modifier = Modifier, onBac
 @Composable
 private fun ChatTopBar(conv: Conversation, onBack: () -> Unit) {
     GradientHeader(size = HeaderSize.CHAT) {
-        androidx.compose.material3.IconButton(onClick = onBack, modifier = Modifier.offset(x = 14.dp)) {
+        androidx.compose.material3.IconButton(onClick = onBack) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
         }
-        // 4aj: the arrow sits farther from the avatar and name.
-        Spacer(Modifier.width(14.dp))
+        // 4ak (his literal words): avatar + name shift right by 20% of the screen width;
+        // the arrow stays at the edge, which leaves it clearly farther from them.
+        val shiftRight = (LocalConfiguration.current.screenWidthDp * 0.2f).dp
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.offset(x = shiftRight).weight(1f)) {
         MsgAvatar(conv.name, 40, online = conv.online, dotSize = 13, avatarUrl = conv.avatarUrl)
         Spacer(Modifier.width(10.dp))
-        Column(modifier = Modifier.weight(1f)) {
+        Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(conv.name, style = MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             }
@@ -872,6 +883,7 @@ private fun ChatTopBar(conv: Conversation, onBack: () -> Unit) {
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
         }
         // Real calls need a telephony/VoIP backend we do not have: icon is shown, no action.
         androidx.compose.material3.IconButton(onClick = {}) {

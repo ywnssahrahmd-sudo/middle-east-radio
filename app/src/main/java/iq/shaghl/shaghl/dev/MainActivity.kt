@@ -8,6 +8,8 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -185,6 +187,12 @@ private fun MainShell(
     var selectedTab by remember { mutableIntStateOf(0) }
     var pendingChat by remember { mutableStateOf<String?>(null) }
     val uiScope = androidx.compose.runtime.rememberCoroutineScope()
+    // 4ak (Younis): Back (arrow + gesture) fades the closing screen out, app-wide.
+    val fadeBack = rememberFadeOutBack()
+    val fadeBackAlpha = fadeOutBackAlpha(fadeBack.closing)
+    // 4ak: Home shows featured + latest jobs, so load them at startup (not only on the Jobs tab).
+    val homeJobs by contentVm.jobs.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { contentVm.loadJobs(tokenProvider, tokenRefresher) }
     val ctx = androidx.compose.ui.platform.LocalContext.current
     // 4u: real messages backend for this signed-in session (not in the "demo" preview shell).
     if (authVm != null) {
@@ -214,7 +222,8 @@ private fun MainShell(
     )
 
     if (applyForJob != null) {
-        androidx.activity.compose.BackHandler { applyForJob = null }
+        androidx.activity.compose.BackHandler { fadeBack.begin { applyForJob = null } }
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = fadeBackAlpha }) {
         ApplyJobOverlayScreen(
             strings = strings,
             language = language,
@@ -224,11 +233,13 @@ private fun MainShell(
             token = tokenProvider,
             refreshToken = tokenRefresher,
             onDone = { applyForJob = null; detailJob = null },
-            onBack = { applyForJob = null },
+            onBack = { fadeBack.begin { applyForJob = null } },
         )
+        }
         return
     }
     if (editJob != null) {
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = fadeBackAlpha }) {
         PostJobOverlayScreen(
             strings = strings,
             language = language,
@@ -236,14 +247,16 @@ private fun MainShell(
             userId = sessionUserId,
             token = tokenProvider,
             refreshToken = tokenRefresher,
-            onBack = { editJob = null },
+            onBack = { fadeBack.begin { editJob = null } },
             editJob = editJob,
             onSaved = { detailJob = null },
         )
+        }
         return
     }
     if (detailJob != null) {
-        androidx.activity.compose.BackHandler { detailJob = null }
+        androidx.activity.compose.BackHandler { fadeBack.begin { detailJob = null } }
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = fadeBackAlpha }) {
         JobDetailsOverlayScreen(
             strings = strings,
             language = language,
@@ -266,19 +279,21 @@ private fun MainShell(
                     }
                 }
             },
-            onBack = { detailJob = null },
+            onBack = { fadeBack.begin { detailJob = null } },
             viewModel = contentVm,
             token = tokenProvider,
             refreshToken = tokenRefresher,
             onEdit = { editJob = detailJob },
             onDeleted = { detailJob = null },
         )
+        }
         return
     }
     if (overlay != null) {
-        androidx.activity.compose.BackHandler { overlay = null }
+        androidx.activity.compose.BackHandler { fadeBack.begin { overlay = null } }
         val ovl = overlay!!
-        val close = { overlay = null }
+        val close = { fadeBack.begin { overlay = null } }
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = fadeBackAlpha }) {
         when (ovl) {
             "settings" -> SettingsOverlayScreen(
                 strings = strings,
@@ -324,6 +339,7 @@ private fun MainShell(
                 onBack = close,
             )
         }
+        }
         return
     }
     Scaffold(
@@ -357,6 +373,9 @@ private fun MainShell(
                 0 -> HomeScreen(
                     strings, visitCounter,
                     modifier = Modifier.padding(padding),
+                    jobs = homeJobs.data.orEmpty(),
+                    language = language,
+                    onOpenJob = { detailJob = it },
                     onOpenRequests = { overlay = "applications" },
                     onOpenNotifications = { overlay = "notifications" },
                     onOpenSearch = { overlay = "search" },

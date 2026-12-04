@@ -92,7 +92,7 @@ internal fun CompanyAvatar(companyName: String?, size: androidx.compose.ui.unit.
     }
 }
 
-internal data class JobCategory(val photo: Int, val icon: androidx.compose.ui.graphics.vector.ImageVector, val color: Color, val words: List<String>)
+internal data class JobCategory(val photo: Int, val icon: androidx.compose.ui.graphics.vector.ImageVector, val color: Color, val label: String, val words: List<String>)
 
 /** Arabic spelling variants folded together so "أسنان"/"اسنان", "صيدلة"/"صيدله" both match. */
 private fun normTitle(s: String): String = s.lowercase()
@@ -141,10 +141,11 @@ internal fun categoryForTitle(title: String): JobCategory? {
 }
 
 /** Ordered: the first category whose keyword is in the title wins, so specific trades come before
- *  generic ones and the catch-all "عامل/worker" is last. Keywords are ar / ckb / en. */
-private val JobCategories: List<JobCategory> by lazy {
+ *  generic ones and the catch-all "عامل/worker" is last. Keywords are ar / ckb / en.
+ *  4ak: `label` (the first Arabic keyword) names the Home category chips. */
+internal val JobCategories: List<JobCategory> by lazy {
     fun c(photo: Int, icon: androidx.compose.ui.graphics.vector.ImageVector, color: Long, vararg w: String) =
-        JobCategory(photo, icon, Color(color), w.map { normTitle(it) })
+        JobCategory(photo, icon, Color(color), w.first(), w.map { normTitle(it) })
     listOf(
         c(R.drawable.cat_01, Icons.Filled.ContentCut, 0xFFD6336C, "حلاق", "كوافير", "صالون", "تجميل", "مكياج", "barber", "hair", "salon", "beauty", "makeup", "سەرتاش", "ئارایش"),
         c(R.drawable.cat_02, Icons.Filled.Medication, 0xFF0CA678, "صيدل", "pharm", "دەرمانساز"),
@@ -634,6 +635,9 @@ internal fun JobCard(
     menu: (@Composable () -> Unit)? = null,
 ) {
     iq.shaghl.core.ui.ShaghlCard {
+        // 4ak: no publisher row any more — the menu floats over the card corner so the
+        // card shrinks and the empty gap at the top disappears (Younis: "فراغ!").
+        Box {
         Column(
             modifier = Modifier.padding(it).clickable(
                 interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
@@ -641,11 +645,6 @@ internal fun JobCard(
                 onClick = onClick,
             ),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                // 4aj: publisher name removed from the jobs section completely (4ai missed this card).
-                Spacer(Modifier.weight(1f))
-                if (menu != null) menu()
-            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 JobSquare(job)
                 Spacer(Modifier.width(12.dp))
@@ -693,6 +692,8 @@ internal fun JobCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+        }
+        if (menu != null) Box(Modifier.align(Alignment.TopEnd).padding(4.dp)) { menu() }
         }
     }
 }

@@ -81,6 +81,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.BorderStroke
@@ -228,7 +229,10 @@ fun PostsTabScreen(
 
     // 4f: the system Back arrow/gesture must go one screen back, not exit the app.
     // (The viewer and dialogs are Dialogs and dismiss on Back by themselves.)
-    BackHandler(enabled = route != PlatformRoute.Feed) { route = PlatformRoute.Feed }
+    // 4ak: that back navigation fades the closing screen out instead of snapping.
+    val routeFade = rememberFadeOutBack()
+    val routeFadeAlpha = fadeOutBackAlpha(routeFade.closing)
+    BackHandler(enabled = route != PlatformRoute.Feed) { routeFade.begin { route = PlatformRoute.Feed } }
 
     var minShimmer by remember(visitKey) { mutableStateOf(true) }
     LaunchedEffect(visitKey) {
@@ -248,7 +252,7 @@ fun PostsTabScreen(
 
     fun show(msg: String) = scope.launch { snackbar.showSnackbar(msg) }
 
-    Box(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Box(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).graphicsLayer { alpha = routeFadeAlpha }) {
         when (val r = route) {
             PlatformRoute.Feed -> PlatformFeed(
                 strings = strings,
@@ -291,7 +295,7 @@ fun PostsTabScreen(
                         refreshToken = refreshToken,
                         feedback = feedback,
                         snackbar = snackbar,
-                        onBack = { route = PlatformRoute.Feed },
+                        onBack = { routeFade.begin { route = PlatformRoute.Feed } },
                         isSaved = post.id in savedIds,
                         onToggleSave = { viewModel.toggleSavedPost(context, userId, post.id) },
                         onDelete = { deletePostTarget = post },
@@ -643,8 +647,8 @@ private fun PostCardActions(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                // 4aj: heart and comments stand adjacent, icon centers ~76dp (~1.2cm) apart.
-                horizontalArrangement = Arrangement.spacedBy(0.dp),
+                // 4ak (his literal words): heart and comments exactly 1cm (~63dp) apart.
+                horizontalArrangement = Arrangement.spacedBy(63.dp),
             ) {
                 SupportActionButton(isSupported = post.likedByMe, count = post.likeCount, onClick = onSupport)
                 StackedActionChip(
@@ -1006,7 +1010,6 @@ private fun StackedActionChip(
                 indication = null,
                 onClick = onClick,
             )
-            .width(76.dp)
             .padding(vertical = 4.dp),
     ) {
         Icon(icon, contentDescription = contentDescription, modifier = Modifier.size(iconSize), tint = tint)

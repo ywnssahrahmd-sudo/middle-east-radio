@@ -157,7 +157,6 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         run { AuthApi.updateAccountType(token, s.userId, accountType) }
         // Migration 0007 terms gate: brand-new Google accounts have no terms_accepted metadata,
         // so accept here (best-effort; the publish/apply calls retry this too).
-        try { iq.shaghl.shaghl.dev.data.ContentApi.acceptTerms(token) } catch (_: Exception) { }
         store.pendingAccountType = false
         _needsAccountType.value = false
         Result.success(Unit)

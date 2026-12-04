@@ -96,7 +96,6 @@ class ContentViewModel : ViewModel() {
             fetchWithRetry(token, refresh) { bearer ->
                 // Migration 0007 blocks job inserts until terms_accepted_at is set; accepting
                 // here covers accounts created before signup metadata carried the flag.
-                try { ContentApi.acceptTerms(bearer) } catch (_: Exception) { }
                 val companyId = if (companyName.isBlank()) null
                     else ContentApi.findOrCreateCompany(bearer, userId, companyName)
                 ContentApi.postJob(bearer, userId, companyId, title, description, jobType, governorateId, areaId, salaryText, qualifications)
@@ -499,6 +498,27 @@ class ContentViewModel : ViewModel() {
         }
     }
 
+    /** True when a write was refused with terms_not_accepted, or the profile has no consent yet. */
+    val termsRequired = MutableStateFlow(false)
+    val termsChecked = MutableStateFlow(false)
+
+    fun checkTerms(token: suspend () -> String?, refresh: suspend () -> String?, userId: String) {
+        viewModelScope.launch {
+            try {
+                val ok = withContext(Dispatchers.IO) { fetchWithRetry(token, refresh) { ContentApi.termsAccepted(it, userId) } }
+                if (!ok) termsRequired.value = true
+            } catch (_: Exception) { }
+            termsChecked.value = true
+        }
+    }
+
+    /** Explicit user consent (button on the consent screen), then the accept_terms RPC. */
+    suspend fun acceptTermsNow(token: suspend () -> String?, refresh: suspend () -> String?): Result<Unit> = try {
+        withContext(Dispatchers.IO) { fetchWithRetry(token, refresh) { ContentApi.acceptTerms(it) } }
+        termsRequired.value = false
+        Result.success(Unit)
+    } catch (e: Exception) { Result.failure(e) }
+
     private suspend fun <T> fetchWithRetry(
         token: suspend () -> String?,
         refresh: suspend () -> String?,
@@ -508,6 +528,7 @@ class ContentViewModel : ViewModel() {
         try {
             return block(t)
         } catch (e: HttpException) {
+            if (e.message?.contains("terms_not_accepted") == true) { termsRequired.value = true; throw e }
             if (e.code != 401) throw e
         }
         val t2 = refresh() ?: throw HttpException(401)

@@ -221,9 +221,24 @@ private fun MainShell(
         ShaghlTab(strings.tabProfile, ShaghlIcons.Profile, ShaghlIcons.ProfileFill, badgeDot = true, iconScale = 1.05f),
     )
 
+    // 4ar: any overlay/details screen open -> tabs must not replay the shimmer when they come back.
+    if (applyForJob != null || editJob != null || detailJob != null || overlay != null) ShimmerSkip.active = true
+    // 4ar: consent gate (profiles.terms_accepted_at). No silent accept: the user taps accept.
+    val termsRequired by contentVm.termsRequired.collectAsStateWithLifecycle()
+    var termsLater by remember { mutableStateOf(false) }
+    if (authVm != null) LaunchedEffect(sessionUserId) { contentVm.checkTerms(tokenProvider, tokenRefresher, sessionUserId) }
+    val needsAccountTypeNow by (authVm?.needsAccountType ?: kotlinx.coroutines.flow.MutableStateFlow(false)).collectAsStateWithLifecycle()
+    if (authVm != null && termsRequired && true && !needsAccountTypeNow) {
+        TermsConsentScreen(
+            strings = strings,
+            onAccept = { contentVm.acceptTermsNow(tokenProvider, tokenRefresher) },
+            onLater = { contentVm.termsRequired.value = false },
+        )
+        return
+    }
     if (applyForJob != null) {
         androidx.activity.compose.BackHandler { fadeBack.begin { applyForJob = null } }
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = fadeBackAlpha }) {
+        Box(Modifier.fillMaxSize().then(slideFadeOutModifier(fadeBack.closing))) {
         ApplyJobOverlayScreen(
             strings = strings,
             language = language,
@@ -239,7 +254,7 @@ private fun MainShell(
         return
     }
     if (editJob != null) {
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = fadeBackAlpha }) {
+        Box(Modifier.fillMaxSize().then(slideFadeOutModifier(fadeBack.closing))) {
         PostJobOverlayScreen(
             strings = strings,
             language = language,
@@ -255,8 +270,8 @@ private fun MainShell(
         return
     }
     if (detailJob != null) {
-        androidx.activity.compose.BackHandler { detailJob = null } // 4al: job details back is instant again (his "الغي تلاشي رجوعه")
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = fadeBackAlpha }) {
+        androidx.activity.compose.BackHandler { fadeBack.begin { detailJob = null } } // 4ar: same slide-fade as returning from a post
+        Box(Modifier.fillMaxSize().then(slideFadeOutModifier(fadeBack.closing))) {
         JobDetailsOverlayScreen(
             strings = strings,
             language = language,
@@ -279,7 +294,7 @@ private fun MainShell(
                     }
                 }
             },
-            onBack = { detailJob = null },
+            onBack = { fadeBack.begin { detailJob = null } },
             viewModel = contentVm,
             token = tokenProvider,
             refreshToken = tokenRefresher,
@@ -293,7 +308,7 @@ private fun MainShell(
         androidx.activity.compose.BackHandler { fadeBack.begin { overlay = null } }
         val ovl = overlay!!
         val close = { fadeBack.begin { overlay = null } }
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = fadeBackAlpha }) {
+        Box(Modifier.fillMaxSize().then(slideFadeOutModifier(fadeBack.closing))) {
         when (ovl) {
             "settings" -> SettingsOverlayScreen(
                 strings = strings,
@@ -357,7 +372,7 @@ private fun MainShell(
                 selectedIndex = selectedTab,
                 onTabSelected = { index, isReselect ->
                     selectedTab = index
-                    visitCounter++ // switch or reselect: replay the cover, per v62 tab behavior
+                    ShimmerSkip.active = false; visitCounter++ // switch or reselect: replay the cover, per v62 tab behavior
                 },
                 haze = haze,
             )
@@ -378,7 +393,7 @@ private fun MainShell(
                     jobs = homeJobs.data.orEmpty(),
                     language = language,
                     onOpenJob = { detailJob = it },
-                    onViewAll = { selectedTab = 1; visitCounter++ },
+                    onViewAll = { selectedTab = 1; ShimmerSkip.active = false; visitCounter++ },
                     onOpenRequests = { overlay = "applications" },
                     onOpenNotifications = { overlay = "notifications" },
                     onOpenSearch = { overlay = "search" },

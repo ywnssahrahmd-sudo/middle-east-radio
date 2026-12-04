@@ -305,7 +305,7 @@ fun JobsTabScreen(
     onEditJob: (Job) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    var minShimmer by remember(visitKey) { mutableStateOf(true) }
+    var minShimmer by remember(visitKey) { mutableStateOf(!ShimmerSkip.active) }
     LaunchedEffect(visitKey) {
         delay(SHIMMER_SWEEP_MS.toLong())
         minShimmer = false

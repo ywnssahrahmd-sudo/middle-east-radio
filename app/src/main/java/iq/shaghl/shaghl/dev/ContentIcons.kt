@@ -9,6 +9,11 @@ import androidx.compose.ui.unit.dp
 
 /** Phosphor icons (regular + fill) for the posts feed, matching the header icon set. */
 object ContentIcons {
+    val Smiley: ImageVector by lazy {
+        ImageVector.Builder("smiley", 24.dp, 24.dp, 24f, 24f).apply {
+            addPath(addPathNodes("M11.99,2C6.47,2 2,6.48 2,12s4.47,10 9.99,10C17.52,22 22,17.52 22,12S17.52,2 11.99,2zM12,20c-4.42,0 -8,-3.58 -8,-8s3.58,-8 8,-8 8,3.58 8,8 -3.58,8 -8,8zM15.5,11c0.83,0 1.5,-0.67 1.5,-1.5S16.33,8 15.5,8 14,8.67 14,9.5s0.67,1.5 1.5,1.5zM8.5,11c0.83,0 1.5,-0.67 1.5,-1.5S9.33,8 8.5,8 7,8.67 7,9.5 7.67,11 8.5,11zM12,17.5c2.33,0 4.31,-1.46 5.11,-3.5H6.89c0.8,2.04 2.78,3.5 5.11,3.5z"), pathFillType = PathFillType.NonZero, fill = SolidColor(Color.Black))
+        }.build()
+    }
     val Heart: ImageVector by lazy {
         ImageVector.Builder("heart", 24.dp, 24.dp, 256f, 256f).apply {
             addPath(addPathNodes("M178 40C157.35 40 139.27 48.88 128 63.89C116.73 48.88 98.65 40 78 40C43.77 40.04 16.04 67.77 16 102C16 172 119.79 228.66 124.21 231C126.58 232.27 129.42 232.27 131.79 231C136.21 228.66 240 172 240 102C239.96 67.77 212.23 40.04 178 40ZM128 214.8C109.74 204.16 32 155.69 32 102C32.03 76.61 52.61 56.03 78 56C97.45 56 113.78 66.36 120.6 83C121.83 86 124.76 87.96 128 87.96C131.24 87.96 134.17 86 135.4 83C142.22 66.33 158.55 56 178 56C203.39 56.03 223.97 76.61 224 102C224 155.61 146.24 204.15 128 214.8Z"), pathFillType = PathFillType.NonZero, fill = SolidColor(Color.Black))

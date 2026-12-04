@@ -14,6 +14,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -671,9 +672,12 @@ private fun SearchField(value: String, onChange: (String) -> Unit) {
         Spacer(Modifier.width(8.dp))
         Box(Modifier.weight(1f)) {
             if (value.isEmpty()) Text(MT.search, color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodyMedium)
+            // 4ar: drop the keyboard's composing-text underline by never showing a composition range.
+            var tfv by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(value)) }
+            if (tfv.text != value) tfv = androidx.compose.ui.text.input.TextFieldValue(value, androidx.compose.ui.text.TextRange(value.length))
             BasicTextField(
-                value = value,
-                onValueChange = onChange,
+                value = tfv,
+                onValueChange = { tfv = it.copy(composition = null); onChange(it.text) },
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyMedium.copy(color = Color.White),
                 modifier = Modifier.fillMaxWidth(),
@@ -868,13 +872,17 @@ internal fun ChatScreen(conv: Conversation, modifier: Modifier = Modifier, onBac
 private fun ChatTopBar(conv: Conversation, onBack: () -> Unit) {
     GradientHeader(size = HeaderSize.CHAT) {
         // 4al (his note "السهم يزحف شوي"): the arrow slides a little to the right, 0.3cm (~19dp).
-        androidx.compose.material3.IconButton(onClick = onBack, modifier = Modifier) { // 4an: arrow back in place
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
+        // 4ar: same arrow (circle + 28dp chevron) and same position as the job details header.
+        Box(Modifier.absoluteOffset(x = 5.75.dp)) {
+            HeaderCircleButton(onBack) {
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(28.dp))
+            }
         }
+        Spacer(Modifier.width(14.dp))
         // 4ak (his literal words): avatar + name shift right by 20% of the screen width;
         // the arrow stays at the edge, which leaves it clearly farther from them.
         val shiftRight = (LocalConfiguration.current.screenWidthDp * 0.1f).dp
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f).absoluteOffset(x = 5.dp) /* 4ap: icon pad 12dp - 5dp = ~7dp visible gap */) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
         MsgAvatar(conv.name, 40, online = conv.online, dotSize = 13, avatarUrl = conv.avatarUrl)
         Spacer(Modifier.width(10.dp))
         Column {
@@ -994,20 +1002,22 @@ private fun Bubble(
                     }
                 }
             }
-            m.reaction?.let { e ->
-                Box(
-                    modifier = Modifier.align(if (m.mine) Alignment.BottomStart else Alignment.BottomEnd).offset(y = 10.dp)
-                        .clip(CircleShape).background(MaterialTheme.colorScheme.surface)
-                        .border(BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)), CircleShape).padding(horizontal = 5.dp, vertical = 1.dp),
-                ) { ReactionIcon(e, Modifier.size(15.dp)) }
-            }
+        }
+        // 4ar: the reaction sits UNDER the bubble (no overlap), bigger white badge with a light border.
+        m.reaction?.let { e ->
+            Box(
+                modifier = Modifier.padding(top = 3.dp, start = 6.dp, end = 6.dp).size(28.dp)
+                    .clip(CircleShape).background(Color.White)
+                    .border(BorderStroke(1.dp, Color(0xFFD5DBE0)), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) { ReactionIcon(e, Modifier.size(20.dp)) }
         }
         if (m.failed) {
             Text("فشل الإرسال، اضغط للمحاولة", color = MaterialTheme.colorScheme.error, fontSize = 11.sp,
                 modifier = Modifier.padding(top = 3.dp, start = 4.dp, end = 4.dp).clickable(onClick = onRetry))
         } else if (showTime) {
             Row(
-                modifier = Modifier.padding(top = if (m.reaction != null) 14.dp else 3.dp, start = 4.dp, end = 4.dp),
+                modifier = Modifier.padding(top = 3.dp, start = 4.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(timeText(m.time), style = MaterialTheme.typography.labelSmall, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1173,7 +1183,10 @@ private fun InputBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (!recording) {
-            Icon(Icons.Filled.Add, null, tint = Brand, modifier = Modifier.size(28.dp).clickable { showProf = true })
+            Box(Modifier.size(30.dp).clickable { showProf = true }, contentAlignment = Alignment.Center) {
+                Icon(ContentIcons.Smiley, null, tint = Brand, modifier = Modifier.size(26.dp))
+                Icon(Icons.Filled.Add, null, tint = Brand, modifier = Modifier.size(13.dp).align(Alignment.TopEnd))
+            }
             Spacer(Modifier.width(6.dp))
             Icon(ContentIcons.Image, null, tint = Brand, modifier = Modifier.size(24.dp).clickable(onClick = onPickImage))
             Spacer(Modifier.width(8.dp))

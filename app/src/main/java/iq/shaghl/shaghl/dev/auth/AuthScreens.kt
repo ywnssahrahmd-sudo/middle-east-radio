@@ -201,13 +201,6 @@ private fun AuthScaffold(
                 }
             }
         }
-        Image(
-            painter = painterResource(R.drawable.shaghl_logo),
-            contentDescription = null,
-            modifier = Modifier.size(72.dp),
-        )
-        Spacer(Modifier.height(10.dp))
-        Text(strings.appName, style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(26.dp))
         Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
         androidx.compose.foundation.layout.Box(

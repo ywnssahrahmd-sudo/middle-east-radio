@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -313,7 +314,7 @@ fun SettingsOverlayScreen(
         }
         Spacer(Modifier.height(24.dp))
         Text(
-            strings.aboutVersion + " · 4aq",
+            strings.aboutVersion + " · 4ar",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -668,5 +669,45 @@ private fun ApplicationCard(a: ApplicationItem, strings: DemoStrings) {
                 }
             )
         }
+    }
+}
+
+
+/** 4ar: after an overlay/details screen closes the tabs are composed again; they must not replay the
+ *  loading shimmer. Cleared on the next tab click. */
+internal object ShimmerSkip { @Volatile var active = false }
+
+/** 4ar: one-time consent shown to signed-in users whose profile has no terms_accepted_at.
+ *  Accept calls accept_terms; "later" only hides it for this session. */
+@Composable
+internal fun TermsConsentScreen(strings: DemoStrings, onAccept: suspend () -> Result<Unit>, onLater: () -> Unit) {
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    Column(
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text("الموافقة على الشروط", style = MaterialTheme.typography.headlineSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+        Spacer(Modifier.height(14.dp))
+        Text(
+            "للنشر والتعليق والتقديم على الوظائف نحتاج موافقتك مرة واحدة على ${strings.authTerms} و${strings.authPrivacy}.",
+            style = MaterialTheme.typography.bodyLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+        Spacer(Modifier.height(22.dp))
+        androidx.compose.material3.Button(
+            onClick = {
+                busy = true; error = null
+                scope.launch {
+                    val r = onAccept()
+                    busy = false
+                    r.onFailure { error = "تعذر حفظ الموافقة، حاول مرة اخرى" }
+                }
+            },
+            enabled = !busy, modifier = Modifier.fillMaxWidth(),
+        ) { Text(if (busy) "..." else "أوافق وأتابع") }
+        androidx.compose.material3.TextButton(onClick = onLater, enabled = !busy) { Text("لاحقا") }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
     }
 }

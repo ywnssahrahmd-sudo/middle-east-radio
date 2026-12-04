@@ -11,6 +11,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
@@ -234,7 +236,7 @@ fun PostsTabScreen(
     val routeFadeAlpha = fadeOutBackAlpha(routeFade.closing)
     BackHandler(enabled = route != PlatformRoute.Feed) { routeFade.begin(280L) { route = PlatformRoute.Feed } }
 
-    var minShimmer by remember(visitKey) { mutableStateOf(true) }
+    var minShimmer by remember(visitKey) { mutableStateOf(!ShimmerSkip.active) }
     LaunchedEffect(visitKey) {
         delay(SHIMMER_SWEEP_MS.toLong())
         minShimmer = false
@@ -654,7 +656,7 @@ private fun PostCardActions(
                 InlineActionItem(
                     onClick = onSupport,
                     icon = if (post.likedByMe) ContentIcons.HeartFill else ContentIcons.Heart,
-                    iconTint = if (post.likedByMe) Color(0xFFE5304A) else MaterialTheme.colorScheme.primary,
+                    iconTint = if (post.likedByMe) iq.shaghl.core.ui.ShaghlColors.LogoBlue else MaterialTheme.colorScheme.primary,
                     label = PT.supportIt,
                     count = post.likeCount,
                     textTint = MaterialTheme.colorScheme.primary,
@@ -1294,10 +1296,12 @@ internal fun PlatformDetails(
             modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(start = 4.dp, end = 16.dp, top = 2.dp, bottom = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = PT.back)
+            Box(Modifier.absoluteOffset(x = 5.75.dp)) {
+                HeaderCircleButton(onBack) {
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = PT.back, modifier = Modifier.size(28.dp))
+                }
             }
-            Spacer(Modifier.width(4.dp))
+            Spacer(Modifier.width(14.dp))
             Text(PT.details, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         }
         // Shared comment items for both layouts. In these lists each item adds its own

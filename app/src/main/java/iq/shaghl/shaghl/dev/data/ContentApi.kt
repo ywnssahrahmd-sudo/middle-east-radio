@@ -243,6 +243,13 @@ object ContentApi {
         return v.ifBlank { null }
     }
 
+    /** True when profiles.terms_accepted_at is set for this user. */
+    fun termsAccepted(bearer: String, userId: String): Boolean {
+        val arr = JSONArray(get("/profiles?id=eq.$userId&select=terms_accepted_at&limit=1", bearer))
+        if (arr.length() == 0) return true
+        return !arr.getJSONObject(0).isNull("terms_accepted_at")
+    }
+
     /** Terms gate (migration 0007): sets profiles.terms_accepted_at via the accept_terms RPC. */
     fun acceptTerms(bearer: String) {
         write("POST", "/rpc/accept_terms", bearer, JSONObject())
@@ -394,7 +401,7 @@ object ContentApi {
      *  call so the query does not depend on the comments->profiles FK name. Body column
      *  is read leniently (body/text/content). */
     fun listComments(bearer: String, postId: String): List<PostComment> {
-        val arr = JSONArray(get("/comments?post_id=eq.$postId&order=created_at.asc&limit=200&select=*", bearer))
+        val arr = JSONArray(get("/comments?post_id=eq.$postId&order=created_at.desc&limit=200&select=*", bearer))
         val authorIds = LinkedHashSet<String>()
         for (i in 0 until arr.length()) arr.getJSONObject(i).optNullableString("author_id")?.let { authorIds.add(it) }
         val profiles = HashMap<String, JSONObject>()

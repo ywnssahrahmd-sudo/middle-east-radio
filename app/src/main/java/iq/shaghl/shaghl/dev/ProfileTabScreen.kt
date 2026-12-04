@@ -82,7 +82,7 @@ fun ProfileTabScreen(
             },
         )
     }
-    var loading by remember(visitKey) { mutableStateOf(true) }
+    var loading by remember(visitKey) { mutableStateOf(!ShimmerSkip.active) }
     LaunchedEffect(visitKey) {
         delay(SHIMMER_SWEEP_MS.toLong())
         loading = false

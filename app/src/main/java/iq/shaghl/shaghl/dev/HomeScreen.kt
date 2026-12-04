@@ -79,7 +79,7 @@ fun HomeScreen(
     onOpenSearch: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
 ) {
-    var loading by remember(visitKey) { mutableStateOf(!startLoaded) }
+    var loading by remember(visitKey) { mutableStateOf(!startLoaded && !ShimmerSkip.active) }
     LaunchedEffect(visitKey) {
         delay(SHIMMER_SWEEP_MS.toLong())
         loading = false

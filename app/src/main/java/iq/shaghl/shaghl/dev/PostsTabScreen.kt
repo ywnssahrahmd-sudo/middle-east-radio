@@ -646,11 +646,14 @@ private fun PostCardActions(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 SupportActionButton(isSupported = post.likedByMe, count = post.likeCount, onClick = onSupport)
-                FloatChip(onClick = onOpenComments) {
-                    Icon(ContentIcons.ChatCircle, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(6.dp))
-                    Text("${post.commentCount}", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.primary)
-                }
+                StackedActionChip(
+                    onClick = onOpenComments,
+                    icon = ContentIcons.ChatCircle,
+                    label = "تعليقات",
+                    count = post.commentCount,
+                    tint = MaterialTheme.colorScheme.primary,
+                    contentDescription = null,
+                )
                 Spacer(Modifier.weight(1f))
                 if (showReport) {
                     FloatChip(onClick = onReport, padH = 11.dp) {
@@ -967,15 +970,46 @@ private fun SupportActionButton(isSupported: Boolean, count: Int, onClick: () ->
     // 4w (Younis picked mockup 5, floating chips): white pill with a soft shadow. Idle = blue
     // outline heart, liked = filled red heart. Un-supporting stays instant.
     val tint = if (isSupported) Color(0xFFE0245E) else MaterialTheme.colorScheme.primary
-    FloatChip(onClick = onClick) {
-        Icon(
-            if (isSupported) ContentIcons.HeartFill else ContentIcons.Heart,
-            contentDescription = PT.supportIt,
-            modifier = Modifier.size(18.dp),
-            tint = tint,
-        )
-        Spacer(Modifier.width(6.dp))
-        Text("$count", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = tint)
+    StackedActionChip(
+        onClick = onClick,
+        icon = if (isSupported) ContentIcons.HeartFill else ContentIcons.Heart,
+        label = PT.supportIt,
+        count = count,
+        tint = tint,
+        contentDescription = PT.supportIt,
+    )
+}
+
+/** 4af: stacked action chip: bigger icon on top, its label under it, the count under the label. */
+@Composable
+private fun StackedActionChip(
+    onClick: () -> Unit,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    count: Int,
+    tint: Color,
+    contentDescription: String?,
+) {
+    val shape = RoundedCornerShape(20.dp)
+    Surface(
+        shape = shape,
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = 4.dp,
+        modifier = Modifier.clip(shape).clickable(
+            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+            indication = null,
+            onClick = onClick,
+        ),
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.width(76.dp).padding(vertical = 8.dp),
+        ) {
+            Icon(icon, contentDescription = contentDescription, modifier = Modifier.size(28.dp), tint = tint)
+            Spacer(Modifier.height(2.dp))
+            Text(label, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = tint)
+            Text("$count", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = tint)
+        }
     }
 }
 

@@ -249,4 +249,27 @@ class DesignScreenshotTest {
             }
         }
     }
+
+    @Test
+    fun post_card_actions() {
+        captureRoboImage("app/build/outputs/roborazzi/postcard_actions.png") {
+            ShaghlTheme(ShaghlLanguage.Arabic, darkTheme = false) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    androidx.compose.foundation.layout.Column(Modifier.padding(12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
+                        listOf(false to 12, true to 3).forEach { (liked, n) ->
+                            PostCard(
+                                post = iq.shaghl.shaghl.dev.data.Post(
+                                    id = "p$n", body = "منشور تجريبي لعرض أزرار الدعم والتعليقات", mediaUrls = emptyList(),
+                                    authorId = "a", authorName = "يونس", authorAvatarUrl = null, authorIsAdmin = false,
+                                    likeCount = n, commentCount = 5, likedByMe = liked, createdAtMillis = 1_764_000_000_000L,
+                                ),
+                                viewerId = "v", isAdmin = false, onCardClick = {}, onSupport = {}, onOpenComments = {},
+                                onReport = {}, onDelete = {}, onEdit = {}, onMediaClick = {},
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

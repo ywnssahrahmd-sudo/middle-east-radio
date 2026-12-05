@@ -1351,6 +1351,7 @@ internal fun PlatformDetails(
                         CommentRow(
                             comment = comment,
                             canDelete = isAdmin || comment.authorId == userId,
+                            onOpenProfile = onOpenProfile,
                             onDelete = {
                                 // Old bug fix kept: hide keyboard BEFORE deleting.
                                 focusManager.clearFocus(force = true)
@@ -1406,14 +1407,14 @@ internal fun PlatformDetails(
 }
 
 @Composable
-private fun CommentRow(comment: PostComment, canDelete: Boolean, onDelete: () -> Unit) {
+private fun CommentRow(comment: PostComment, canDelete: Boolean, onDelete: () -> Unit, onOpenProfile: (String, String?, String?) -> Unit = { _, _, _ -> }) {
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.Top) {
-            PlatformAvatar(comment.authorName, comment.authorAvatarUrl, 36)
+            Box(Modifier.clickable(enabled = comment.authorId != null) { onOpenProfile(comment.authorId!!, comment.authorName, comment.authorAvatarUrl) }) { PlatformAvatar(comment.authorName, comment.authorAvatarUrl, 36) }
             Spacer(Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

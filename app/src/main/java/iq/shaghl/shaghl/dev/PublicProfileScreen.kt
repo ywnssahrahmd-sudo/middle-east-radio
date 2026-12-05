@@ -67,6 +67,7 @@ fun PublicProfileScreen(
     onBack: () -> Unit,
     viewerId: String = "",
     onMessage: (ProfileResult) -> Unit = {},
+    onOpenProfile: (String, String, String?) -> Unit = { _, _, _ -> },
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var p by remember { mutableStateOf<MyProfile?>(null) }
@@ -135,7 +136,7 @@ fun PublicProfileScreen(
                     Text("—", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
                 }
                 colleagues.forEach { c ->
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().clickable { onOpenProfile(c.odUserId, c.fullName, c.avatarUrl) }.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
                             if (c.avatarUrl != null) AsyncImage(c.avatarUrl, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                             else Text((c.fullName.firstOrNull() ?: '؟').toString(), fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -154,7 +155,7 @@ fun PublicProfileScreen(
     if (showRatings) {
         androidx.activity.compose.BackHandler { subFade.begin { showRatings = false } }
         Box(Modifier.fillMaxSize().then(smoothEnterModifier()).then(slideFadeOutModifier(subFade.closing))) {
-            RatingsScreen(ratingItems, ratingAvg, ratingCount, false, onBack = { subFade.begin { showRatings = false } })
+            RatingsScreen(ratingItems, ratingAvg, ratingCount, false, onBack = { subFade.begin { showRatings = false } }, onOpenProfile = onOpenProfile)
         }
         return
     }

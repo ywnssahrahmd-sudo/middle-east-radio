@@ -568,12 +568,12 @@ fun MessagesTabScreen(
             onOpenProfile = onOpenProfile,
         )
     } else {
-        ConversationsScreen(modifier = modifier, onOpen = { openId = it.id })
+        ConversationsScreen(modifier = modifier, onOpen = { openId = it.id }, onOpenProfile = onOpenProfile)
     }
 }
 
 @Composable
-internal fun ConversationsScreen(modifier: Modifier = Modifier, onOpen: (Conversation) -> Unit) {
+internal fun ConversationsScreen(modifier: Modifier = Modifier, onOpen: (Conversation) -> Unit, onOpenProfile: (String, String, String?) -> Unit = { _, _, _ -> }) {
     var query by remember { mutableStateOf("") }
     // 4aj: long-press a conversation -> delete / report menu.
     var menuFor by remember { mutableStateOf<Conversation?>(null) }
@@ -626,7 +626,7 @@ internal fun ConversationsScreen(modifier: Modifier = Modifier, onOpen: (Convers
                         }
                     }
                 }
-                items(shown, key = { it.id }) { c -> ConversationRow(c, onClick = { onOpen(c) }, onLongPress = { menuFor = c }) }
+                items(shown, key = { it.id }) { c -> ConversationRow(c, onClick = { onOpen(c) }, onLongPress = { menuFor = c }, onOpenProfile = onOpenProfile) }
             }
         }
     }
@@ -692,14 +692,14 @@ private fun SearchField(value: String, onChange: (String) -> Unit) {
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun ConversationRow(c: Conversation, onClick: () -> Unit, onLongPress: () -> Unit) {
+private fun ConversationRow(c: Conversation, onClick: () -> Unit, onLongPress: () -> Unit, onOpenProfile: (String, String, String?) -> Unit = { _, _, _ -> }) {
     val last = c.last
     val unread = c.unread > 0
     Row(
         modifier = Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongPress).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        MsgAvatar(c.name, 56, online = c.online, dotSize = 16, avatarUrl = c.avatarUrl)
+        Box(Modifier.clickable { onOpenProfile(c.peerId, c.name, c.avatarUrl) }) { MsgAvatar(c.name, 56, online = c.online, dotSize = 16, avatarUrl = c.avatarUrl) }
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

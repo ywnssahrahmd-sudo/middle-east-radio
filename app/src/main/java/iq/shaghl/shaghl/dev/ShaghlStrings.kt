@@ -175,7 +175,7 @@ data class DemoStrings(
 
 fun stringsFor(language: ShaghlLanguage): DemoStrings = when (language) {
     ShaghlLanguage.Arabic -> DemoStrings(
-        appName = "منصة شغل",
+        appName = "منصة تواصل",
         tagline = "كل مهارة تستحق فرصة",
         tabHome = "الرئيسية",
         tabJobs = "الوظائف",
@@ -183,7 +183,7 @@ fun stringsFor(language: ShaghlLanguage): DemoStrings = when (language) {
         tabMessages = "الرسائل",
         tabProfile = "حسابي",
         tabProfileTitle = "الملف الشخصي",
-        welcome = "أهلاً بك في منصة شغل",
+        welcome = "أهلاً بك في منصة تواصل",
         homeSubtitle = "اعثر على عمل أو موظفين بسهولة",
         homeCardSearchTitle = "ابحث عن عمل",
         homeCardSearchSubtitle = "تصفّح الوظائف المتاحة وقدّم بنقرة",
@@ -321,7 +321,7 @@ fun stringsFor(language: ShaghlLanguage): DemoStrings = when (language) {
         jobsAvailableMany = "وظائف متاحة",
         clearSearchLabel = "مسح البحث",
         jobPostedTitle = "تم نشر الوظيفة بنجاح",
-        jobPostedBody = "أصبحت الوظيفة ظاهرة الآن للباحثين عن عمل في منصة شغل.",
+        jobPostedBody = "أصبحت الوظيفة ظاهرة الآن للباحثين عن عمل في منصة تواصل.",
         postJobRequirementsLabel = "المتطلبات والمؤهلات (اختياري)",
         postJobRequirementsHint = "اكتب كل متطلب بسطر",
         settings = "الإعدادات",
@@ -341,7 +341,7 @@ fun stringsFor(language: ShaghlLanguage): DemoStrings = when (language) {
     )
 
     ShaghlLanguage.Kurdish -> DemoStrings(
-        appName = "پلاتفۆرمی شغل",
+        appName = "پلاتفۆرمی تواصل",
         tagline = "هەر شارەزایەیەک شایەنی دەرفەتە",
         tabHome = "سەرەکی",
         tabJobs = "کارەکان",
@@ -349,7 +349,7 @@ fun stringsFor(language: ShaghlLanguage): DemoStrings = when (language) {
         tabMessages = "پەیامەکان",
         tabProfile = "پرۆفایل",
         tabProfileTitle = "پرۆفایل",
-        welcome = "بەخێربێیت بۆ پلاتفۆرمی شغل",
+        welcome = "بەخێربێیت بۆ پلاتفۆرمی تواصل",
         homeSubtitle = "بە ئاسانی کار یان فەرمانبەر بدۆزەرەوە",
         homeCardSearchTitle = "بگەڕێ بۆ کار",
         homeCardSearchSubtitle = "کارە بەردەستەکان ببینە و بە یەک کرتە داوا بکە",
@@ -487,7 +487,7 @@ fun stringsFor(language: ShaghlLanguage): DemoStrings = when (language) {
         jobsAvailableMany = "کاری بەردەست",
         clearSearchLabel = "سڕینەوەی گەڕان",
         jobPostedTitle = "کارەکە بە سەرکەوتوویی بڵاوکرایەوە",
-        jobPostedBody = "ئێستا کارەکە بۆ ئەوانەی بەدوای کاردا دەگەڕێن دەرکەوتووە لە پلاتفۆرمی شغل.",
+        jobPostedBody = "ئێستا کارەکە بۆ ئەوانەی بەدوای کاردا دەگەڕێن دەرکەوتووە لە پلاتفۆرمی تواصل.",
         postJobRequirementsLabel = "پێداویستی و بڕوانامە (ئارەزوومەندانە)",
         postJobRequirementsHint = "هەر پێداویستییەک لە دێڕێک بنووسە",
         settings = "ڕێکخستنەکان",

@@ -118,7 +118,7 @@ internal fun LoginScreen(notice: String?, onSession: (Session) -> Unit) {
         }
     }
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) {
-        Text("شغل - الإدارة", fontSize = 28.sp, color = Brand)
+        Text("تواصل - الإدارة", fontSize = 28.sp, color = Brand)
         Spacer(Modifier.height(4.dp))
         Text("دخول الادمن فقط", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(24.dp))
@@ -192,7 +192,7 @@ internal fun AdminHome(s0: Session, onSession: (Session) -> Unit = {}, onLogout:
     var tab by remember { mutableStateOf(0) }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("شغل - الإدارة", fontSize = 18.sp, color = Brand, modifier = Modifier.weight(1f))
+            Text("تواصل - الإدارة", fontSize = 18.sp, color = Brand, modifier = Modifier.weight(1f))
             TextButton(onClick = onLogout) { Text("خروج") }
         }
         ScrollableTabRow(selectedTabIndex = tab, edgePadding = 4.dp) {

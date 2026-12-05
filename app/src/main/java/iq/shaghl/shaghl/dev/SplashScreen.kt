@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.sp
 
 /**
  * 4bi splash (his pick from the 4bi proposals sheet: #1, white clean, plus "اكتب جملة حلوة
- *  تحت كلمة منصة شغل"): white background, his blue rings, "منصة شغل" in navy, the sentence
+ *  تحت كلمة منصة شغل"; 4bj: he renamed the app منصة شغل -> منصة تواصل): white background, his blue rings, "منصة تواصل" in navy, the sentence
  *  "كل فرصة عمل بالعراق، بمكان واحد" small and muted directly under the name (it replaces the
  *  old bottom tagline), and the thin brand-blue loading bar that fills over the fixed 5 seconds.
  *  Always white, in light and dark mode, exactly as picked.
@@ -51,7 +51,7 @@ fun SplashScreen(strings: DemoStrings, darkMode: Boolean) {
             )
             Spacer(Modifier.height(22.dp))
             Text(
-                "منصة شغل",
+                "منصة تواصل",
                 fontSize = 28.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color(0xFF0E2A47),

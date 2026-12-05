@@ -414,6 +414,16 @@ class DesignScreenshotTest {
         }
     }
 
+    /** 4bj: app renamed to منصة تواصل. */
+    @Test
+    fun splash_4bj() {
+        captureRoboImage("app/build/outputs/roborazzi/splash_4bj.png") {
+            ShaghlTheme(ShaghlLanguage.Arabic, darkTheme = false) {
+                SplashScreen(stringsFor(ShaghlLanguage.Arabic), false)
+            }
+        }
+    }
+
     @Test
     fun apply_4at() {
         captureRoboImage("app/build/outputs/roborazzi/apply_4at.png") {

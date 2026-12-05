@@ -211,7 +211,7 @@ fun PublicProfileScreen(
                 ) {
                     if (p?.isVerified == true) { VerifiedBadge() }
                     if (p?.isAdmin == true) { Spacer(Modifier.width(6.dp)); AdminPill() }
-                    if (p?.accountType == "individual" || p?.accountType == "employer") { Spacer(Modifier.width(6.dp)); TypeBadge(p?.accountType) }
+                    if (p?.accountType == "individual") { Spacer(Modifier.width(6.dp)); TypeBadge(p?.accountType) }
                 }
                 // 4az (Younis): under the name: profession, then bio, then governorate.
                 Text(p?.profession ?: profile.profession ?: "", fontSize = 15.sp, color = Color.White.copy(alpha = 0.92f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)

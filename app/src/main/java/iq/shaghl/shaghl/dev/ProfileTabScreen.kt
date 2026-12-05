@@ -614,7 +614,7 @@ fun ProfileTabScreen(
                 ) {
                     if (p?.isVerified == true) { VerifiedBadge() }
                     if (p?.isAdmin == true) { Spacer(Modifier.width(6.dp)); AdminPill() }
-                    if (p?.accountType == "individual" || p?.accountType == "employer") { Spacer(Modifier.width(6.dp)); TypeBadge(p?.accountType) }
+                    if (p?.accountType == "individual") { Spacer(Modifier.width(6.dp)); TypeBadge(p?.accountType) }
                     Spacer(Modifier.width(8.dp))
                     Icon(
                         Icons.Filled.Edit, null, tint = Color.White.copy(alpha = 0.85f),
@@ -720,7 +720,7 @@ fun ProfileTabScreen(
         }
 
         Text(
-            text = strings.aboutVersion + " · 4bd",
+            text = strings.aboutVersion + " · 4be",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -738,25 +738,10 @@ fun ProfileTabScreen(
  *  every tab visit (visitKey), so an admin un-verify drops it on the next view. */
 @Composable
 internal fun TypeBadge(accountType: String?) {
-    // 4bc: job seeker = gray magnifier, employer = briefcase (company/admin accounts show none).
-    // Both sit on the brand-blue header, so the employer circle is white with a brand-blue briefcase:
-    // a ProfileBrand circle is invisible on ProfileBrand (flagged to Younis).
-    val employer = accountType == "employer"
-    if (!employer && accountType != "individual") return
-    Box(Modifier.size(18.dp).clip(CircleShape).background(if (employer) Color.White else Color(0xFF6B7280)), contentAlignment = Alignment.Center) {
-        if (!employer) {
-            Icon(Icons.Filled.Search, null, tint = Color.White, modifier = Modifier.size(11.dp))
-        } else {
-            androidx.compose.foundation.Canvas(Modifier.size(11.dp)) {
-                val w = size.width
-                // handle
-                drawRoundRect(ProfileBrand, topLeft = androidx.compose.ui.geometry.Offset(w * 0.32f, w * 0.06f), size = androidx.compose.ui.geometry.Size(w * 0.36f, w * 0.26f),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.08f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.12f))
-                // body
-                drawRoundRect(ProfileBrand, topLeft = androidx.compose.ui.geometry.Offset(0f, w * 0.28f), size = androidx.compose.ui.geometry.Size(w, w * 0.66f),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.12f))
-            }
-        }
+    // 4be (Younis): employer briefcase removed entirely; job seeker = gray magnifier only.
+    if (accountType != "individual") return
+    Box(Modifier.size(18.dp).clip(CircleShape).background(Color(0xFF6B7280)), contentAlignment = Alignment.Center) {
+        Icon(Icons.Filled.Search, null, tint = Color.White, modifier = Modifier.size(11.dp))
     }
 }
 

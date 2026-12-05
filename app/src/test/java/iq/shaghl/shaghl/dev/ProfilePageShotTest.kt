@@ -62,8 +62,6 @@ class ProfilePageShotTest {
                             VerifiedBadge()
                             Spacer(Modifier.width(6.dp))
                             AdminPill()
-                            Spacer(Modifier.width(6.dp))
-                            TypeBadge("employer")
                         }
                         Spacer(Modifier.height(4.dp))
                         Text("إدارة منصة شغل", color = Color.White, fontSize = 15.sp, modifier = Modifier.align(androidx.compose.ui.Alignment.CenterHorizontally))

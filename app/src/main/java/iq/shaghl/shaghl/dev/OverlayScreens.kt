@@ -218,6 +218,8 @@ internal fun HeaderTitle(text: String, modifier: Modifier = Modifier, align: Tex
         fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
         color = MaterialTheme.colorScheme.onSurface,
         textAlign = align,
+        maxLines = 1,
+        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         modifier = modifier,
     )
 }
@@ -234,7 +236,7 @@ internal fun HeaderCircleButton(onClick: () -> Unit, content: @Composable () -> 
 
 /** Header bar for pushed screens: back button at the start side, centered title. */
 @Composable
-internal fun OverlayHeader(title: String, onBack: () -> Unit, trailing: (@Composable () -> Unit)? = null, size: HeaderSize = HeaderSize.INNER, backOffset: androidx.compose.ui.unit.Dp = 5.75.dp, titleShift: androidx.compose.ui.unit.Dp = 0.dp) {
+internal fun OverlayHeader(title: String, onBack: () -> Unit, trailing: (@Composable () -> Unit)? = null, size: HeaderSize = HeaderSize.INNER, backOffset: androidx.compose.ui.unit.Dp = 5.75.dp, titleShift: androidx.compose.ui.unit.Dp = 0.dp, titleGap: androidx.compose.ui.unit.Dp = 14.dp) {
     GradientHeader(size = size, maskColor = MaterialTheme.colorScheme.surface) {
         // 4ax: every page uses the same back button as تفاصيل الوظيفة (circle + 28dp chevron, x = 5.75dp).
         Box(Modifier.absoluteOffset(x = backOffset)) {
@@ -242,7 +244,7 @@ internal fun OverlayHeader(title: String, onBack: () -> Unit, trailing: (@Compos
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(28.dp))
             }
         }
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(titleGap))
         HeaderTitle(title, Modifier.weight(1f).offset(x = -titleShift))
         Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) { trailing?.invoke() }
     }
@@ -344,18 +346,9 @@ fun SettingsOverlayScreen(
                 ShaghlLanguage.English -> "English"
             },
             onClick = { langDialog = true })
-        ShaghlCard(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(it),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(strings.darkModeLabel, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                Switch(checked = darkMode, onCheckedChange = onDarkModeChange)
-            }
-        }
         Spacer(Modifier.height(24.dp))
         Text(
-            strings.aboutVersion + " · 4ay",
+            strings.aboutVersion + " · 4az",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),

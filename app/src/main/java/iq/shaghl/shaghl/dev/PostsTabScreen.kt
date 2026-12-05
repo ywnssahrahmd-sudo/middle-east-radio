@@ -216,6 +216,7 @@ fun PostsTabScreen(
     token: suspend () -> String?,
     refreshToken: suspend () -> String?,
     modifier: Modifier = Modifier,
+    onOpenProfile: (String, String?, String?) -> Unit = { _, _, _ -> },
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -282,6 +283,7 @@ fun PostsTabScreen(
                 onOpenMedia = { urls, index -> viewerMedia = urls to index },
                 savedIds = savedIds,
                 onToggleSave = { viewModel.toggleSavedPost(context, userId, it.id) },
+                onOpenProfile = onOpenProfile,
             )
             is PlatformRoute.Details -> {
                 val post = state.data?.firstOrNull { it.id == r.postId }
@@ -309,6 +311,7 @@ fun PostsTabScreen(
                                 if (liked) feedback.playSupport()
                             }
                         },
+                        onOpenProfile = onOpenProfile,
                     )
                 }
             }
@@ -442,6 +445,7 @@ internal fun PlatformFeed(
     onOpenMedia: (List<String>, Int) -> Unit,
     savedIds: Set<String>,
     onToggleSave: (Post) -> Unit,
+    onOpenProfile: (String, String?, String?) -> Unit = { _, _, _ -> },
 ) {
     Scaffold(
         // 4j: zero content window insets — the parent Scaffold already padded this tab
@@ -538,6 +542,7 @@ internal fun PlatformFeed(
                                     onMediaClick = { index -> onOpenMedia(post.mediaUrls, index) },
                                     isSaved = post.id in savedIds,
                                     onToggleSave = { onToggleSave(post) },
+                                    onOpenProfile = onOpenProfile,
                                 )
                             }
                         }
@@ -611,6 +616,7 @@ internal fun PostCard(
     isDetailsMode: Boolean = false,
     isSaved: Boolean = false,
     onToggleSave: () -> Unit = {},
+    onOpenProfile: (String, String?, String?) -> Unit = { _, _, _ -> },
 ) {
     iq.shaghl.core.ui.ShaghlCard {
         Column(
@@ -622,7 +628,7 @@ internal fun PostCard(
                     onClick = onCardClick,
                 ) else Modifier),
         ) {
-            PostCardHead(post, viewerId, isAdmin, onEdit, onDelete, onReport, onMediaClick, isDetailsMode, showAllMedia = isDetailsMode)
+            PostCardHead(post, viewerId, isAdmin, onEdit, onDelete, onReport, onMediaClick, isDetailsMode, showAllMedia = isDetailsMode, onOpenProfile = onOpenProfile)
             PostCardActions(post, onSupport, onOpenComments, isSaved, onToggleSave, showReport = post.authorId != viewerId, onReport = onReport)
         }
     }
@@ -752,6 +758,7 @@ private fun PostCardHead(
     // the caller caps the preview to cappedBodyLines and renders its own toggle.
     bodyExpanded: Boolean? = null,
     cappedBodyLines: Int = 4,
+    onOpenProfile: (String, String?, String?) -> Unit = { _, _, _ -> },
     // 4l: collapsed-details media control. -1 (default) = the normal square grid;
     // 0 = media hidden entirely (too tight — keyboard open); >0 = a compact
     // fixed-height grid of 3 columns x rows, so the capped card never clips a tile
@@ -763,7 +770,9 @@ private fun PostCardHead(
     onToggleBody: () -> Unit = {},
 ) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            PlatformAvatar(post.authorName, post.authorAvatarUrl, 44)
+            Box(Modifier.clickable(enabled = post.authorId != null) { onOpenProfile(post.authorId!!, post.authorName, post.authorAvatarUrl) }) {
+                PlatformAvatar(post.authorName, post.authorAvatarUrl, 44)
+            }
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1207,6 +1216,7 @@ internal fun PlatformDetails(
     onEdit: () -> Unit,
     onOpenMedia: (List<String>, Int) -> Unit,
     onSupport: () -> Unit,
+    onOpenProfile: (String, String?, String?) -> Unit = { _, _, _ -> },
 ) {
     val scope = rememberCoroutineScope()
     var commentDraft by remember { mutableStateOf("") }
@@ -1376,6 +1386,7 @@ internal fun PlatformDetails(
                             { index -> onOpenMedia(post.mediaUrls, index) },
                             isDetailsMode = true,
                             showAllMedia = true,
+                            onOpenProfile = onOpenProfile,
                         )
                         PostCardActions(post, onSupport, {}, isSaved, onToggleSave, showReport = post.authorId != userId, onReport = onReport)
                     }

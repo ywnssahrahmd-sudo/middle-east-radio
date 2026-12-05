@@ -549,6 +549,7 @@ fun MessagesTabScreen(
     modifier: Modifier = Modifier,
     openRequest: String? = null,
     onOpenHandled: () -> Unit = {},
+    onOpenProfile: (String, String, String?) -> Unit = { _, _, _ -> },
 ) {
     var openId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(openRequest) {
@@ -564,6 +565,7 @@ fun MessagesTabScreen(
             open,
             modifier = modifier.then(slideFadeOutModifier(chatFade.closing)),
             onBack = { chatFade.begin(280L) { openId = null } },
+            onOpenProfile = onOpenProfile,
         )
     } else {
         ConversationsScreen(modifier = modifier, onOpen = { openId = it.id })
@@ -742,7 +744,7 @@ private fun ConversationRow(c: Conversation, onClick: () -> Unit, onLongPress: (
 
 
 @Composable
-internal fun ChatScreen(conv: Conversation, modifier: Modifier = Modifier, onBack: () -> Unit) {
+internal fun ChatScreen(conv: Conversation, modifier: Modifier = Modifier, onBack: () -> Unit, onOpenProfile: (String, String, String?) -> Unit = { _, _, _ -> }) {
     var draft by remember { mutableStateOf("") }
     var replyTo by remember { mutableStateOf<ChatMessage?>(null) }
     var selected by remember { mutableStateOf<ChatMessage?>(null) }
@@ -798,7 +800,7 @@ internal fun ChatScreen(conv: Conversation, modifier: Modifier = Modifier, onBac
     val keyboardLift = with(density) { (imeBottom - appInset.roundToPx()).coerceAtLeast(0).toDp() }
 
     Column(modifier = modifier.then(smoothEnterModifier()).fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        ChatTopBar(conv, onBack)
+        ChatTopBar(conv, onBack, onOpenProfile = onOpenProfile)
         MessagesStore.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp, modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp, top = GlassInsetChat + 8.dp)) }
         LazyColumn(
             state = listState,
@@ -871,7 +873,7 @@ internal fun ChatScreen(conv: Conversation, modifier: Modifier = Modifier, onBac
 }
 
 @Composable
-private fun ChatTopBar(conv: Conversation, onBack: () -> Unit) {
+private fun ChatTopBar(conv: Conversation, onBack: () -> Unit, onOpenProfile: (String, String, String?) -> Unit = { _, _, _ -> }) {
     GradientHeader(size = HeaderSize.CHAT) {
         // 4al (his note "السهم يزحف شوي"): the arrow slides a little to the right, 0.3cm (~19dp).
         // 4ar: same arrow (circle + 28dp chevron) and same position as the job details header.
@@ -885,7 +887,9 @@ private fun ChatTopBar(conv: Conversation, onBack: () -> Unit) {
         // the arrow stays at the edge, which leaves it clearly farther from them.
         val shiftRight = (LocalConfiguration.current.screenWidthDp * 0.1f).dp
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-        MsgAvatar(conv.name, 40, online = conv.online, dotSize = 13, avatarUrl = conv.avatarUrl)
+        Box(Modifier.clickable { onOpenProfile(conv.peerId, conv.name, conv.avatarUrl) }) {
+            MsgAvatar(conv.name, 40, online = conv.online, dotSize = 13, avatarUrl = conv.avatarUrl)
+        }
         Spacer(Modifier.width(10.dp))
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {

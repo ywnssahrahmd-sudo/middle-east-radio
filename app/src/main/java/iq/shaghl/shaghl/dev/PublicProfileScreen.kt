@@ -1,6 +1,7 @@
 package iq.shaghl.shaghl.dev
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Construction
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Person
@@ -47,6 +49,7 @@ import iq.shaghl.shaghl.dev.data.MyProfile
 import iq.shaghl.shaghl.dev.data.ProfileResult
 import iq.shaghl.shaghl.dev.data.WorkEntry
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -68,12 +71,92 @@ fun PublicProfileScreen(
     val context = androidx.compose.ui.platform.LocalContext.current
     var p by remember { mutableStateOf<MyProfile?>(null) }
     var works by remember { mutableStateOf<List<WorkEntry>>(emptyList()) }
+    // 4az: live connection state + public colleagues (backend RPCs).
+    var connStatus by remember { mutableStateOf("none") }
+    var connDirection by remember { mutableStateOf<String?>(null) }
+    var connId by remember { mutableStateOf<String?>(null) }
+    var colleaguesCount by remember { mutableStateOf<Long?>(null) }
+    var colleagues by remember { mutableStateOf<List<iq.shaghl.shaghl.dev.data.Colleague>>(emptyList()) }
+    var showColleagues by remember { mutableStateOf(false) }
+    // 4az: ratings (backend RPCs). Rating is allowed only between accepted colleagues.
+    var ratingAvg by remember { mutableStateOf(0.0) }
+    var ratingCount by remember { mutableStateOf(0) }
+    var ratingItems by remember { mutableStateOf<List<iq.shaghl.shaghl.dev.data.RatingItem>>(emptyList()) }
+    var showRatings by remember { mutableStateOf(false) }
+    var myStars by remember { mutableStateOf(0) }
+    var myComment by remember { mutableStateOf("") }
+    var hasMyRating by remember { mutableStateOf(false) }
+    var showRateDialog by remember { mutableStateOf(false) }
+    var rateBusy by remember { mutableStateOf(false) }
+    var rateError by remember { mutableStateOf<String?>(null) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     LaunchedEffect(profile.id) {
         val t = runCatching { token() }.getOrNull() ?: return@LaunchedEffect
         withContext(Dispatchers.IO) {
             runCatching { ContentApi.myProfile(t, profile.id) }.onSuccess { p = it }
             runCatching { ContentApi.myWorkExperience(t, profile.id) }.onSuccess { works = it }
+            runCatching { ContentApi.userColleaguesCount(t, profile.id) }.onSuccess { colleaguesCount = it }
+            runCatching { ContentApi.ratingSummary(t, profile.id) }.onSuccess { ratingAvg = it.first; ratingCount = it.second }
+            if (viewerId.isNotBlank() && viewerId != profile.id) {
+                runCatching { ContentApi.myRating(t, profile.id) }.onSuccess {
+                    if (it != null) { hasMyRating = true; myStars = it.first; myComment = it.second.orEmpty() }
+                }
+            }
+            if (viewerId.isNotBlank() && viewerId != profile.id) {
+                runCatching { ContentApi.connectionStatus(t, profile.id) }.onSuccess {
+                    connStatus = it.first; connDirection = it.second; connId = it.third
+                }
+            }
         }
+    }
+    val subFade = rememberFadeOutBack()
+    LaunchedEffect(showRatings) {
+        if (!showRatings) return@LaunchedEffect
+        val t = runCatching { token() }.getOrNull() ?: return@LaunchedEffect
+        withContext(Dispatchers.IO) {
+            runCatching { ContentApi.userRatings(t, profile.id) }.onSuccess { ratingItems = it }
+        }
+    }
+    LaunchedEffect(showColleagues) {
+        if (!showColleagues) return@LaunchedEffect
+        val t = runCatching { token() }.getOrNull() ?: return@LaunchedEffect
+        withContext(Dispatchers.IO) {
+            runCatching { ContentApi.userColleagues(t, profile.id) }.onSuccess { colleagues = it }
+        }
+    }
+    if (showColleagues) {
+        // 4az: the viewed user's colleagues (public).
+        androidx.activity.compose.BackHandler { subFade.begin { showColleagues = false } }
+        Column(Modifier.fillMaxSize().then(smoothEnterModifier()).then(slideFadeOutModifier(subFade.closing)).background(MaterialTheme.colorScheme.background).systemBarsPadding()) {
+            OverlayHeader(Ps.colleaguesPlural, { subFade.begin { showColleagues = false } }, size = HeaderSize.TAB, titleShift = 0.dp, titleGap = 24.dp)
+            Spacer(Modifier.height(GlassHeaderInset + 8.dp))
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                if (colleagues.isEmpty()) {
+                    Text("—", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
+                }
+                colleagues.forEach { c ->
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+                            if (c.avatarUrl != null) AsyncImage(c.avatarUrl, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                            else Text((c.fullName.firstOrNull() ?: '؟').toString(), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Column {
+                            Text(c.fullName, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            if (c.profession != null) Text(c.profession!!, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
+    if (showRatings) {
+        androidx.activity.compose.BackHandler { subFade.begin { showRatings = false } }
+        Box(Modifier.fillMaxSize().then(smoothEnterModifier()).then(slideFadeOutModifier(subFade.closing))) {
+            RatingsScreen(ratingItems, ratingAvg, ratingCount, false, onBack = { subFade.begin { showRatings = false } })
+        }
+        return
     }
     Column(
         modifier = Modifier
@@ -81,7 +164,7 @@ fun PublicProfileScreen(
             .background(MaterialTheme.colorScheme.background)
             .systemBarsPadding(),
     ) {
-        OverlayHeader(profile.fullName, onBack, size = HeaderSize.TAB, titleShift = 10.dp)
+        OverlayHeader(profile.fullName, onBack, size = HeaderSize.TAB, titleShift = 0.dp, titleGap = 24.dp)
         Spacer(Modifier.height(GlassHeaderInset + 8.dp))
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             Column(
@@ -103,33 +186,99 @@ fun PublicProfileScreen(
                         VerifiedBadge()
                     }
                 }
-                if (!p?.bio.isNullOrBlank()) {
-                    Spacer(Modifier.height(2.dp))
-                    Text(p!!.bio!!, fontSize = 13.sp, color = Color.White.copy(alpha = 0.9f), maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 24.dp))
-                }
+                // 4az (Younis): under the name: profession, then bio, then governorate.
                 Text(p?.profession ?: profile.profession ?: "", fontSize = 15.sp, color = Color.White.copy(alpha = 0.92f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                if (!p?.bio.isNullOrBlank()) {
+                    Text(p!!.bio!!, fontSize = 13.sp, color = Color.White.copy(alpha = 0.9f), maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
+                }
                 Spacer(Modifier.height(2.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.LocationOn, null, tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(14.dp))
-                    Text(p?.city ?: "", fontSize = 13.sp, color = Color.White.copy(alpha = 0.8f))
+                    Text(locationLine(governorateLabel(p?.governorateId, language), null, null), fontSize = 13.sp, color = Color.White.copy(alpha = 0.8f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             }
             // 4ay (Younis): طلب زمالة + مراسلة under the header, above the stats.
             if (viewerId.isNotBlank() && viewerId != profile.id) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
+                    val connectLabel = when {
+                        connStatus == "accepted" -> Ps.colleaguesPlural
+                        connStatus == "pending" && connDirection == "outgoing" -> Ps.requestSent
+                        connStatus == "pending" -> Ps.acceptRequest
+                        else -> Ps.connectRequest
+                    }
                     androidx.compose.material3.OutlinedButton(
                         onClick = {
-                            // Backend send RPC is missing (probed 2026-12-05); flagged to the Supabase agent.
-                            android.widget.Toast.makeText(context, "قريبا", android.widget.Toast.LENGTH_SHORT).show()
+                            scope.launch {
+                                val t = runCatching { token() }.getOrNull() ?: return@launch
+                                withContext(Dispatchers.IO) {
+                                    when {
+                                        connStatus == "none" -> runCatching {
+                                            connId = ContentApi.sendConnection(t, profile.id)
+                                            connStatus = "pending"; connDirection = "outgoing"
+                                        }
+                                        connStatus == "pending" && connDirection == "outgoing" && connId != null -> runCatching {
+                                            ContentApi.removeConnection(t, connId!!)
+                                            connStatus = "none"; connDirection = null; connId = null
+                                        }
+                                        connStatus == "pending" && connDirection == "incoming" && connId != null -> runCatching {
+                                            ContentApi.respondConnection(t, connId!!, true)
+                                            connStatus = "accepted"
+                                        }
+                                    }
+                                }
+                            }
                         },
+                        enabled = connStatus != "accepted",
                         modifier = Modifier.weight(1f),
-                    ) { Text(Ps.connectRequest, fontSize = 14.sp) }
+                    ) { Text(connectLabel, fontSize = 14.sp) }
                     Spacer(Modifier.width(10.dp))
                     androidx.compose.material3.Button(
                         onClick = { onMessage(profile) },
                         modifier = Modifier.weight(1f),
                     ) { Text(Ps.messageAction, fontSize = 14.sp) }
                 }
+            }
+            if (viewerId.isNotBlank() && viewerId != profile.id) {
+                androidx.compose.material3.OutlinedButton(
+                    onClick = { rateError = null; showRateDialog = true },
+                    enabled = connStatus == "accepted",
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+                ) { Text(if (connStatus != "accepted") Rs.onlyColleagues else if (hasMyRating) Rs.editRating else Rs.rate, fontSize = 14.sp) }
+                Spacer(Modifier.height(10.dp))
+            }
+            if (showRateDialog) {
+                RateDialog(
+                    initialStars = myStars, initialComment = myComment, hasExisting = hasMyRating,
+                    busy = rateBusy, error = rateError,
+                    onSubmit = { st, cm ->
+                        scope.launch {
+                            val t = runCatching { token() }.getOrNull() ?: return@launch
+                            rateBusy = true; rateError = null
+                            val res = withContext(Dispatchers.IO) {
+                                runCatching {
+                                    ContentApi.rateUser(t, profile.id, st, cm)
+                                    ContentApi.ratingSummary(t, profile.id)
+                                }
+                            }
+                            rateBusy = false
+                            res.onSuccess { myStars = st; myComment = cm; hasMyRating = true; ratingAvg = it.first; ratingCount = it.second; showRateDialog = false }
+                                .onFailure { rateError = Rs.errorFor(it) }
+                        }
+                    },
+                    onDelete = {
+                        scope.launch {
+                            val t = runCatching { token() }.getOrNull() ?: return@launch
+                            rateBusy = true; rateError = null
+                            val res = withContext(Dispatchers.IO) {
+                                runCatching { ContentApi.deleteMyRating(t, profile.id); ContentApi.ratingSummary(t, profile.id) }
+                            }
+                            rateBusy = false
+                            res.onSuccess { myStars = 0; myComment = ""; hasMyRating = false; ratingAvg = it.first; ratingCount = it.second; showRateDialog = false }
+                                .onFailure { rateError = Rs.errorFor(it) }
+                        }
+                    },
+                    onDismiss = { showRateDialog = false },
+                )
             }
             // 4ay (Younis): same three stats as the owner's page. Colleagues count needs a
             // backend RPC for other users' connections (reported); shown as — until then.
@@ -139,11 +288,11 @@ fun PublicProfileScreen(
             ) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
                     listOf(
-                        works.size.toString() to Ps.worksBoard,
-                        "0" to Ps.ratings,
-                        "—" to Ps.colleaguesPlural,
-                    ).forEachIndexed { i, (n, l) ->
-                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Triple(works.size.toString(), Ps.worksBoard, {}),
+                        Triple(ratingCount.toString(), Ps.ratings, { showRatings = true }),
+                        Triple(colleaguesCount?.toString() ?: "—", Ps.colleaguesPlural, { showColleagues = true }),
+                    ).forEachIndexed { i, (n, l, tap) ->
+                        Column(Modifier.weight(1f).clickable(onClick = tap), horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(n, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = ProfileBrand)
                             Text(l, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -158,19 +307,14 @@ fun PublicProfileScreen(
                 val typeLabel = when (p?.accountType) { "employer" -> Ps.typeEmployer; "individual" -> Ps.typeJobSeeker; else -> null }
                 var rows = 0
                 fun next(): Boolean { rows += 1; return true }
+                // 4az (Younis): order = profession, bio, account type, governorate, age.
+                val prof = p?.profession ?: profile.profession
+                if (!prof.isNullOrBlank() && next()) PublicInfoRow(Icons.Filled.Construction, Color(0xFF8B5CF6), Ps.profession, prof)
+                if (!p?.bio.isNullOrBlank() && next()) PublicInfoRow(Icons.Filled.Edit, ProfileBrand, Ps.bio, p!!.bio!!)
                 if (typeLabel != null && next()) PublicInfoRow(Icons.Filled.Person, Color(0xFF14B8A6), Ps.accountType, typeLabel)
-                if (p?.age != null && next()) PublicInfoRow(Icons.Filled.DateRange, Color(0xFFF59E0B), strings.regAge, p!!.age.toString())
-                val govLabel = p?.governorateId?.let { id ->
-                    ContentApi.governorateOptions().firstOrNull { it.first == id }?.second?.let { g ->
-                        when (language) {
-                            ShaghlLanguage.Kurdish -> g.second
-                            ShaghlLanguage.English -> g.third
-                            else -> g.first
-                        }
-                    }
-                }
+                val govLabel = governorateLabel(p?.governorateId, language)
                 if (govLabel != null && next()) PublicInfoRow(Icons.Filled.LocationOn, Color(0xFF22A06B), strings.regGovernorate, govLabel)
-                if (!p?.district.isNullOrBlank()) PublicInfoRow(Icons.Filled.Place, Color(0xFF8B5CF6), strings.regDistrict, p!!.district!!, last = true)
+                if (p?.age != null && next()) PublicInfoRow(Icons.Filled.DateRange, Color(0xFFF59E0B), strings.regAge, p!!.age.toString(), last = true)
                 if (rows == 0) PublicInfoRow(Icons.Filled.Person, Color(0xFF14B8A6), Ps.accountType, "—", last = true)
             }
             ProfileSectionTitle(Ps.myWork)

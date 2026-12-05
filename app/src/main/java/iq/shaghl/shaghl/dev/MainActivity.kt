@@ -352,6 +352,7 @@ private fun MainShell(
                 }
             },
             onBack = { fadeBack.begin { detailJob = null } },
+            onOpenProfile = { id, name, av -> detailJob = null; viewProfile = iq.shaghl.shaghl.dev.data.ProfileResult(id, name ?: "", null, av) },
             viewModel = contentVm,
             token = tokenProvider,
             refreshToken = tokenRefresher,
@@ -483,8 +484,10 @@ private fun MainShell(
                     token = tokenProvider,
                     refreshToken = tokenRefresher,
                     modifier = Modifier.padding(padding),
+                    onOpenProfile = { id, name, av -> viewProfile = iq.shaghl.shaghl.dev.data.ProfileResult(id, name ?: "", null, av) },
                 )
-                3 -> MessagesTabScreen(modifier = Modifier.padding(padding), openRequest = pendingChat, onOpenHandled = { pendingChat = null })
+                3 -> MessagesTabScreen(modifier = Modifier.padding(padding), openRequest = pendingChat, onOpenHandled = { pendingChat = null },
+                    onOpenProfile = { id, name, av -> viewProfile = iq.shaghl.shaghl.dev.data.ProfileResult(id, name, null, av) })
                 4 -> ProfileTabScreen(
                     strings = strings,
                     language = language,
@@ -498,6 +501,7 @@ private fun MainShell(
                     token = tokenProvider,
                     refreshToken = tokenRefresher,
                     userId = sessionUserId,
+                    onOpenProfile = { id, name, av -> viewProfile = iq.shaghl.shaghl.dev.data.ProfileResult(id, name, null, av) },
                     modifier = Modifier.padding(padding),
                 )
         }

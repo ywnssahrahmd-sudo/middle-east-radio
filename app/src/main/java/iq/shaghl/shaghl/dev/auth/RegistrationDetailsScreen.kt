@@ -53,7 +53,6 @@ fun RegistrationDetailsScreen(
     val scope = rememberCoroutineScope()
     var age by remember { mutableStateOf("") }
     var governorateId by remember { mutableStateOf<Int?>(null) }
-    var district by remember { mutableStateOf("") }
     var govMenu by remember { mutableStateOf(false) }
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     var error by remember { mutableStateOf<String?>(null) }
@@ -103,44 +102,7 @@ fun RegistrationDetailsScreen(
                 governorates.forEach { g ->
                     DropdownMenuItem(
                         text = { Text(govLabel(g)) },
-                        onClick = { governorateId = g.first; district = ""; govMenu = false; error = null },
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-        var districtMenu by remember { mutableStateOf(false) }
-        val areas = remember(governorateId) { governorateId?.let { ContentApi.areaOptions(it) }.orEmpty() }
-        fun areaLabel(a: Triple<String, String, String>): String = when (language) {
-            ShaghlLanguage.Kurdish -> a.second
-            ShaghlLanguage.English -> a.third
-            else -> a.first
-        }
-        Box(Modifier.fillMaxWidth()) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
-                    .clickable(enabled = governorateId != null) { focusManager.clearFocus(); districtMenu = true }
-                    .padding(horizontal = 16.dp, vertical = 16.dp),
-            ) {
-                Text(
-                    district.ifBlank { strings.regDistrict },
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = if (district.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant
-                        else MaterialTheme.colorScheme.onSurface,
-                )
-            }
-            DropdownMenu(
-                expanded = districtMenu,
-                onDismissRequest = { districtMenu = false },
-                modifier = Modifier.height(320.dp),
-            ) {
-                areas.forEach { a ->
-                    DropdownMenuItem(
-                        text = { Text(areaLabel(a)) },
-                        onClick = { district = a.first; districtMenu = false; error = null }, // persist name_ar
+                        onClick = { governorateId = g.first; govMenu = false; error = null },
                     )
                 }
             }
@@ -158,9 +120,9 @@ fun RegistrationDetailsScreen(
                 val a = age.toIntOrNull()
                 val g = governorateId
                 when {
-                    a == null || a <= 0 || g == null || district.isBlank() -> error = strings.regErrorRequired
+                    a == null || a <= 0 || g == null -> error = strings.regErrorRequired
                     else -> scope.launch {
-                        vm.saveRegistrationDetails(a, g, district).exceptionOrNull()?.let { error = authErrorText(it, strings) }
+                        vm.saveRegistrationDetails(a, g).exceptionOrNull()?.let { error = authErrorText(it, strings) }
                     }
                 }
             },

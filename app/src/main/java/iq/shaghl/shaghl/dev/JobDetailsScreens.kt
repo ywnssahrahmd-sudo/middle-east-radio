@@ -4,6 +4,7 @@ import dev.chrisbanes.haze.hazeSource
 import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -70,6 +71,7 @@ fun JobDetailsOverlayScreen(
     refreshToken: suspend () -> String? = { null },
     onEdit: () -> Unit = {},
     onDeleted: () -> Unit = {},
+    onOpenProfile: (String, String?, String?) -> Unit = { _, _, _ -> },
 ) {
     val isOwn = job.postedBy != null && job.postedBy == viewerId
     BackHandler(onBack = onBack)
@@ -89,7 +91,15 @@ fun JobDetailsOverlayScreen(
         ) {
             Spacer(Modifier.height(GlassInsetInner))
             // 4ai: publisher name removed from the jobs section completely.
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // 4az (Younis): tapping the employer block opens their public profile.
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.then(
+                    if (job.postedBy != null && job.postedBy != viewerId)
+                        Modifier.clickable { onOpenProfile(job.postedBy!!, job.companyName, null) }
+                    else Modifier
+                ),
+            ) {
                 JobSquare(job, size = 64.dp)
                 Spacer(Modifier.width(14.dp))
                 Column {

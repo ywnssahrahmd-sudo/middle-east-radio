@@ -93,6 +93,15 @@ data class ProfileResult(
     val avatarUrl: String?,
 )
 
+data class RatingItem(
+    val raterId: String,
+    val raterName: String,
+    val raterAvatarUrl: String?,
+    val stars: Int,
+    val comment: String?,
+    val createdAt: String,
+)
+
 data class ApplicationItem(
     val id: String,
     val jobTitle: String?,
@@ -376,6 +385,94 @@ object ContentApi {
                 profession = j.optNullableString("profession"),
                 direction = j.optNullableString("direction"),
             ))
+        }
+        return out
+    }
+
+    /** 4az: (average stars, count) for a user. */
+    fun ratingSummary(bearer: String, userId: String): Pair<Double, Int> {
+        val arr = JSONArray(writeReturning("POST", "/rpc/user_rating_summary", bearer, JSONObject().put("p_user", userId)))
+        if (arr.length() == 0) return 0.0 to 0
+        val j = arr.getJSONObject(0)
+        return (if (j.isNull("avg_stars")) 0.0 else j.optDouble("avg_stars", 0.0)) to j.optInt("rating_count", 0)
+    }
+
+    /** 4az: ratings received by a user, newest first. */
+    fun userRatings(bearer: String, userId: String, limit: Int = 50): List<RatingItem> {
+        val arr = JSONArray(writeReturning("POST", "/rpc/user_ratings", bearer,
+            JSONObject().put("p_user", userId).put("p_limit", limit).put("p_offset", 0)))
+        return (0 until arr.length()).map { i ->
+            val j = arr.getJSONObject(i)
+            RatingItem(
+                raterId = j.optString("rater_id"),
+                raterName = j.optString("rater_name"),
+                raterAvatarUrl = j.optNullableString("rater_avatar_url"),
+                stars = j.optInt("stars", 0),
+                comment = j.optNullableString("comment"),
+                createdAt = j.optString("created_at"),
+            )
+        }
+    }
+
+    /** 4az: my own rating of a user, or null. */
+    fun myRating(bearer: String, userId: String): Pair<Int, String?>? {
+        val arr = JSONArray(writeReturning("POST", "/rpc/get_my_rating", bearer, JSONObject().put("p_user", userId)))
+        if (arr.length() == 0) return null
+        val j = arr.getJSONObject(0)
+        return j.optInt("stars", 0) to j.optNullableString("comment")
+    }
+
+    /** 4az: rate (or re-rate) a colleague. Throws HttpException; message holds the backend error code. */
+    fun rateUser(bearer: String, userId: String, stars: Int, comment: String?) {
+        val b = JSONObject().put("p_user", userId).put("p_stars", stars)
+        if (!comment.isNullOrBlank()) b.put("p_comment", comment.trim())
+        writeReturning("POST", "/rpc/rate_user", bearer, b)
+    }
+
+    fun deleteMyRating(bearer: String, userId: String) {
+        writeReturning("POST", "/rpc/delete_my_rating", bearer, JSONObject().put("p_user", userId))
+    }
+
+    /** 4az: send a connection request. Idempotent (backend); returns the connection id. */
+    fun sendConnection(bearer: String, otherId: String): String {
+        val body = writeReturning("POST", "/rpc/send_connection_request", bearer, JSONObject().put("p_other", otherId))
+        return body.trim().trim('"')
+    }
+
+    /** 4az: connection state with another user: (none|pending|accepted, direction, connection_id). */
+    fun connectionStatus(bearer: String, otherId: String): Triple<String, String?, String?> {
+        val body = writeReturning("POST", "/rpc/connection_status", bearer, JSONObject().put("p_other", otherId))
+        val j = JSONObject(body)
+        return Triple(
+            j.optString("status", "none"),
+            j.optNullableString("direction"),
+            j.optNullableString("connection_id"),
+        )
+    }
+
+    /** 4az: another user's accepted-colleagues count. */
+    fun userColleaguesCount(bearer: String, userId: String): Long {
+        val body = writeReturning("POST", "/rpc/user_colleagues_count", bearer, JSONObject().put("p_user", userId))
+        return body.trim().toLongOrNull() ?: 0L
+    }
+
+    /** 4az: another user's colleagues (public profile زملاء list). */
+    fun userColleagues(bearer: String, userId: String, limit: Int = 50): List<Colleague> {
+        val body = writeReturning("POST", "/rpc/user_colleagues", bearer,
+            JSONObject().put("p_user", userId).put("p_limit", limit).put("p_offset", 0))
+        val arr = JSONArray(body)
+        val out = ArrayList<Colleague>(arr.length())
+        for (i in 0 until arr.length()) {
+            val j = arr.getJSONObject(i)
+            out.add(
+                Colleague(
+                    connectionId = "",
+                    odUserId = j.getString("user_id"),
+                    fullName = j.optString("full_name"),
+                    profession = j.optNullableString("profession"),
+                    avatarUrl = j.optNullableString("avatar_url"),
+                )
+            )
         }
         return out
     }

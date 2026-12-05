@@ -92,6 +92,18 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** حسابي page strings (Arabic-first, same pattern as the platform tab's PT). */
+/** 4az: governorate label in the app language (null when unset). */
+internal fun governorateLabel(id: Int?, language: ShaghlLanguage): String? =
+    id?.let { gid ->
+        ContentApi.governorateOptions().firstOrNull { it.first == gid }?.second?.let { g ->
+            when (language) { ShaghlLanguage.Kurdish -> g.second; ShaghlLanguage.English -> g.third; else -> g.first }
+        }
+    }
+
+/** 4az (Younis): "المحافظة، القضاء" line shown under the name. */
+internal fun locationLine(gov: String?, district: String?, fallbackCity: String?): String =
+    listOfNotNull(gov, district?.takeIf { it.isNotBlank() }).joinToString("، ").ifBlank { fallbackCity ?: "" }
+
 internal object Ps {
     const val statsApplications = "طلب تقديم"
     const val worksBoard = "لوحة الأعمال"
@@ -100,6 +112,8 @@ internal object Ps {
     const val ratingsEmpty = "لا توجد تقييمات بعد"
     const val connectRequest = "طلب زمالة"
     const val messageAction = "مراسلة"
+    const val requestSent = "تم إرسال الطلب"
+    const val acceptRequest = "قبول الطلب"
     const val statsPosts = "منشورات"
     const val statsJobs = "وظائف منشورة"
     const val completeness = "اكتمال الملف الشخصي"
@@ -178,6 +192,7 @@ fun ProfileTabScreen(
     token: suspend () -> String? = { null },
     refreshToken: suspend () -> String? = { null },
     userId: String = "",
+    onOpenProfile: (String, String, String?) -> Unit = { _, _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     val haptics = rememberShaghlHaptics()
@@ -195,6 +210,20 @@ fun ProfileTabScreen(
     var showColleagues by remember { mutableStateOf(false) }
     var showWorks by remember(visitKey) { mutableStateOf(false) }
     var showRatings by remember(visitKey) { mutableStateOf(false) }
+    var ratingItems by remember(visitKey) { mutableStateOf<List<iq.shaghl.shaghl.dev.data.RatingItem>>(emptyList()) }
+    var ratingAvg by remember(visitKey) { mutableStateOf(0.0) }
+    var ratingCount by remember(visitKey) { mutableStateOf(0) }
+    var ratingsLoading by remember(visitKey) { mutableStateOf(false) }
+    LaunchedEffect(visitKey, showRatings, userId) {
+        if (userId.isBlank()) return@LaunchedEffect
+        val t = runCatching { token() }.getOrNull() ?: return@LaunchedEffect
+        ratingsLoading = true
+        withContext(Dispatchers.IO) {
+            runCatching { ContentApi.ratingSummary(t, userId) }.onSuccess { ratingAvg = it.first; ratingCount = it.second }
+            if (showRatings) runCatching { ContentApi.userRatings(t, userId) }.onSuccess { ratingItems = it }
+        }
+        ratingsLoading = false
+    }
     var editingField by remember { mutableStateOf<String?>(null) } // "name" | "bio" | "profession" | "city"
 
     fun soon() {
@@ -421,12 +450,12 @@ fun ProfileTabScreen(
         loading = false
     }
 
-    // Completeness: name, profession, city, bio, avatar, one work entry = 6 parts.
+    // Completeness: name, profession, governorate, bio, avatar, one work entry = 6 parts.
     val p = profile
     val filledParts = listOf(
         !p?.fullName.isNullOrBlank(),
         !p?.profession.isNullOrBlank(),
-        !p?.city.isNullOrBlank(),
+        p?.governorateId != null,
         !p?.bio.isNullOrBlank(),
         !p?.avatarUrl.isNullOrBlank(),
         workEntries.isNotEmpty(),
@@ -438,18 +467,24 @@ fun ProfileTabScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
+        // 4az (Younis): sub-screens (works, ratings, colleagues) fade in and out like the rest
+        // of the app; system back closes the open sub-screen with the same fade.
+        val subKey = if (loading) -1 else if (showWorks) 1 else if (showRatings) 2 else if (showColleagues) 3 else 0
+        androidx.activity.compose.BackHandler(enabled = subKey > 0) {
+            showWorks = false; showRatings = false; showColleagues = false
+        }
         Crossfade(
-            targetState = loading,
-            animationSpec = tween(durationMillis = SHIMMER_CONTENT_FADE_IN_MS),
+            targetState = subKey,
+            animationSpec = tween(durationMillis = if (subKey == -1 || subKey == 0) SHIMMER_CONTENT_FADE_IN_MS else 220),
             label = "tab-cover",
-        ) { isLoading ->
-            if (isLoading) {
+        ) { key ->
+            if (key == -1) {
                 Box { ShimmerProfileCover(runKey = visitKey) }
-            } else if (showWorks) {
+            } else if (key == 1) {
                 // 4ay: لوحة الأعمال — the works list as its own screen (was the أعمالي card).
                 Column(Modifier.fillMaxSize()) {
                     Row(
-                        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(start = 4.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
+                        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(start = 26.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(Modifier.absoluteOffset(x = 5.75.dp)) {
@@ -457,7 +492,7 @@ fun ProfileTabScreen(
                                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(28.dp))
                             }
                         }
-                        Spacer(Modifier.width(10.dp))
+                        Spacer(Modifier.width(24.dp))
                         Text(Ps.worksBoard, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     }
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -494,29 +529,14 @@ fun ProfileTabScreen(
                         Spacer(Modifier.height(24.dp))
                     }
                 }
-            } else if (showRatings) {
-                // 4ay: التقييمات — empty state until the ratings feature exists.
-                Column(Modifier.fillMaxSize()) {
-                    Row(
-                        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(start = 4.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(Modifier.absoluteOffset(x = 5.75.dp)) {
-                            HeaderCircleButton({ showRatings = false }) {
-                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(28.dp))
-                            }
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        Text(Ps.ratings, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                    }
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(Ps.ratingsEmpty, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            } else if (showColleagues) {
+            } else if (key == 2) {
+                // 4az: التقييمات — average + list from the backend.
+                RatingsScreen(ratingItems, ratingAvg, ratingCount, ratingsLoading, onBack = { showRatings = false }, onOpenProfile = onOpenProfile)
+            } else if (key == 3) {
                 ColleaguesScreen(
                     token = token,
                     onBack = { showColleagues = false },
+                    onOpenProfile = onOpenProfile,
                     onChanged = {
                         scope.launch {
                             val t = token() ?: return@launch
@@ -566,23 +586,27 @@ fun ProfileTabScreen(
                         modifier = Modifier.size(16.dp).clickable { editingField = "name" },
                     )
                 }
+                // 4az (Younis): under the name: profession, then bio, then governorate.
                 Text(p?.profession ?: "", fontSize = 15.sp, color = Color.White.copy(alpha = 0.92f))
+                if (!p?.bio.isNullOrBlank()) {
+                    Text(p!!.bio!!, fontSize = 13.sp, color = Color.White.copy(alpha = 0.9f), maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
+                }
                 Spacer(Modifier.height(2.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.LocationOn, null, tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(14.dp))
-                    Text(p?.city ?: "", fontSize = 13.sp, color = Color.White.copy(alpha = 0.8f))
+                    Text(locationLine(governorateLabel(p?.governorateId, language), null, null), fontSize = 13.sp, color = Color.White.copy(alpha = 0.8f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             }
             // Stats card overlapping the header.
             Surface(
                 shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp,
-                modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter).padding(horizontal = 14.dp).offset(y = 26.dp),
+                modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter).padding(horizontal = 14.dp).offset(y = 44.dp), // 4az: card lowered 18dp (Younis)
             ) {
                 // 4ay (Younis): لوحة الأعمال / التقييمات / الزملاء, tappable, right to left.
                 Row(Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
                     listOf(
                         Triple(workEntries.size.toString(), Ps.worksBoard, { showWorks = true }),
-                        Triple("0", Ps.ratings, { showRatings = true }),
+                        Triple(ratingCount.toString(), Ps.ratings, { showRatings = true }),
                         Triple(colleagues.size.toString(), Ps.colleaguesPlural, { showColleagues = true }),
                     ).forEachIndexed { i, (n, l, tap) ->
                         Column(
@@ -597,7 +621,7 @@ fun ProfileTabScreen(
                 }
             }
         }
-        Spacer(Modifier.height(40.dp))
+        Spacer(Modifier.height(58.dp))
 
         // Completeness card.
         ProfileCard {
@@ -621,54 +645,26 @@ fun ProfileTabScreen(
 
         ProfileSectionTitle(Ps.about)
         ProfileCard {
+            // 4az (Younis): order = profession, bio, account type, governorate, age.
+            ProfileRow(Icons.Filled.Construction, Color(0xFF8B5CF6), Ps.profession, p?.profession ?: "") { editingField = "profession" }
+            ProfileRow(Icons.Filled.Edit, ProfileBrand, Ps.bio, p?.bio ?: Ps.bioEmpty) { editingField = "bio" }
             ProfileRow(
                 Icons.Filled.Person, Color(0xFF14B8A6), Ps.accountType,
                 when (p?.accountType) { "employer" -> Ps.typeEmployer; "individual" -> Ps.typeJobSeeker; else -> p?.accountType ?: "" },
                 locked = true,
             ) { }
-            // 4ay (Younis): age, governorate and district from registration, read-only + lock.
-            if (p?.age != null) ProfileRow(
-                Icons.Filled.DateRange, Color(0xFFF59E0B), strings.regAge, p?.age?.toString(), locked = true,
-            ) { }
-            val govLabel = p?.governorateId?.let { id ->
-                ContentApi.governorateOptions().firstOrNull { it.first == id }?.second?.let { g ->
-                    when (language) {
-                        ShaghlLanguage.Kurdish -> g.second
-                        ShaghlLanguage.English -> g.third
-                        else -> g.first
-                    }
-                }
-            }
+            val govLabel = governorateLabel(p?.governorateId, language)
             if (govLabel != null) ProfileRow(
                 Icons.Filled.LocationOn, Color(0xFF22A06B), strings.regGovernorate, govLabel, locked = true,
             ) { }
-            if (!p?.district.isNullOrBlank()) ProfileRow(
-                Icons.Filled.Place, Color(0xFF8B5CF6), strings.regDistrict, p?.district, locked = true,
+            if (p?.age != null) ProfileRow(
+                Icons.Filled.DateRange, Color(0xFFF59E0B), strings.regAge, p?.age?.toString(), locked = true, last = true,
             ) { }
-            ProfileRow(Icons.Filled.Edit, ProfileBrand, Ps.bio, p?.bio ?: Ps.bioEmpty) { editingField = "bio" }
-            ProfileRow(Icons.Filled.Construction, Color(0xFF8B5CF6), Ps.profession, p?.profession ?: "") { editingField = "profession" }
-            ProfileRow(Icons.Filled.LocationOn, Color(0xFF22A06B), Ps.city, p?.city ?: "", last = true) { editingField = "city" }
         }
 
         ProfileSectionTitle(Ps.settings)
         ProfileCard {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(36.dp).clip(CircleShape).background(Color(0xFF6B7280).copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Filled.Settings, null, tint = Color(0xFF6B7280), modifier = Modifier.size(20.dp))
-                }
-                Spacer(Modifier.width(12.dp))
-                Text(strings.darkModeLabel, fontSize = 15.sp)
-                Spacer(Modifier.weight(1f))
-                Switch(
-                    checked = darkMode,
-                    onCheckedChange = {
-                        haptics.lightTap()
-                        onDarkModeChange(it)
-                    },
-                    colors = SwitchDefaults.colors(checkedTrackColor = MaterialTheme.colorScheme.primary),
-                )
-            }
-            ProfileRowDivider()
+            // 4az (Younis): dark-mode toggle removed; app is always light.
             ProfileRow(Icons.Filled.Language, ProfileBrand, Ps.language, language.nativeName) { showLanguageDialog = true }
             ProfileRow(Icons.Filled.Notifications, Color(0xFFF59E0B), Ps.notifications, last = true) { soon() }
         }
@@ -689,7 +685,7 @@ fun ProfileTabScreen(
         }
 
         Text(
-            text = strings.aboutVersion + " · 4ay",
+            text = strings.aboutVersion + " · 4az",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -762,6 +758,7 @@ private fun ColleaguesScreen(
     token: suspend () -> String?,
     onBack: () -> Unit,
     onChanged: () -> Unit,
+    onOpenProfile: (String, String, String?) -> Unit = { _, _, _ -> },
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -791,7 +788,7 @@ private fun ColleaguesScreen(
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Row(
-            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(start = 4.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
+            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(start = 26.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // 4ax: same back button style as تفاصيل الوظيفة (circle + chevron).
@@ -800,7 +797,7 @@ private fun ColleaguesScreen(
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(28.dp))
                 }
             }
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(24.dp))
             Text(Ps.colleagues, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -815,7 +812,7 @@ private fun ColleaguesScreen(
                     ProfileSectionTitle(Ps.incomingReqs)
                     ProfileCard {
                         incoming.forEachIndexed { i, c ->
-                            ColleagueRow(c, busyId == c.connectionId, last = i == incoming.size - 1) {
+                            ColleagueRow(c, busyId == c.connectionId, onOpenProfile = onOpenProfile, last = i == incoming.size - 1) {
                                 Row {
                                     TextButton(onClick = { act(c) { t -> ContentApi.respondConnection(t, c.connectionId, true) } }) { Text(Ps.accept, color = ProfileBrand) }
                                     TextButton(onClick = { act(c) { t -> ContentApi.respondConnection(t, c.connectionId, false) } }) { Text(Ps.decline, color = MaterialTheme.colorScheme.error) }
@@ -828,7 +825,7 @@ private fun ColleaguesScreen(
                     ProfileSectionTitle(Ps.outgoingReqs)
                     ProfileCard {
                         outgoing.forEachIndexed { i, c ->
-                            ColleagueRow(c, busyId == c.connectionId, last = i == outgoing.size - 1) {
+                            ColleagueRow(c, busyId == c.connectionId, onOpenProfile = onOpenProfile, last = i == outgoing.size - 1) {
                                 TextButton(onClick = { act(c) { t -> ContentApi.removeConnection(t, c.connectionId) } }) { Text(Ps.cancelReq, color = MaterialTheme.colorScheme.error) }
                             }
                         }
@@ -840,7 +837,7 @@ private fun ColleaguesScreen(
                         Text(Ps.noColleagues, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
                     } else {
                         acc.forEachIndexed { i, c ->
-                            ColleagueRow(c, busyId == c.connectionId, last = i == acc.size - 1) {
+                            ColleagueRow(c, busyId == c.connectionId, onOpenProfile = onOpenProfile, last = i == acc.size - 1) {
                                 TextButton(onClick = { act(c) { t -> ContentApi.removeConnection(t, c.connectionId) } }) { Text(Ps.remove, color = MaterialTheme.colorScheme.error) }
                             }
                         }
@@ -853,14 +850,15 @@ private fun ColleaguesScreen(
 }
 
 @Composable
-private fun ColleagueRow(c: Colleague, busy: Boolean, last: Boolean, actions: @Composable () -> Unit) {
+private fun ColleagueRow(c: Colleague, busy: Boolean, last: Boolean, onOpenProfile: (String, String, String?) -> Unit = { _, _, _ -> }, actions: @Composable () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(42.dp).clip(CircleShape).background(ProfileBrand.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+        // 4az (Younis): tapping a colleague's avatar or name opens their public profile.
+        Box(Modifier.size(42.dp).clip(CircleShape).background(ProfileBrand.copy(alpha = 0.12f)).clickable { onOpenProfile(c.odUserId, c.fullName, c.avatarUrl) }, contentAlignment = Alignment.Center) {
             if (c.avatarUrl != null) AsyncImage(model = c.avatarUrl, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             else Text((c.fullName.firstOrNull() ?: '؟').toString(), fontSize = 17.sp, color = ProfileBrand, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).clickable { onOpenProfile(c.odUserId, c.fullName, c.avatarUrl) }) {
             Text(c.fullName.ifBlank { "—" }, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             if (!c.profession.isNullOrBlank()) Text(c.profession, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

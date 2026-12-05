@@ -310,6 +310,8 @@ private fun MainShell(
             token = tokenProvider,
             onBack = { fadeBack.begin { viewProfile = null } },
             viewerId = sessionUserId,
+            onOpenProfile = { id, name, av -> viewProfile = iq.shaghl.shaghl.dev.data.ProfileResult(id, name, null, av) },
+            onOpenJob = { detailJob = it },
             onMessage = { pr ->
                 uiScope.launch {
                     MessagesStore.startConversation(pr.id, null)
@@ -501,6 +503,7 @@ private fun MainShell(
                     token = tokenProvider,
                     refreshToken = tokenRefresher,
                     userId = sessionUserId,
+                    onOpenJob = { detailJob = it },
                     onOpenProfile = { id, name, av -> viewProfile = iq.shaghl.shaghl.dev.data.ProfileResult(id, name, null, av) },
                     modifier = Modifier.padding(padding),
                 )

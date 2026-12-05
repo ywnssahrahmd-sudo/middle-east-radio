@@ -68,6 +68,7 @@ fun PublicProfileScreen(
     viewerId: String = "",
     onMessage: (ProfileResult) -> Unit = {},
     onOpenProfile: (String, String, String?) -> Unit = { _, _, _ -> },
+    onOpenJob: (iq.shaghl.shaghl.dev.data.Job) -> Unit = {},
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var p by remember { mutableStateOf<MyProfile?>(null) }
@@ -84,6 +85,13 @@ fun PublicProfileScreen(
     var ratingCount by remember { mutableStateOf(0) }
     var ratingItems by remember { mutableStateOf<List<iq.shaghl.shaghl.dev.data.RatingItem>>(emptyList()) }
     var showRatings by remember { mutableStateOf(false) }
+    var showJobs by remember { mutableStateOf(false) }
+    var userJobs by remember { mutableStateOf<List<iq.shaghl.shaghl.dev.data.Job>?>(null) }
+    LaunchedEffect(profile.id, p?.accountType) {
+        if (!isEmployerType(p?.accountType)) return@LaunchedEffect
+        val t = runCatching { token() }.getOrNull() ?: return@LaunchedEffect
+        withContext(Dispatchers.IO) { runCatching { ContentApi.userActiveJobs(t, profile.id) }.onSuccess { userJobs = it } }
+    }
     var myStars by remember { mutableStateOf(0) }
     var myComment by remember { mutableStateOf("") }
     var hasMyRating by remember { mutableStateOf(false) }
@@ -152,7 +160,14 @@ fun PublicProfileScreen(
         }
         return
     }
-    if (showRatings) {
+    if (showJobs) {
+        androidx.activity.compose.BackHandler { subFade.begin { showJobs = false } }
+        Box(Modifier.fillMaxSize().then(smoothEnterModifier()).then(slideFadeOutModifier(subFade.closing))) {
+            UserJobsScreen(userJobs.orEmpty(), userJobs == null, strings, language, onBack = { subFade.begin { showJobs = false } }, onOpenJob = onOpenJob)
+        }
+        return
+    }
+    if (showRatings && RATINGS_UI_ENABLED) {
         androidx.activity.compose.BackHandler { subFade.begin { showRatings = false } }
         Box(Modifier.fillMaxSize().then(smoothEnterModifier()).then(slideFadeOutModifier(subFade.closing))) {
             RatingsScreen(ratingItems, ratingAvg, ratingCount, false, onBack = { subFade.begin { showRatings = false } }, onOpenProfile = onOpenProfile)
@@ -180,11 +195,12 @@ fun PublicProfileScreen(
                     }
                 }
                 Spacer(Modifier.height(10.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(profile.fullName, fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 24.dp))
-                    if (p?.isVerified == true) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                    Spacer(Modifier.width(32.dp))
+                    Text(profile.fullName, fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f))
+                    Row(Modifier.width(32.dp), verticalAlignment = Alignment.CenterVertically) {
                         Spacer(Modifier.width(6.dp))
-                        VerifiedBadge()
+                        if (p?.isVerified == true) VerifiedBadge()
                     }
                 }
                 // 4az (Younis): under the name: profession, then bio, then governorate.
@@ -239,7 +255,7 @@ fun PublicProfileScreen(
                     ) { Text(Ps.messageAction, fontSize = 14.sp) }
                 }
             }
-            if (viewerId.isNotBlank() && viewerId != profile.id) {
+            if (RATINGS_UI_ENABLED && viewerId.isNotBlank() && viewerId != profile.id) {
                 androidx.compose.material3.OutlinedButton(
                     onClick = { rateError = null; showRateDialog = true },
                     enabled = connStatus == "accepted",
@@ -290,7 +306,7 @@ fun PublicProfileScreen(
                 Row(Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
                     listOf(
                         Triple(works.size.toString(), Ps.worksBoard, {}),
-                        Triple(ratingCount.toString(), Ps.ratings, { showRatings = true }),
+                        if (isEmployerType(p?.accountType)) Triple(userJobs?.size?.toString() ?: "—", Ps.jobsStat, { showJobs = true }) else Triple("—", Ps.skillsStat, {}),
                         Triple(colleaguesCount?.toString() ?: "—", Ps.colleaguesPlural, { showColleagues = true }),
                     ).forEachIndexed { i, (n, l, tap) ->
                         Column(Modifier.weight(1f).clickable(onClick = tap), horizontalAlignment = Alignment.CenterHorizontally) {

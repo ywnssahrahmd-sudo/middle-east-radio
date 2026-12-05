@@ -108,6 +108,8 @@ internal object Ps {
     const val statsApplications = "طلب تقديم"
     const val worksBoard = "لوحة الأعمال"
     const val ratings = "التقييمات"
+    const val jobsStat = "الوظائف"
+    const val skillsStat = "المهارات"
     const val colleaguesPlural = "الزملاء"
     const val ratingsEmpty = "لا توجد تقييمات بعد"
     const val connectRequest = "طلب زمالة"
@@ -193,6 +195,7 @@ fun ProfileTabScreen(
     refreshToken: suspend () -> String? = { null },
     userId: String = "",
     onOpenProfile: (String, String, String?) -> Unit = { _, _, _ -> },
+    onOpenJob: (iq.shaghl.shaghl.dev.data.Job) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val haptics = rememberShaghlHaptics()
@@ -210,6 +213,13 @@ fun ProfileTabScreen(
     var showColleagues by remember { mutableStateOf(false) }
     var showWorks by remember(visitKey) { mutableStateOf(false) }
     var showRatings by remember(visitKey) { mutableStateOf(false) }
+    var showJobs by remember(visitKey) { mutableStateOf(false) }
+    var userJobs by remember(visitKey) { mutableStateOf<List<iq.shaghl.shaghl.dev.data.Job>?>(null) }
+    LaunchedEffect(visitKey, userId, profile?.accountType) {
+        if (userId.isBlank() || !isEmployerType(profile?.accountType)) return@LaunchedEffect
+        val t = runCatching { token() }.getOrNull() ?: return@LaunchedEffect
+        withContext(Dispatchers.IO) { runCatching { ContentApi.userActiveJobs(t, userId) }.onSuccess { userJobs = it } }
+    }
     var ratingItems by remember(visitKey) { mutableStateOf<List<iq.shaghl.shaghl.dev.data.RatingItem>>(emptyList()) }
     var ratingAvg by remember(visitKey) { mutableStateOf(0.0) }
     var ratingCount by remember(visitKey) { mutableStateOf(0) }
@@ -469,9 +479,9 @@ fun ProfileTabScreen(
     ) {
         // 4az (Younis): sub-screens (works, ratings, colleagues) fade in and out like the rest
         // of the app; system back closes the open sub-screen with the same fade.
-        val subKey = if (loading) -1 else if (showWorks) 1 else if (showRatings) 2 else if (showColleagues) 3 else 0
+        val subKey = if (loading) -1 else if (showWorks) 1 else if (showRatings) 2 else if (showJobs) 4 else if (showColleagues) 3 else 0
         androidx.activity.compose.BackHandler(enabled = subKey > 0) {
-            showWorks = false; showRatings = false; showColleagues = false
+            showWorks = false; showRatings = false; showJobs = false; showColleagues = false
         }
         Crossfade(
             targetState = subKey,
@@ -532,6 +542,8 @@ fun ProfileTabScreen(
             } else if (key == 2) {
                 // 4az: التقييمات — average + list from the backend.
                 RatingsScreen(ratingItems, ratingAvg, ratingCount, ratingsLoading, onBack = { showRatings = false }, onOpenProfile = onOpenProfile)
+            } else if (key == 4) {
+                UserJobsScreen(userJobs.orEmpty(), userJobs == null, strings, language, onBack = { showJobs = false }, onOpenJob = onOpenJob)
             } else if (key == 3) {
                 ColleaguesScreen(
                     token = token,
@@ -555,7 +567,7 @@ fun ProfileTabScreen(
             Column(
                 // 4ax (Younis): raise the header block and add clearance so the city line never
                 // touches the overlapping stats card.
-                Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFF2FA4D9), ProfileBrand))).padding(top = 18.dp, bottom = 68.dp),
+                Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFF2FA4D9), ProfileBrand))).padding(top = 18.dp, bottom = 52.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box {
@@ -572,19 +584,19 @@ fun ProfileTabScreen(
                     }
                 }
                 Spacer(Modifier.height(10.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(p?.fullName?.ifBlank { "—" } ?: "…", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                    // 4ax (Younis): the OLD verified badge (pre-4v "version 60" style: blue SealCheck
-                    // beside the name), driven by profiles.is_verified so admin un-verify removes it.
-                    if (p?.isVerified == true) {
+                // 4ba (Younis): name stays centered; badge + pencil live in a fixed-width slot on one side,
+                // mirrored by an equal empty slot on the other, so toggling the badge never moves the name.
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                    Spacer(Modifier.width(52.dp))
+                    Text(p?.fullName?.ifBlank { "—" } ?: "…", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f))
+                    Row(Modifier.width(52.dp), verticalAlignment = Alignment.CenterVertically) {
                         Spacer(Modifier.width(6.dp))
-                        VerifiedBadge()
+                        if (p?.isVerified == true) { VerifiedBadge(); Spacer(Modifier.width(6.dp)) }
+                        Icon(
+                            Icons.Filled.Edit, null, tint = Color.White.copy(alpha = 0.85f),
+                            modifier = Modifier.size(16.dp).clickable { editingField = "name" },
+                        )
                     }
-                    Spacer(Modifier.width(6.dp))
-                    Icon(
-                        Icons.Filled.Edit, null, tint = Color.White.copy(alpha = 0.85f),
-                        modifier = Modifier.size(16.dp).clickable { editingField = "name" },
-                    )
                 }
                 // 4az (Younis): under the name: profession, then bio, then governorate.
                 Text(p?.profession ?: "", fontSize = 15.sp, color = Color.White.copy(alpha = 0.92f))
@@ -606,7 +618,7 @@ fun ProfileTabScreen(
                 Row(Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
                     listOf(
                         Triple(workEntries.size.toString(), Ps.worksBoard, { showWorks = true }),
-                        Triple(ratingCount.toString(), Ps.ratings, { showRatings = true }),
+                        if (isEmployerType(p?.accountType)) Triple(userJobs?.size?.toString() ?: "—", Ps.jobsStat, { showJobs = true }) else Triple("—", Ps.skillsStat, {}),
                         Triple(colleagues.size.toString(), Ps.colleaguesPlural, { showColleagues = true }),
                     ).forEachIndexed { i, (n, l, tap) ->
                         Column(
@@ -685,7 +697,7 @@ fun ProfileTabScreen(
         }
 
         Text(
-            text = strings.aboutVersion + " · 4az",
+            text = strings.aboutVersion + " · 4ba",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth().padding(16.dp),

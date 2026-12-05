@@ -39,10 +39,41 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import iq.shaghl.core.ui.ShaghlLanguage
 import iq.shaghl.shaghl.dev.data.HttpException
 import iq.shaghl.shaghl.dev.data.RatingItem
 
 /** 4az: ratings UI shared by the owner's page and the public profile. */
+/** 4ba: ratings UI is hidden (reversible). Flip to true to bring back rate button + stat. */
+internal const val RATINGS_UI_ENABLED = false
+
+internal fun isEmployerType(t: String?) = t == "employer" || t == "company"
+
+/** 4ba: a company's active jobs list (tap a card to open the job). */
+@Composable
+internal fun UserJobsScreen(
+    jobs: List<iq.shaghl.shaghl.dev.data.Job>,
+    loading: Boolean,
+    strings: DemoStrings,
+    language: ShaghlLanguage,
+    onBack: () -> Unit,
+    onOpenJob: (iq.shaghl.shaghl.dev.data.Job) -> Unit,
+) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).systemBarsPadding()) {
+        OverlayHeader(Ps.jobsStat, onBack, size = HeaderSize.TAB, titleShift = 0.dp, titleGap = 24.dp)
+        Spacer(Modifier.height(GlassHeaderInset + 8.dp))
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (jobs.isEmpty()) {
+                Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                    Text(if (loading) "…" else "—", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            jobs.forEach { j -> JobCard(j, strings, language, onClick = { onOpenJob(j) }) }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
 internal object Rs {
     const val rate = "قيّم"
     const val editRating = "تعديل تقييمي"

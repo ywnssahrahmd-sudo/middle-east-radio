@@ -263,6 +263,12 @@ object ContentApi {
         }
     }
 
+    /** 4ba: a user's active published jobs (public). */
+    fun userActiveJobs(bearer: String, userId: String): List<Job> {
+        val arr = JSONArray(get("/jobs?posted_by=eq.$userId&is_active=eq.true&order=created_at.desc&limit=100&select=$JOB_SELECT", bearer))
+        return (0 until arr.length()).map { parseJob(arr.getJSONObject(it)) }
+    }
+
     fun listJobs(bearer: String): List<Job> {
         val arr = JSONArray(
             get("/jobs?is_active=eq.true&order=created_at.desc&limit=100&select=$JOB_SELECT", bearer)

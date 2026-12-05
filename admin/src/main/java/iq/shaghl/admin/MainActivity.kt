@@ -96,7 +96,7 @@ private fun AdminRoot(savedRefresh: String?, saveRefresh: (String?) -> Unit) {
     }
     when {
         booting -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        session != null && admin == true -> AdminHome(session!!) { session = null; admin = null; saveRefresh(null) }
+        session != null && admin == true -> AdminHome(session!!, onSession = { session = it; saveRefresh(it.refresh) }) { session = null; admin = null; saveRefresh(null) }
         else -> LoginScreen(notice) { s -> scope.launch { enter(s) } }
     }
 }
@@ -158,8 +158,25 @@ internal fun LoginScreen(notice: String?, onSession: (Session) -> Unit) {
 
 private val Tabs = listOf("لوحة التحكم", "البلاغات", "الوظائف", "المنشورات", "المستخدمون", "التوثيق")
 
+/** v5 (Younis): an expired/invalidated access token must NEVER drop the admin to the login
+ *  screen. Any ApiError that looks like a 401 refreshes the session once and retries. Only a
+ *  failed REFRESH (invalid_grant) is a real logout, and the login screen shows why. */
+internal suspend fun <T> withAuth(s: Session, onSession: (Session) -> Unit, block: (String) -> T): T {
+    try {
+        return block(s.access)
+    } catch (e: ApiError) {
+        val m = e.message.orEmpty()
+        if (!e.code.contains("401") && !m.contains("401") && !m.contains("JWT", ignoreCase = true)) throw e
+        val ns = withContext(Dispatchers.IO) { AdminApi.refresh(s.refresh) }
+        onSession(ns)
+        return block(ns.access)
+    }
+}
+
 @Composable
-internal fun AdminHome(s: Session, onLogout: () -> Unit) {
+internal fun AdminHome(s0: Session, onSession: (Session) -> Unit = {}, onLogout: () -> Unit) {
+    // v5: keep the live session in state so a 401-refresh replaces it for every later call.
+    var s by remember { mutableStateOf(s0) }
     var tab by remember { mutableStateOf(0) }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -169,23 +186,24 @@ internal fun AdminHome(s: Session, onLogout: () -> Unit) {
         ScrollableTabRow(selectedTabIndex = tab, edgePadding = 4.dp) {
             Tabs.forEachIndexed { i, t -> Tab(selected = tab == i, onClick = { tab = i }, text = { Text(t, fontSize = 14.sp, maxLines = 1, softWrap = false) }) }
         }
+        val onSession2: (Session) -> Unit = { s = it; onSession(it) }
         when (tab) {
-            0 -> Dashboard(s)
-            1 -> DataList(s, "reports", "/reports?order=created_at.desc&limit=100&select=*", searchColumn = null, acts = { r -> reportActs(r) }) { r ->
+            0 -> Dashboard(s, onSession2)
+            1 -> DataList(s, "reports", "/reports?order=created_at.desc&limit=100&select=*", searchColumn = null, onSession = onSession2, acts = { r -> reportActs(r) }) { r ->
                 Row3("${r.opt("target")} • ${r.opt("reason")}".take(90), "${r.opt("created_at")}".take(16).replace("T", " "), "${r.opt("status")}".takeIf { it != "null" })
             }
-            2 -> DataList(s, "jobs", "/jobs?order=created_at.desc&limit=100&select=*,companies(name),profiles!posted_by(full_name)", searchColumn = "title", acts = { r -> jobActs(r) }) { r ->
+            2 -> DataList(s, "jobs", "/jobs?order=created_at.desc&limit=100&select=*,companies(name),profiles!posted_by(full_name)", searchColumn = "title", onSession = onSession2, acts = { r -> jobActs(r) }) { r ->
                 val company = r.optJSONObject("companies")?.optString("name").orEmpty()
                 val poster = r.optJSONObject("profiles")?.optString("full_name").orEmpty()
                 Row3(r.optString("title"), listOf(company, poster).filter { it.isNotBlank() }.joinToString(" • "), if (r.optBoolean("is_active", true)) "فعّالة" else "غير فعّالة")
             }
-            3 -> DataList(s, "posts", "/posts?order=created_at.desc&limit=100&select=*,profiles!posts_author_id_fkey(full_name)", searchColumn = "body", acts = { r -> postActs(r) }) { r ->
+            3 -> DataList(s, "posts", "/posts?order=created_at.desc&limit=100&select=*,profiles!posts_author_id_fkey(full_name)", searchColumn = "body", onSession = onSession2, acts = { r -> postActs(r) }) { r ->
                 Row3(r.optString("body").take(80), r.optJSONObject("profiles")?.optString("full_name").orEmpty(), if (r.optBoolean("is_hidden", false)) "مخفي" else null)
             }
-            4 -> DataList(s, "profiles", "/profiles?order=created_at.desc&limit=100&select=*", searchColumn = "full_name", acts = { r -> userActs(s, r, false) }) { r ->
+            4 -> DataList(s, "profiles", "/profiles?order=created_at.desc&limit=100&select=*", searchColumn = "full_name", onSession = onSession2, acts = { r -> userActs(s, r, false) }) { r ->
                 Row3(r.optString("full_name").ifBlank { "(بدون اسم)" }, listOf(r.optString("account_type"), r.optString("profession")).filter { it.isNotBlank() && it != "null" }.joinToString(" • "), listOfNotNull(if (r.optBoolean("is_suspended", false)) "محظور" else null, if (r.optBoolean("is_verified", false)) "موثّق" else null).joinToString(" ").ifBlank { null })
             }
-            else -> Verification(s)
+            else -> Verification(s, onSession2)
         }
     }
 }
@@ -194,7 +212,7 @@ private class RowInfo(val title: String, val sub: String, val badge: String?)
 private fun Row3(t: String, s: String, b: String?) = RowInfo(t, s, b)
 
 @Composable
-internal fun Dashboard(s: Session) {
+internal fun Dashboard(s: Session, onSession: (Session) -> Unit = {}) {
     val items = listOf(
         Triple("المستخدمون", "profiles", ""), Triple("الشركات", "companies", ""),
         Triple("الوظائف", "jobs", ""), Triple("الوظائف الفعّالة", "jobs", "is_active=eq.true"),
@@ -202,7 +220,7 @@ internal fun Dashboard(s: Session) {
         Triple("البلاغات", "reports", ""), Triple("طلبات التقديم", "applications", ""),
     )
     val counts = remember { mutableStateOf<List<Int>?>(null) }
-    LaunchedEffect(Unit) { counts.value = withContext(Dispatchers.IO) { items.map { AdminApi.count(it.second, it.third, s.access) } } }
+    LaunchedEffect(Unit) { counts.value = withContext(Dispatchers.IO) { items.map { withAuth(s, onSession) { tok -> AdminApi.count(it.second, it.third, tok) } } } }
     Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         items.forEachIndexed { i, it ->
             val c = counts.value?.get(i)
@@ -218,7 +236,7 @@ internal fun Dashboard(s: Session) {
 }
 
 @Composable
-private fun DataList(s: Session, key: String, path: String, searchColumn: String?, acts: (JSONObject) -> List<Act> = { emptyList() }, row: (JSONObject) -> RowInfo) {
+private fun DataList(s: Session, key: String, path: String, searchColumn: String?, onSession: (Session) -> Unit = {}, acts: (JSONObject) -> List<Act> = { emptyList() }, row: (JSONObject) -> RowInfo) {
     var query by remember(key) { mutableStateOf("") }
     var rows by remember(key) { mutableStateOf<List<JSONObject>?>(null) }
     var error by remember(key) { mutableStateOf<String?>(null) }
@@ -232,7 +250,7 @@ private fun DataList(s: Session, key: String, path: String, searchColumn: String
                 val enc = java.net.URLEncoder.encode(query.trim(), "UTF-8").replace("+", "%20")
                 "$path&$searchColumn=ilike.*$enc*"
             } else path
-            rows = withContext(Dispatchers.IO) { AdminApi.listSafe(p, s.access) }
+            rows = withContext(Dispatchers.IO) { withAuth(s, onSession) { AdminApi.listSafe(p, it) } }
         } catch (e: Exception) { error = (e.message ?: "تعذر التحميل").take(200) }
     }
     Column(Modifier.fillMaxSize()) {
@@ -260,7 +278,7 @@ private fun DataList(s: Session, key: String, path: String, searchColumn: String
             }
         }
     }
-    detail?.let { DetailDialog(s, it, acts(it), { detail = null }) { detail = null; reload++ } }
+    detail?.let { DetailDialog(s, it, acts(it), onSession = onSession, onClose = { detail = null }) { detail = null; reload++ } }
 }
 
 internal class Act(val label: String, val confirm: String?, val confirmLabel: String = "تأكيد", val run: (String) -> Unit)
@@ -301,7 +319,7 @@ internal fun DetailActions(acts: List<Act>, busy: Boolean, msg: String?, onPick:
 }
 
 @Composable
-internal fun DetailDialog(s: Session, o: JSONObject, acts: List<Act>, onClose: () -> Unit, onDone: () -> Unit) {
+internal fun DetailDialog(s: Session, o: JSONObject, acts: List<Act>, onSession: (Session) -> Unit = {}, onClose: () -> Unit, onDone: () -> Unit) {
     var pending by remember { mutableStateOf<Act?>(null) }
     var busy by remember { mutableStateOf(false) }
     var msg by remember { mutableStateOf<String?>(null) }
@@ -309,7 +327,7 @@ internal fun DetailDialog(s: Session, o: JSONObject, acts: List<Act>, onClose: (
     fun exec(a: Act) {
         busy = true; msg = null
         scope.launch {
-            try { withContext(Dispatchers.IO) { a.run(s.access) }; onDone() }
+            try { withContext(Dispatchers.IO) { withAuth(s, onSession) { a.run(it) } }; onDone() }
             catch (e: Exception) { msg = (e.message ?: "فشل").take(200); busy = false }
         }
     }
@@ -335,15 +353,15 @@ internal fun DetailDialog(s: Session, o: JSONObject, acts: List<Act>, onClose: (
 }
 
 @Composable
-private fun Verification(s: Session) {
+private fun Verification(s: Session, onSession: (Session) -> Unit = {}) {
     var users by remember { mutableStateOf<List<JSONObject>?>(null) }
     var companies by remember { mutableStateOf<List<JSONObject>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableStateOf(0) }
     LaunchedEffect(reload) {
         try {
-            users = withContext(Dispatchers.IO) { AdminApi.listSafe("/profiles?order=created_at.desc&limit=100&select=*", s.access) }
-            companies = withContext(Dispatchers.IO) { AdminApi.listSafe("/companies?order=created_at.desc&limit=100&select=*", s.access) }
+            users = withContext(Dispatchers.IO) { withAuth(s, onSession) { AdminApi.listSafe("/profiles?order=created_at.desc&limit=100&select=*", it) } }
+            companies = withContext(Dispatchers.IO) { withAuth(s, onSession) { AdminApi.listSafe("/companies?order=created_at.desc&limit=100&select=*", it) } }
         } catch (e: Exception) { error = (e.message ?: "تعذر التحميل").take(200) }
     }
     fun flag(o: JSONObject): Boolean? = when {
@@ -373,7 +391,7 @@ private fun Verification(s: Session) {
             }
         }
     }
-    detail?.let { r -> DetailDialog(s, r, if (r.has("full_name")) userActs(s, r, true) else companyActs(r, s), { detail = null }) { detail = null; reload++ } }
+    detail?.let { r -> DetailDialog(s, r, if (r.has("full_name")) userActs(s, r, true) else companyActs(r, s), onSession = onSession, onClose = { detail = null }) { detail = null; reload++ } }
 }
 
 @Composable

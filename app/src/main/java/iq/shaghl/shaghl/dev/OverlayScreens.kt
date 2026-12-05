@@ -314,7 +314,7 @@ fun SettingsOverlayScreen(
         }
         Spacer(Modifier.height(24.dp))
         Text(
-            strings.aboutVersion + " · 4av",
+            strings.aboutVersion + " · 4aw",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),

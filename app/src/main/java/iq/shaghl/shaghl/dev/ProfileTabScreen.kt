@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Construction
 import androidx.compose.material.icons.filled.Delete
@@ -59,7 +60,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import coil.compose.AsyncImage
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -122,6 +128,17 @@ private object Ps {
     const val workErrTitle = "اكتب المسمى الوظيفي"
     const val workErrFrom = "سنة البداية غير صحيحة"
     const val workErrTo = "سنة النهاية يجب أن تكون بعد سنة البداية"
+    const val workEdit = "تعديل العمل"
+    const val workDeleteConfirm = "حذف هذا العمل؟"
+    const val deleteLabel = "حذف"
+    const val incomingReqs = "طلبات واردة"
+    const val outgoingReqs = "طلبات مرسلة"
+    const val accept = "قبول"
+    const val decline = "رفض"
+    const val cancelReq = "إلغاء"
+    const val remove = "إزالة"
+    const val noColleagues = "لا يوجد زملاء بعد"
+    const val avatarFailed = "تعذر تجهيز الصورة"
 }
 
 private val ProfileBrand = Color(0xFF0880BF)
@@ -159,11 +176,38 @@ fun ProfileTabScreen(
     var workEntries by remember(visitKey) { mutableStateOf<List<WorkEntry>>(emptyList()) }
     var colleagues by remember(visitKey) { mutableStateOf<List<Colleague>>(emptyList()) }
     var showAddWork by remember { mutableStateOf(false) }
+    var editingWork by remember { mutableStateOf<WorkEntry?>(null) }
+    var deletingWork by remember { mutableStateOf<WorkEntry?>(null) }
+    var showColleagues by remember { mutableStateOf(false) }
     var editingField by remember { mutableStateOf<String?>(null) } // "name" | "bio" | "profession" | "city"
 
     fun soon() {
         haptics.lightTap()
         Toast.makeText(context, Ps.soon, Toast.LENGTH_SHORT).show()
+    }
+
+    // 4aw: avatar pick -> compress -> avatars bucket <uid>/ -> profiles.avatar_url.
+    val avatarPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) scope.launch {
+            val out = java.io.File(context.cacheDir, "avatar_${System.currentTimeMillis()}.jpg")
+            val ok = withContext(Dispatchers.IO) { ChatMediaUtil.compressImage(context, uri, out) }
+            if (!ok) {
+                Toast.makeText(context, Ps.avatarFailed, Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            val bytes = out.readBytes()
+            val t = token()
+            val result = if (t == null) null else withContext(Dispatchers.IO) {
+                runCatching {
+                    val url = ContentApi.uploadAvatar(t, userId, bytes, "image/jpeg")
+                    ContentApi.updateMyProfile(t, userId, org.json.JSONObject().put("avatar_url", url))
+                    url
+                }
+            }
+            out.delete()
+            result?.onSuccess { url -> profile = profile?.copy(avatarUrl = url) }
+                ?.onFailure { Toast.makeText(context, describeError(it as? Exception ?: Exception()), Toast.LENGTH_LONG).show() }
+        }
     }
 
     LaunchedEffect(visitKey) {
@@ -265,17 +309,18 @@ fun ProfileTabScreen(
         )
     }
 
-    if (showAddWork) {
-        var wTitle by remember { mutableStateOf("") }
-        var wCompany by remember { mutableStateOf("") }
-        var wCity by remember { mutableStateOf("") }
-        var wFrom by remember { mutableStateOf("") }
-        var wTo by remember { mutableStateOf("") }
-        var wCurrent by remember { mutableStateOf(true) }
+    if (showAddWork || editingWork != null) {
+        val ew = editingWork
+        var wTitle by remember(ew?.id) { mutableStateOf(ew?.title ?: "") }
+        var wCompany by remember(ew?.id) { mutableStateOf(ew?.company ?: "") }
+        var wCity by remember(ew?.id) { mutableStateOf(ew?.city ?: "") }
+        var wFrom by remember(ew?.id) { mutableStateOf(ew?.fromYear?.takeIf { it > 0 }?.toString() ?: "") }
+        var wTo by remember(ew?.id) { mutableStateOf(ew?.toYear?.toString() ?: "") }
+        var wCurrent by remember(ew?.id) { mutableStateOf(ew?.isCurrent ?: true) }
         var wError by remember { mutableStateOf<String?>(null) }
         AlertDialog(
-            onDismissRequest = { showAddWork = false },
-            title = { Text(Ps.addWork, style = MaterialTheme.typography.titleMedium) },
+            onDismissRequest = { showAddWork = false; editingWork = null },
+            title = { Text(if (ew == null) Ps.addWork else Ps.workEdit, style = MaterialTheme.typography.titleMedium) },
             text = {
                 Column {
                     OutlinedTextField(value = wTitle, onValueChange = { wTitle = it }, label = { Text(Ps.workTitle) }, singleLine = true)
@@ -307,24 +352,50 @@ fun ProfileTabScreen(
                         !wCurrent && (to == null || to < from) -> wError = Ps.workErrTo
                         else -> {
                             showAddWork = false
+                            editingWork = null
                             scope.launch {
                                 val t = token() ?: return@launch
-                                withContext(Dispatchers.IO) {
+                                val result = withContext(Dispatchers.IO) {
                                     runCatching {
-                                        ContentApi.addWorkExperience(t, userId, wTitle.trim(), wCompany.trim().ifBlank { null }, wCity.trim().ifBlank { null }, from, to, wCurrent)
-                                    }.onSuccess {
-                                        runCatching { ContentApi.myWorkExperience(t, userId) }.onSuccess { workEntries = it }
-                                    }.onFailure {
-                                        Toast.makeText(context, describeError(it as? Exception ?: Exception()), Toast.LENGTH_LONG).show()
-                                    }
+                                        if (ew != null) ContentApi.updateWorkExperience(t, ew.id, wTitle.trim(), wCompany.trim().ifBlank { null }, wCity.trim().ifBlank { null }, from, to, wCurrent)
+                                        else ContentApi.addWorkExperience(t, userId, wTitle.trim(), wCompany.trim().ifBlank { null }, wCity.trim().ifBlank { null }, from, to, wCurrent)
+                                    }.mapCatching { ContentApi.myWorkExperience(t, userId) }
                                 }
+                                result.onSuccess { workEntries = it }
+                                    .onFailure { Toast.makeText(context, describeError(it as? Exception ?: Exception()), Toast.LENGTH_LONG).show() }
                             }
                         }
                     }
                 }) { Text(Ps.save, style = MaterialTheme.typography.bodyMedium) }
             },
             dismissButton = {
-                TextButton(onClick = { showAddWork = false }) { Text(strings.cancelLabel, style = MaterialTheme.typography.bodyMedium) }
+                TextButton(onClick = { showAddWork = false; editingWork = null }) { Text(strings.cancelLabel, style = MaterialTheme.typography.bodyMedium) }
+            },
+        )
+    }
+
+    // 4aw: delete-work confirmation.
+    deletingWork?.let { w ->
+        AlertDialog(
+            onDismissRequest = { deletingWork = null },
+            title = { Text(Ps.workDeleteConfirm, style = MaterialTheme.typography.titleMedium) },
+            text = { Text(w.title) },
+            confirmButton = {
+                TextButton(onClick = {
+                    deletingWork = null
+                    scope.launch {
+                        val t = token() ?: return@launch
+                        val result = withContext(Dispatchers.IO) {
+                            runCatching { ContentApi.deleteWorkExperience(t, w.id) }
+                                .mapCatching { ContentApi.myWorkExperience(t, userId) }
+                        }
+                        result.onSuccess { workEntries = it }
+                            .onFailure { Toast.makeText(context, describeError(it as? Exception ?: Exception()), Toast.LENGTH_LONG).show() }
+                    }
+                }) { Text(Ps.deleteLabel, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingWork = null }) { Text(strings.cancelLabel, style = MaterialTheme.typography.bodyMedium) }
             },
         )
     }
@@ -359,6 +430,19 @@ fun ProfileTabScreen(
         ) { isLoading ->
             if (isLoading) {
                 Box { ShimmerProfileCover(runKey = visitKey) }
+            } else if (showColleagues) {
+                ColleaguesScreen(
+                    token = token,
+                    onBack = { showColleagues = false },
+                    onChanged = {
+                        scope.launch {
+                            val t = token() ?: return@launch
+                            withContext(Dispatchers.IO) {
+                                runCatching { ContentApi.myColleagues(t) }.onSuccess { colleagues = it }
+                            }
+                        }
+                    },
+                )
             } else {
         Column(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
@@ -371,8 +455,14 @@ fun ProfileTabScreen(
             ) {
                 Box {
                     Box(Modifier.size(92.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
-                        Box(Modifier.size(84.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
-                            Text((p?.fullName?.firstOrNull() ?: '؟').toString(), fontSize = 34.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                        Box(
+                            Modifier.size(84.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.25f))
+                                .clickable { avatarPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            val av = p?.avatarUrl
+                            if (av != null) AsyncImage(model = av, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                            else Text((p?.fullName?.firstOrNull() ?: '؟').toString(), fontSize = 34.sp, color = Color.White, fontWeight = FontWeight.Bold)
                         }
                     }
                     Icon(Icons.Filled.CheckCircle, null, tint = Color(0xFF4ADE80), modifier = Modifier.align(Alignment.BottomEnd).offset(x = 2.dp, y = 2.dp).size(26.dp).background(Color.White, CircleShape))
@@ -456,6 +546,9 @@ fun ProfileTabScreen(
                         if (place.isNotBlank()) Text(place, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text("${w.fromYear} - ${if (w.isCurrent) Ps.workNow else (w.toYear?.toString() ?: "")}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    Icon(Icons.Filled.Edit, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp).clickable { editingWork = w })
+                    Spacer(Modifier.width(10.dp))
+                    Icon(Icons.Filled.Delete, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp).clickable { deletingWork = w })
                 }
                 Box(Modifier.padding(horizontal = 14.dp).height(1.dp).fillMaxWidth().background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)))
             }
@@ -474,7 +567,7 @@ fun ProfileTabScreen(
         ProfileSectionTitle(Ps.colleagues)
         ProfileCard {
             Row(
-                Modifier.fillMaxWidth().clickable { soon() }.padding(14.dp),
+                Modifier.fillMaxWidth().clickable { showColleagues = true }.padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (colleagues.isEmpty()) {
@@ -595,6 +688,116 @@ private fun ProfileRow(
         Spacer(Modifier.weight(1f))
         if (!value.isNullOrBlank()) Text(value, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (!danger) Icon(Icons.Filled.KeyboardArrowLeft, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+    }
+    if (!last) ProfileRowDivider()
+}
+
+/** 4aw: زملائي management — incoming requests (accept/decline), outgoing (cancel), colleagues (remove). */
+@Composable
+private fun ColleaguesScreen(
+    token: suspend () -> String?,
+    onBack: () -> Unit,
+    onChanged: () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var reload by remember { mutableStateOf(0) }
+    var pending by remember { mutableStateOf<List<Colleague>?>(null) }
+    var accepted by remember { mutableStateOf<List<Colleague>?>(null) }
+    var busyId by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(reload) {
+        val t = token() ?: return@LaunchedEffect
+        withContext(Dispatchers.IO) {
+            runCatching { ContentApi.myColleagues(t, "pending") }.onSuccess { pending = it }
+            runCatching { ContentApi.myColleagues(t, "accepted") }.onSuccess { accepted = it }
+        }
+    }
+
+    fun act(c: Colleague, block: suspend (String) -> Unit) {
+        scope.launch {
+            busyId = c.connectionId
+            val t = token()
+            val result = if (t == null) null else withContext(Dispatchers.IO) { runCatching { block(t) } }
+            busyId = null
+            result?.onSuccess { reload++; onChanged() }
+                ?.onFailure { Toast.makeText(context, describeError(it as? Exception ?: Exception()), Toast.LENGTH_LONG).show() }
+        }
+    }
+
+    Column(Modifier.fillMaxSize().background(Color(0xFFF2F2F7))) {
+        Row(
+            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(start = 4.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            androidx.compose.material3.IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, modifier = Modifier.size(28.dp))
+            }
+            Spacer(Modifier.width(10.dp))
+            Text(Ps.colleagues, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        }
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            val pend = pending
+            val acc = accepted
+            if (pend == null || acc == null) {
+                Text("...", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(20.dp))
+            } else {
+                val incoming = pend.filter { it.direction == "incoming" }
+                val outgoing = pend.filter { it.direction == "outgoing" }
+                if (incoming.isNotEmpty()) {
+                    ProfileSectionTitle(Ps.incomingReqs)
+                    ProfileCard {
+                        incoming.forEachIndexed { i, c ->
+                            ColleagueRow(c, busyId == c.connectionId, last = i == incoming.size - 1) {
+                                Row {
+                                    TextButton(onClick = { act(c) { t -> ContentApi.respondConnection(t, c.connectionId, true) } }) { Text(Ps.accept, color = ProfileBrand) }
+                                    TextButton(onClick = { act(c) { t -> ContentApi.respondConnection(t, c.connectionId, false) } }) { Text(Ps.decline, color = MaterialTheme.colorScheme.error) }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (outgoing.isNotEmpty()) {
+                    ProfileSectionTitle(Ps.outgoingReqs)
+                    ProfileCard {
+                        outgoing.forEachIndexed { i, c ->
+                            ColleagueRow(c, busyId == c.connectionId, last = i == outgoing.size - 1) {
+                                TextButton(onClick = { act(c) { t -> ContentApi.removeConnection(t, c.connectionId) } }) { Text(Ps.cancelReq, color = MaterialTheme.colorScheme.error) }
+                            }
+                        }
+                    }
+                }
+                ProfileSectionTitle(Ps.colleagues)
+                ProfileCard {
+                    if (acc.isEmpty()) {
+                        Text(Ps.noColleagues, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
+                    } else {
+                        acc.forEachIndexed { i, c ->
+                            ColleagueRow(c, busyId == c.connectionId, last = i == acc.size - 1) {
+                                TextButton(onClick = { act(c) { t -> ContentApi.removeConnection(t, c.connectionId) } }) { Text(Ps.remove, color = MaterialTheme.colorScheme.error) }
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(20.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ColleagueRow(c: Colleague, busy: Boolean, last: Boolean, actions: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(42.dp).clip(CircleShape).background(ProfileBrand.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+            if (c.avatarUrl != null) AsyncImage(model = c.avatarUrl, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            else Text((c.fullName.firstOrNull() ?: '؟').toString(), fontSize = 17.sp, color = ProfileBrand, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(c.fullName.ifBlank { "—" }, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            if (!c.profession.isNullOrBlank()) Text(c.profession, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (busy) Text("...", color = MaterialTheme.colorScheme.onSurfaceVariant) else actions()
     }
     if (!last) ProfileRowDivider()
 }

@@ -60,6 +60,7 @@ data class Colleague(
     val fullName: String,
     val avatarUrl: String? = null,
     val profession: String? = null,
+    val direction: String? = null, // pending rows: 'incoming' | 'outgoing'
 )
 
 /** 4av: one work_experience row (أعمالي). */
@@ -315,9 +316,9 @@ object ContentApi {
         write("PATCH", "/profiles?id=eq.$userId", bearer, fields)
     }
 
-    /** 4av: accepted colleagues via the list_connections RPC (زملائي). */
-    fun myColleagues(bearer: String): List<Colleague> {
-        val body = writeReturning("POST", "/rpc/list_connections", bearer, JSONObject().put("p_status", "accepted"))
+    /** 4av/4aw: colleagues via the list_connections RPC (زملائي). status: 'accepted' | 'pending'. */
+    fun myColleagues(bearer: String, status: String = "accepted"): List<Colleague> {
+        val body = writeReturning("POST", "/rpc/list_connections", bearer, JSONObject().put("p_status", status))
         val arr = JSONArray(body)
         val out = ArrayList<Colleague>(arr.length())
         for (i in 0 until arr.length()) {
@@ -328,9 +329,21 @@ object ContentApi {
                 fullName = j.optString("full_name", ""),
                 avatarUrl = j.optNullableString("avatar_url"),
                 profession = j.optNullableString("profession"),
+                direction = j.optNullableString("direction"),
             ))
         }
         return out
+    }
+
+    /** 4aw: accept/decline a pending incoming request. Decline deletes the row. */
+    fun respondConnection(bearer: String, connectionId: String, accept: Boolean) {
+        write("POST", "/rpc/respond_connection_request", bearer,
+            JSONObject().put("p_id", connectionId).put("p_accept", accept))
+    }
+
+    /** 4aw: cancel a pending request or remove a colleague (either side). */
+    fun removeConnection(bearer: String, connectionId: String) {
+        write("POST", "/rpc/remove_connection", bearer, JSONObject().put("p_id", connectionId))
     }
 
     /** 4av: own work-experience entries (أعمالي), newest first. */
@@ -350,6 +363,38 @@ object ContentApi {
             ))
         }
         return out
+    }
+
+    /** 4aw: update a work-experience entry (owner only). */
+    fun updateWorkExperience(bearer: String, id: String, title: String, company: String?, city: String?, fromYear: Int, toYear: Int?, isCurrent: Boolean) {
+        val j = JSONObject()
+            .put("title", title)
+            .put("from_year", fromYear)
+            .put("is_current", isCurrent)
+        if (!company.isNullOrBlank()) j.put("company", company) else j.put("company", JSONObject.NULL)
+        if (!city.isNullOrBlank()) j.put("city", city) else j.put("city", JSONObject.NULL)
+        if (!isCurrent && toYear != null) j.put("to_year", toYear) else j.put("to_year", JSONObject.NULL)
+        write("PATCH", "/work_experience?id=eq.$id", bearer, j)
+    }
+
+    /** 4aw: delete a work-experience entry (owner only). */
+    fun deleteWorkExperience(bearer: String, id: String) = write("DELETE", "/work_experience?id=eq.$id", bearer, null)
+
+    /** 4aw: upload the profile avatar to the avatars bucket under <uid>/ and return its
+     *  public URL (cache-busted). Caller saves it to profiles.avatar_url. */
+    fun uploadAvatar(bearer: String, userId: String, bytes: ByteArray, mime: String): String {
+        val fileName = "$userId/avatar_${System.currentTimeMillis()}.jpg"
+        val b = Request.Builder()
+            .url("${AuthApi.SUPABASE_URL}/storage/v1/object/avatars/$fileName")
+            .header("apikey", AuthApi.ANON_KEY)
+            .header("Authorization", "Bearer $bearer")
+            .header("x-upsert", "true")
+            .post(bytes.toRequestBody(mime.toMediaType()))
+        ResilientHttp.client.newCall(b.build()).execute().use { res ->
+            val text = res.body?.string().orEmpty()
+            if (!res.isSuccessful) throw HttpException(res.code, text.take(400))
+        }
+        return "${AuthApi.SUPABASE_URL}/storage/v1/object/public/avatars/$fileName"
     }
 
     /** 4av: add a work-experience entry; returns the new row id. */

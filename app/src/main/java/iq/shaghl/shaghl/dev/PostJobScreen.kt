@@ -44,7 +44,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.KeyboardType
+import iq.shaghl.core.ui.NameLengthCounter
 import iq.shaghl.core.ui.ShaghlLanguage
+import iq.shaghl.core.ui.capNameInput
 import iq.shaghl.core.ui.ShaghlPrimaryButton
 import iq.shaghl.shaghl.dev.data.Area
 import iq.shaghl.shaghl.dev.data.ContentApi
@@ -142,9 +144,10 @@ fun PostJobOverlayScreen(
                 PostJobFieldLabel(strings.postJobCompanyLabel)
                 OutlinedTextField(
                     value = company,
-                    onValueChange = { company = it },
+                    onValueChange = { company = capNameInput(it) },
                     placeholder = { Text(strings.postJobCompanyHint) },
                     singleLine = true,
+                    supportingText = { NameLengthCounter(company.length) },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
                 )

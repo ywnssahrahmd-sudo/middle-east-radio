@@ -80,7 +80,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import iq.shaghl.core.ui.NameLengthCounter
 import iq.shaghl.core.ui.SHIMMER_CONTENT_FADE_IN_MS
+import iq.shaghl.core.ui.capNameInput
 import iq.shaghl.core.ui.SHIMMER_SWEEP_MS
 import iq.shaghl.core.ui.ShaghlIcons
 import iq.shaghl.core.ui.ShaghlLanguage
@@ -348,7 +350,12 @@ fun ProfileTabScreen(
             onDismissRequest = { editingField = null },
             title = { Text(title, style = MaterialTheme.typography.titleMedium) },
             text = {
-                OutlinedTextField(value = draft, onValueChange = { draft = it }, singleLine = field != "bio")
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = if (field == "name") capNameInput(it) else it },
+                    singleLine = field != "bio",
+                    supportingText = if (field == "name") {{ NameLengthCounter(draft.length) }} else null,
+                )
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -396,7 +403,7 @@ fun ProfileTabScreen(
                 Column {
                     OutlinedTextField(value = wTitle, onValueChange = { wTitle = it }, label = { Text(Ps.workTitle) }, singleLine = true)
                     Spacer(Modifier.height(6.dp))
-                    OutlinedTextField(value = wCompany, onValueChange = { wCompany = it }, label = { Text(Ps.workCompany) }, singleLine = true)
+                    OutlinedTextField(value = wCompany, onValueChange = { wCompany = capNameInput(it) }, label = { Text(Ps.workCompany) }, singleLine = true, supportingText = { NameLengthCounter(wCompany.length) })
                     Spacer(Modifier.height(6.dp))
                     OutlinedTextField(value = wCity, onValueChange = { wCity = it }, label = { Text(Ps.city) }, singleLine = true)
                     Spacer(Modifier.height(6.dp))
@@ -720,7 +727,7 @@ fun ProfileTabScreen(
         }
 
         Text(
-            text = strings.aboutVersion + " · 4bh",
+            text = strings.aboutVersion + " · 4bi",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth().padding(16.dp),

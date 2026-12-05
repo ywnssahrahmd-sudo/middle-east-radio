@@ -404,6 +404,16 @@ class DesignScreenshotTest {
         }
     }
 
+    /** 4bi: his pick, splash #1 (white clean) + the sentence under the name. */
+    @Test
+    fun splash_4bi() {
+        captureRoboImage("app/build/outputs/roborazzi/splash_4bi.png") {
+            ShaghlTheme(ShaghlLanguage.Arabic, darkTheme = false) {
+                SplashScreen(stringsFor(ShaghlLanguage.Arabic), false)
+            }
+        }
+    }
+
     @Test
     fun apply_4at() {
         captureRoboImage("app/build/outputs/roborazzi/apply_4at.png") {

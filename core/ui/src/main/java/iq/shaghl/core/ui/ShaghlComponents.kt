@@ -77,6 +77,25 @@ fun ShaghlCard(
     }
 }
 
+
+/** 4bi: his rule - every name field in the app stops at 20 characters. */
+const val NAME_MAX_LEN = 20
+
+/** Cap a name/company input at [NAME_MAX_LEN]; used by signup, profile edit, post-job and work experience. */
+fun capNameInput(input: String): String = input.take(NAME_MAX_LEN)
+
+/** Live "n / 20" counter shown under name fields. */
+@Composable
+fun NameLengthCounter(current: Int, modifier: Modifier = Modifier) {
+    Text(
+        text = "$current / $NAME_MAX_LEN",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.End,
+        modifier = modifier.fillMaxWidth(),
+    )
+}
+
 @Composable
 fun ShaghlTextField(
     value: String,

@@ -57,7 +57,9 @@ import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import iq.shaghl.core.ui.ShaghlMotion
 import iq.shaghl.core.ui.ShaghlPrimaryButton
+import iq.shaghl.core.ui.NameLengthCounter
 import iq.shaghl.core.ui.ShaghlTextField
+import iq.shaghl.core.ui.capNameInput
 import iq.shaghl.core.ui.ShaghlTonalButton
 import iq.shaghl.shaghl.dev.DemoStrings
 import iq.shaghl.shaghl.dev.R
@@ -415,14 +417,8 @@ private fun SignupScreen(vm: AuthViewModel, strings: DemoStrings, onLogin: () ->
     var error by remember { mutableStateOf<String?>(null) }
     var googleError by remember { mutableStateOf<String?>(null) }
     AuthScaffold(strings, strings.authSignupTitle, busy) {
-        ShaghlTextField(name, { name = it.take(16) }, strings.authFullName)
-        Text(
-            strings.authNameMax,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-            textAlign = TextAlign.Start,
-        )
+        ShaghlTextField(name, { name = capNameInput(it) }, strings.authFullName)
+        NameLengthCounter(name.length, Modifier.padding(top = 4.dp))
         Spacer(Modifier.height(12.dp))
         ShaghlTextField(email, { email = it; error = null }, strings.authEmail, keyboardType = KeyboardType.Email)
         Spacer(Modifier.height(12.dp))

@@ -1,13 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
-        <activity
-            android:name="androidx.activity.ComponentActivity"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
+        <!-- Needed so Robolectric unit tests can host createAndroidComposeRule
+             (ComponentActivity is not otherwise in the merged manifest).
+             v8 fix: NO launcher intent-filter here. v6/v7 shipped one and it
+             put a second "شغل - الإدارة" icon on his phone that opened an
+             empty ComponentActivity = white screen. -->
+        <activity android:name="androidx.activity.ComponentActivity" android:exported="false" />
     </application>
 </manifest>

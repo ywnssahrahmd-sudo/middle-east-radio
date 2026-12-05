@@ -57,6 +57,7 @@ data class MyProfile(
     val governorateId: Int? = null,
     val district: String? = null,
     val skills: List<String> = emptyList(),
+    val isAdmin: Boolean = false,
 )
 
 /** 4av: one accepted colleague from list_connections. */
@@ -351,7 +352,7 @@ object ContentApi {
     /** 4av: the signed-in user's own profile for the حسابي page. city was added with the
      *  profile-page migration; if the column is missing yet (400), retry without it. */
     fun myProfile(bearer: String, userId: String): MyProfile {
-        val full = "/profiles?id=eq.$userId&select=full_name,profession,bio,city,avatar_url,account_type,is_verified,age,governorate_id,district,skills&limit=1"
+        val full = "/profiles?id=eq.$userId&select=full_name,profession,bio,city,avatar_url,account_type,is_verified,age,governorate_id,district,skills,is_admin&limit=1"
         val body = try { get(full, bearer) } catch (e: HttpException) {
             if (e.code == 400) get("/profiles?id=eq.$userId&select=full_name,profession,bio,avatar_url,account_type,is_verified&limit=1", bearer) else throw e
         }
@@ -369,6 +370,7 @@ object ContentApi {
             age = if (j.isNull("age")) null else j.optInt("age"),
             governorateId = if (j.isNull("governorate_id")) null else j.optInt("governorate_id"),
             district = j.optNullableString("district"),
+            isAdmin = j.optBoolean("is_admin", false),
             skills = j.optJSONArray("skills")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() } } ?: emptyList(),
         )
     }

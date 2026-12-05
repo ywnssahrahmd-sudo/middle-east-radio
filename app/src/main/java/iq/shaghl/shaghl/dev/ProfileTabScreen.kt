@@ -3,6 +3,7 @@ package iq.shaghl.shaghl.dev
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,6 +28,8 @@ import androidx.compose.material.icons.filled.Construction
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.Language
@@ -65,6 +68,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -602,19 +606,17 @@ fun ProfileTabScreen(
                     }
                 }
                 Spacer(Modifier.height(10.dp))
-                // 4ba (Younis): name stays centered; badge + pencil live in a fixed-width slot on one side,
-                // mirrored by an equal empty slot on the other, so toggling the badge never moves the name.
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                    Spacer(Modifier.width(52.dp))
-                    Text(p?.fullName?.ifBlank { "—" } ?: "…", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f))
-                    Row(Modifier.width(52.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Spacer(Modifier.width(6.dp))
-                        if (p?.isVerified == true) { VerifiedBadge(); Spacer(Modifier.width(6.dp)) }
-                        Icon(
-                            Icons.Filled.Edit, null, tint = Color.White.copy(alpha = 0.85f),
-                            modifier = Modifier.size(16.dp).clickable { editingField = "name" },
-                        )
-                    }
+                // 4bc (Younis): badge, Admin pill and pencil sit right next to the name; the group is centered.
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                    Text(p?.fullName?.ifBlank { "—" } ?: "…", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    if (p?.isVerified == true) { Spacer(Modifier.width(6.dp)); VerifiedBadge() }
+                    if (p?.isAdmin == true) { Spacer(Modifier.width(6.dp)); AdminPill() }
+                    if (p?.accountType == "individual" || p?.accountType == "employer") { Spacer(Modifier.width(6.dp)); TypeBadge(p?.accountType) }
+                    Spacer(Modifier.width(8.dp))
+                    Icon(
+                        Icons.Filled.Edit, null, tint = Color.White.copy(alpha = 0.85f),
+                        modifier = Modifier.size(16.dp).clickable { editingField = "name" },
+                    )
                 }
                 // 4az (Younis): under the name: profession, then bio, then governorate.
                 Text(p?.profession ?: "", fontSize = 15.sp, color = Color.White.copy(alpha = 0.92f))
@@ -715,7 +717,7 @@ fun ProfileTabScreen(
         }
 
         Text(
-            text = strings.aboutVersion + " · 4bb",
+            text = strings.aboutVersion + " · 4bc",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -732,26 +734,54 @@ fun ProfileTabScreen(
  *  Shown beside the name only when profiles.is_verified is true; the profile refetches on
  *  every tab visit (visitKey), so an admin un-verify drops it on the next view. */
 @Composable
-internal fun VerifiedBadge(modifier: Modifier = Modifier) {
-    // 4bb: version 60 badge from his screenshot: green 10-lobe scalloped seal (#1B9A49) + white check, ~18dp.
-    androidx.compose.foundation.Canvas(modifier.size(18.dp)) {
-        val cx = size.width / 2f; val cy = size.height / 2f; val r = size.minDimension / 2f
-        val path = androidx.compose.ui.graphics.Path()
-        val steps = 160
-        for (i in 0..steps) {
-            val th = (2.0 * Math.PI * i / steps)
-            val rr = r * (0.90f + 0.10f * Math.cos(10 * th).toFloat())
-            val x = cx + rr * Math.cos(th).toFloat(); val y = cy + rr * Math.sin(th).toFloat()
-            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+internal fun TypeBadge(accountType: String?) {
+    // 4bc: job seeker = gray magnifier, employer = briefcase (company/admin accounts show none).
+    // Both sit on the brand-blue header, so the employer circle is white with a brand-blue briefcase:
+    // a ProfileBrand circle is invisible on ProfileBrand (flagged to Younis).
+    val employer = accountType == "employer"
+    if (!employer && accountType != "individual") return
+    Box(Modifier.size(18.dp).clip(CircleShape).background(if (employer) Color.White else Color(0xFF6B7280)), contentAlignment = Alignment.Center) {
+        if (!employer) {
+            Icon(Icons.Filled.Search, null, tint = Color.White, modifier = Modifier.size(11.dp))
+        } else {
+            androidx.compose.foundation.Canvas(Modifier.size(11.dp)) {
+                val w = size.width
+                // handle
+                drawRoundRect(ProfileBrand, topLeft = androidx.compose.ui.geometry.Offset(w * 0.32f, w * 0.06f), size = androidx.compose.ui.geometry.Size(w * 0.36f, w * 0.26f),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.08f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.12f))
+                // body
+                drawRoundRect(ProfileBrand, topLeft = androidx.compose.ui.geometry.Offset(0f, w * 0.28f), size = androidx.compose.ui.geometry.Size(w, w * 0.66f),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.12f))
+            }
         }
-        path.close()
-        drawPath(path, Color(0xFF1B9A49))
-        val w = size.width
-        val chk = androidx.compose.ui.graphics.Path().apply {
-            moveTo(w * 0.28f, w * 0.52f); lineTo(w * 0.44f, w * 0.68f); lineTo(w * 0.73f, w * 0.34f)
-        }
-        drawPath(chk, Color.White, style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.11f, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
     }
+}
+
+@Composable
+internal fun AdminPill() {
+    // 4bc: light-blue capsule is invisible on the brand-blue header, so the capsule is white with
+    // brand-blue text + shield (flagged to Younis).
+    Row(
+        Modifier.clip(RoundedCornerShape(50)).background(Color.White).padding(horizontal = 8.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("Admin", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = ProfileBrand)
+        Spacer(Modifier.width(3.dp))
+        Icon(Icons.Filled.Security, null, tint = ProfileBrand, modifier = Modifier.size(12.dp))
+    }
+}
+
+private val VerifiedSealGreen: ImageVector by lazy {
+    ImageVector.Builder("verified_seal_green", 24.dp, 24.dp, 256f, 256f).apply {
+        addPath(addPathNodes("M225.86,102.82c-3.77-3.94-7.67-8-9.14-11.57-1.36-3.27-1.44-8.69-1.52-13.94-.15-9.76-.31-20.82-8-28.51s-18.75-7.85-28.51-8c-5.25-.08-10.67-.16-13.94-1.52-3.56-1.47-7.63-5.37-11.57-9.14C146.28,23.51,138.44,16,128,16s-18.27,7.51-25.18,14.14c-3.94,3.77-8,7.67-11.57,9.14C88,40.64,82.56,40.72,77.31,40.8c-9.76.15-20.82.31-28.51,8S41,67.55,40.8,77.31c-.08,5.25-.16,10.67-1.52,13.94-1.47,3.56-5.37,7.63-9.14,11.57C23.51,109.72,16,117.56,16,128s7.51,18.27,14.14,25.18c3.77,3.94,7.67,8,9.14,11.57,1.36,3.27,1.44,8.69,1.52,13.94.15,9.76.31,20.82,8,28.51s18.75,7.85,28.51,8c5.25.08,10.67.16,13.94,1.52,3.56,1.47,7.63,5.37,11.57,9.14C109.72,232.49,117.56,240,128,240s18.27-7.51,25.18-14.14c3.94-3.77,8-7.67,11.57-9.14,3.27-1.36,8.69-1.44,13.94-1.52,9.76-.15,20.82-.31,28.51-8s7.85-18.75,8-28.51c.08-5.25.16-10.67,1.52-13.94,1.47-3.56,5.37-7.63,9.14-11.57C232.49,146.28,240,138.44,240,128S232.49,109.73,225.86,102.82Z"), pathFillType = androidx.compose.ui.graphics.PathFillType.NonZero, fill = androidx.compose.ui.graphics.SolidColor(Color(0xFF1B9A49)))
+        addPath(addPathNodes("M173.66,98.34a8,8,0,0,1,0,11.32l-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35A8,8,0,0,1,173.66,98.34Z"), pathFillType = androidx.compose.ui.graphics.PathFillType.NonZero, fill = androidx.compose.ui.graphics.SolidColor(Color.White))
+    }.build()
+}
+
+@Composable
+internal fun VerifiedBadge(modifier: Modifier = Modifier) {
+    // 4bc: his pick from the badge sheet - the 4ax Phosphor seal shape (badge #2), filled green #1B9A49, white check, beside the name.
+    Icon(VerifiedSealGreen, null, tint = Color.Unspecified, modifier = modifier.size(18.dp))
 }
 
 @Composable

@@ -85,6 +85,9 @@ data class ShaghlTab(
     val badgeDot: Boolean = false,
     /** Per-tab glyph scale (user asked the person icon 5% larger). */
     val iconScale: Float = 1f,
+    /** 4bc: bitmap logo tab icon (المنصة). When set, replaces the vector glyph: tinted like the other icons when unselected, brand colors when selected. */
+    val iconPainter: androidx.compose.ui.graphics.painter.Painter? = null,
+    val iconPainterSelected: androidx.compose.ui.graphics.painter.Painter? = null,
 )
 
 @Composable
@@ -151,12 +154,21 @@ fun ShaghlBottomBar(
                 ) {
                     val c = if (sel) style.selected else style.unselected
                     Box {
-                        Icon(
-                            if (sel) tab.iconFilled else tab.iconOutline,
-                            contentDescription = tab.label,
-                            tint = c,
-                            modifier = Modifier.size(style.iconSize * tab.iconScale),
-                        )
+                        if (tab.iconPainter != null) {
+                            androidx.compose.foundation.Image(
+                                painter = if (sel && tab.iconPainterSelected != null) tab.iconPainterSelected else tab.iconPainter,
+                                contentDescription = tab.label,
+                                colorFilter = if (sel && tab.iconPainterSelected != null) null else androidx.compose.ui.graphics.ColorFilter.tint(c),
+                                modifier = Modifier.size(style.iconSize * tab.iconScale),
+                            )
+                        } else {
+                            Icon(
+                                if (sel) tab.iconFilled else tab.iconOutline,
+                                contentDescription = tab.label,
+                                tint = c,
+                                modifier = Modifier.size(style.iconSize * tab.iconScale),
+                            )
+                        }
                         when {
                             tab.badgeCount > 0 -> Box(
                                 modifier = Modifier

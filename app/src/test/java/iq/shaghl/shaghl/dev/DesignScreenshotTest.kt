@@ -229,7 +229,7 @@ class DesignScreenshotTest {
                 val tabs = listOf(
                     iq.shaghl.core.ui.ShaghlTab(strings.tabHome, iq.shaghl.core.ui.ShaghlIcons.House, iq.shaghl.core.ui.ShaghlIcons.HouseFill),
                     iq.shaghl.core.ui.ShaghlTab(strings.tabJobs, iq.shaghl.core.ui.ShaghlIcons.Jobs, iq.shaghl.core.ui.ShaghlIcons.JobsFill),
-                    iq.shaghl.core.ui.ShaghlTab(strings.tabPlatform, iq.shaghl.core.ui.ShaghlIcons.Platform, iq.shaghl.core.ui.ShaghlIcons.PlatformFill),
+                    iq.shaghl.core.ui.ShaghlTab(strings.tabPlatform, iq.shaghl.core.ui.ShaghlIcons.Platform, iq.shaghl.core.ui.ShaghlIcons.PlatformFill, iconScale = 1.15f, iconPainter = androidx.compose.ui.res.painterResource(R.drawable.shaghl_mark_white), iconPainterSelected = androidx.compose.ui.res.painterResource(R.drawable.shaghl_mark_color)),
                     iq.shaghl.core.ui.ShaghlTab(strings.tabMessages, iq.shaghl.core.ui.ShaghlIcons.Messages, iq.shaghl.core.ui.ShaghlIcons.MessagesFill),
                     iq.shaghl.core.ui.ShaghlTab(strings.tabProfile, iq.shaghl.core.ui.ShaghlIcons.Profile, iq.shaghl.core.ui.ShaghlIcons.ProfileFill),
                 )

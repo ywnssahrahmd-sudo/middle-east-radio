@@ -2,6 +2,7 @@ package iq.shaghl.shaghl.dev
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -203,13 +204,11 @@ fun PublicProfileScreen(
                     }
                 }
                 Spacer(Modifier.height(10.dp))
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                    Spacer(Modifier.width(32.dp))
-                    Text(profile.fullName, fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f))
-                    Row(Modifier.width(32.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Spacer(Modifier.width(6.dp))
-                        if (p?.isVerified == true) VerifiedBadge()
-                    }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                    Text(profile.fullName, fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    if (p?.isVerified == true) { Spacer(Modifier.width(6.dp)); VerifiedBadge() }
+                    if (p?.isAdmin == true) { Spacer(Modifier.width(6.dp)); AdminPill() }
+                    if (p?.accountType == "individual" || p?.accountType == "employer") { Spacer(Modifier.width(6.dp)); TypeBadge(p?.accountType) }
                 }
                 // 4az (Younis): under the name: profession, then bio, then governorate.
                 Text(p?.profession ?: profile.profession ?: "", fontSize = 15.sp, color = Color.White.copy(alpha = 0.92f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)

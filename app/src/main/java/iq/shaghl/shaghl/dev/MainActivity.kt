@@ -78,7 +78,8 @@ class MainActivity : ComponentActivity() {
             var showSplash by remember { mutableStateOf(true) }
 
             LaunchedEffect(Unit) {
-                delay(2000)
+                // 4bc (his word): the splash shows for exactly 5 seconds, fixed.
+                delay(5000)
                 showSplash = false
             }
 
@@ -94,7 +95,7 @@ class MainActivity : ComponentActivity() {
                     val needsAccountType by authVm.needsAccountType.collectAsStateWithLifecycle()
                     val needsDetails by authVm.needsDetails.collectAsStateWithLifecycle()
                     LaunchedEffect(Unit) {
-                        // Absolute cap: the splash must open even if restore hangs on the network.
+                        // Absolute cap: restore must finish inside the 5s splash even if the network hangs.
                         kotlinx.coroutines.withTimeoutOrNull(4_000) { authVm.restore() }
                         authVm.markRestored()
                     }
@@ -245,7 +246,8 @@ private fun MainShell(
     val tabs = listOf(
         ShaghlTab(strings.tabHome, ShaghlIcons.House, ShaghlIcons.HouseFill),
         ShaghlTab(strings.tabJobs, ShaghlIcons.Jobs, ShaghlIcons.JobsFill),
-        ShaghlTab(strings.tabPlatform, ShaghlIcons.Platform, ShaghlIcons.PlatformFill),
+        // 4bc: المنصة tab uses the Shaghl rings logo instead of the globe (tinted gray unselected, brand colors selected).
+        ShaghlTab(strings.tabPlatform, ShaghlIcons.Platform, ShaghlIcons.PlatformFill, iconScale = 1.15f, iconPainter = androidx.compose.ui.res.painterResource(R.drawable.shaghl_mark_white), iconPainterSelected = androidx.compose.ui.res.painterResource(R.drawable.shaghl_mark_color)),
         ShaghlTab(strings.tabMessages, ShaghlIcons.Messages, ShaghlIcons.MessagesFill, badgeCount = MessagesStore.totalUnread),
         ShaghlTab(strings.tabProfile, ShaghlIcons.Profile, ShaghlIcons.ProfileFill, badgeDot = true, iconScale = 1.05f),
     )

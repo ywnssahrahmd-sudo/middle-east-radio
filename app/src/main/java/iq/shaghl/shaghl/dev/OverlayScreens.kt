@@ -348,7 +348,7 @@ fun SettingsOverlayScreen(
             onClick = { langDialog = true })
         Spacer(Modifier.height(24.dp))
         Text(
-            strings.aboutVersion + " · 4be",
+            strings.aboutVersion + " · 4bf",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),

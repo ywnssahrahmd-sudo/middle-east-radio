@@ -1311,20 +1311,7 @@ internal fun PlatformDetails(
         // expands the card temporarily (full text + full grid, internally scrollable)
         // and "عرض أقل" collapses it back. The action row is always visible.
         Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-        // Tight header (jobs-style): back arrow + title, no empty gap above.
-        // 4j: solid background so scrolled content can never show through it (Younis's video).
-        Row(
-            modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(start = 4.dp, end = 16.dp, top = 2.dp, bottom = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.absoluteOffset(x = 5.75.dp)) {
-                HeaderCircleButton(onBack) {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = PT.back, modifier = Modifier.size(28.dp))
-                }
-            }
-            Spacer(Modifier.width(14.dp))
-            Text(PT.details, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        }
+        PostDetailsHeader(onBack)
         // Shared comment items for both layouts. In these lists each item adds its own
         // top gap (the long-post list uses spacedBy(0) so the two card halves touch).
         val commentItems: LazyListScope.() -> Unit = {
@@ -1957,4 +1944,23 @@ internal fun PlatformFilterRow(selected: PlatformFeedFilter, onSelect: (Platform
         }
     }
     Spacer(Modifier.height(6.dp))
+}
+
+
+/** Tight header (jobs-style) of the post details screen: back arrow + title, no empty gap above.
+ *  4j: solid background so scrolled content can never show through it (Younis's video).
+ *  4bf (Younis): back arrow inset = card margin 16dp; it used to sit past the right edge
+ *  (4dp start padding minus a 5.75dp rightward absoluteOffset = -1.75dp). */
+@Composable
+internal fun PostDetailsHeader(onBack: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        HeaderCircleButton(onBack) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = PT.back, modifier = Modifier.size(28.dp))
+        }
+        Spacer(Modifier.width(14.dp))
+        Text(PT.details, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+    }
 }

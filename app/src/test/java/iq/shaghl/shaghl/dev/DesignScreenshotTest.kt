@@ -377,6 +377,25 @@ class DesignScreenshotTest {
     }
 
     @Test
+    fun post_details_header_4bf() {
+        captureRoboImage("app/build/outputs/roborazzi/post_details_header_4bf.png") {
+            ShaghlTheme(ShaghlLanguage.Arabic, darkTheme = false) {
+                Surface {
+                    androidx.compose.foundation.layout.Column {
+                        PostDetailsHeader(onBack = {})
+                        // a card-width reference bar at 16dp margins so the arrow inset is comparable
+                        androidx.compose.foundation.layout.Box(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(48.dp)
+                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                                .background(androidx.compose.ui.graphics.Color(0xFFE9EEF3)),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     fun splash_4at() {
         captureRoboImage("app/build/outputs/roborazzi/splash_4at.png") {
             ShaghlTheme(ShaghlLanguage.Arabic, darkTheme = false) {

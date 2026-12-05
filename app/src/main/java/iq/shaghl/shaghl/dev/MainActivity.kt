@@ -309,6 +309,19 @@ private fun MainShell(
             profile = viewProfile!!,
             token = tokenProvider,
             onBack = { fadeBack.begin { viewProfile = null } },
+            viewerId = sessionUserId,
+            onMessage = { pr ->
+                uiScope.launch {
+                    MessagesStore.startConversation(pr.id, null)
+                        .onSuccess { id -> viewProfile = null; selectedTab = 3; pendingChat = id }
+                        .onFailure { e ->
+                            android.widget.Toast.makeText(
+                                ctx, MessagesStore.startError((e as? iq.shaghl.shaghl.dev.data.MessagesException)?.code ?: "unknown"),
+                                android.widget.Toast.LENGTH_LONG,
+                            ).show()
+                        }
+                }
+            },
         )
         }
         return

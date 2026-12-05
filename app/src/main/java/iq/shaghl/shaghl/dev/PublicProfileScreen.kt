@@ -62,7 +62,10 @@ fun PublicProfileScreen(
     profile: ProfileResult,
     token: suspend () -> String?,
     onBack: () -> Unit,
+    viewerId: String = "",
+    onMessage: (ProfileResult) -> Unit = {},
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var p by remember { mutableStateOf<MyProfile?>(null) }
     var works by remember { mutableStateOf<List<WorkEntry>>(emptyList()) }
     LaunchedEffect(profile.id) {
@@ -94,17 +97,38 @@ fun PublicProfileScreen(
                 }
                 Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(profile.fullName, fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text(profile.fullName, fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 24.dp))
                     if (p?.isVerified == true) {
                         Spacer(Modifier.width(6.dp))
-                        Icon(ContentIcons.SealCheck, null, tint = ProfileBrand, modifier = Modifier.size(20.dp).background(Color.White, CircleShape))
+                        VerifiedBadge()
                     }
                 }
-                Text(p?.profession ?: profile.profession ?: "", fontSize = 15.sp, color = Color.White.copy(alpha = 0.92f))
+                if (!p?.bio.isNullOrBlank()) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(p!!.bio!!, fontSize = 13.sp, color = Color.White.copy(alpha = 0.9f), maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 24.dp))
+                }
+                Text(p?.profession ?: profile.profession ?: "", fontSize = 15.sp, color = Color.White.copy(alpha = 0.92f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 Spacer(Modifier.height(2.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.LocationOn, null, tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(14.dp))
                     Text(p?.city ?: "", fontSize = 13.sp, color = Color.White.copy(alpha = 0.8f))
+                }
+            }
+            // 4ay (Younis): طلب زمالة + مراسلة under the header, above the stats.
+            if (viewerId.isNotBlank() && viewerId != profile.id) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
+                    androidx.compose.material3.OutlinedButton(
+                        onClick = {
+                            // Backend send RPC is missing (probed 2026-12-05); flagged to the Supabase agent.
+                            android.widget.Toast.makeText(context, "قريبا", android.widget.Toast.LENGTH_SHORT).show()
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) { Text(Ps.connectRequest, fontSize = 14.sp) }
+                    Spacer(Modifier.width(10.dp))
+                    androidx.compose.material3.Button(
+                        onClick = { onMessage(profile) },
+                        modifier = Modifier.weight(1f),
+                    ) { Text(Ps.messageAction, fontSize = 14.sp) }
                 }
             }
             // 4ay (Younis): same three stats as the owner's page. Colleagues count needs a

@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Construction
 import androidx.compose.material.icons.filled.DateRange
@@ -97,6 +98,8 @@ internal object Ps {
     const val ratings = "التقييمات"
     const val colleaguesPlural = "الزملاء"
     const val ratingsEmpty = "لا توجد تقييمات بعد"
+    const val connectRequest = "طلب زمالة"
+    const val messageAction = "مراسلة"
     const val statsPosts = "منشورات"
     const val statsJobs = "وظائف منشورة"
     const val completeness = "اكتمال الملف الشخصي"
@@ -555,7 +558,7 @@ fun ProfileTabScreen(
                     // beside the name), driven by profiles.is_verified so admin un-verify removes it.
                     if (p?.isVerified == true) {
                         Spacer(Modifier.width(6.dp))
-                        Icon(ContentIcons.SealCheck, null, tint = ProfileBrand, modifier = Modifier.size(20.dp).background(Color.White, CircleShape))
+                        VerifiedBadge()
                     }
                     Spacer(Modifier.width(6.dp))
                     Icon(
@@ -696,6 +699,16 @@ fun ProfileTabScreen(
         }
             }
         }
+    }
+}
+
+/** 4ay (Younis): the OLD pre-Kotlin "version 60" verified badge — green circle, white check.
+ *  Shown beside the name only when profiles.is_verified is true; the profile refetches on
+ *  every tab visit (visitKey), so an admin un-verify drops it on the next view. */
+@Composable
+internal fun VerifiedBadge(modifier: Modifier = Modifier) {
+    Box(modifier.size(20.dp).clip(CircleShape).background(Color(0xFF22C55E)), contentAlignment = Alignment.Center) {
+        Icon(Icons.Filled.Check, null, tint = Color.White, modifier = Modifier.size(13.dp))
     }
 }
 

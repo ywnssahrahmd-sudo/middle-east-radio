@@ -201,27 +201,32 @@ internal fun AdminHome(s0: Session, onSession: (Session) -> Unit = {}, onLogout:
         val onSession2: (Session) -> Unit = { s = it; onSession(it) }
         when (tab) {
             0 -> Dashboard(s, onSession2)
-            1 -> DataList(s, "reports", "/reports?order=created_at.desc&limit=100&select=*", searchColumn = null, onSession = onSession2, acts = { r -> reportActs(r) }) { r ->
-                Row3("${r.opt("target")} • ${r.opt("reason")}".take(90), "${r.opt("created_at")}".take(16).replace("T", " "), "${r.opt("status")}".takeIf { it != "null" })
-            }
-            2 -> DataList(s, "jobs", "/jobs?order=created_at.desc&limit=100&select=*,companies(name),profiles!posted_by(full_name)", searchColumn = "title", onSession = onSession2, acts = { r -> jobActs(r) }) { r ->
-                val company = r.optJSONObject("companies")?.optString("name").orEmpty()
-                val poster = r.optJSONObject("profiles")?.optString("full_name").orEmpty()
-                Row3(r.optString("title"), listOf(company, poster).filter { it.isNotBlank() }.joinToString(" • "), if (r.optBoolean("is_active", true)) "فعّالة" else "غير فعّالة")
-            }
-            3 -> DataList(s, "posts", "/posts?order=created_at.desc&limit=100&select=*,profiles!posts_author_id_fkey(full_name)", searchColumn = "body", onSession = onSession2, acts = { r -> postActs(r) }) { r ->
-                Row3(r.optString("body").take(80), r.optJSONObject("profiles")?.optString("full_name").orEmpty(), if (r.optBoolean("is_hidden", false)) "مخفي" else null)
-            }
-            4 -> DataList(s, "profiles", "/profiles?order=created_at.desc&limit=100&select=*", searchColumn = "full_name", onSession = onSession2, acts = { r -> userActs(s, r, false) }) { r ->
-                Row3(r.optString("full_name").ifBlank { "(بدون اسم)" }, listOf(r.optString("account_type"), r.optString("profession")).filter { it.isNotBlank() && it != "null" }.joinToString(" • "), listOfNotNull(if (r.optBoolean("is_suspended", false)) "محظور" else null, if (r.optBoolean("is_verified", false)) "موثّق" else null).joinToString(" ").ifBlank { null })
-            }
+            1 -> DataList(s, "reports", "/reports?order=created_at.desc&limit=100&select=*", searchColumn = null, onSession = onSession2, acts = { r -> reportActs(r) }) { r -> reportRow(r) }
+            2 -> DataList(s, "jobs", "/jobs?order=created_at.desc&limit=100&select=*,companies(name),profiles!posted_by(full_name)", searchColumn = "title", onSession = onSession2, acts = { r -> jobActs(r) }) { r -> jobRow(r) }
+            3 -> DataList(s, "posts", "/posts?order=created_at.desc&limit=100&select=*,profiles!posts_author_id_fkey(full_name)", searchColumn = "body", onSession = onSession2, acts = { r -> postActs(r) }) { r -> postRow(r) }
+            4 -> DataList(s, "profiles", "/profiles?order=created_at.desc&limit=100&select=*", searchColumn = "full_name", onSession = onSession2, acts = { r -> userActs(s, r, false) }) { r -> profileRow(r) }
             else -> Verification(s, onSession2)
         }
     }
 }
 
-private class RowInfo(val title: String, val sub: String, val badge: String?)
+internal class RowInfo(val title: String, val sub: String, val badge: String?)
 private fun Row3(t: String, s: String, b: String?) = RowInfo(t, s, b)
+
+/** v7: row mapping extracted so tests can feed rows with missing/JSONObject.NULL fields.
+ *  opt() on a NULL value returns JSONObject.NULL, whose toString is "null" - normalize to "". */
+private fun js(v: Any?): String = if (v == null || v === JSONObject.NULL) "" else v.toString()
+internal fun reportRow(r: JSONObject) =
+    Row3("${js(r.opt("target"))} • ${js(r.opt("reason"))}".take(90), js(r.opt("created_at")).take(16).replace("T", " "), js(r.opt("status")).ifBlank { null })
+internal fun jobRow(r: JSONObject): RowInfo {
+    val company = r.optJSONObject("companies")?.optString("name").orEmpty()
+    val poster = r.optJSONObject("profiles")?.optString("full_name").orEmpty()
+    return Row3(js(r.opt("title")), listOf(company, poster).filter { it.isNotBlank() && it != "null" }.joinToString(" • "), if (r.optBoolean("is_active", true)) "فعّالة" else "غير فعّالة")
+}
+internal fun postRow(r: JSONObject) =
+    Row3(js(r.opt("body")).take(80), r.optJSONObject("profiles")?.optString("full_name").orEmpty(), if (r.optBoolean("is_hidden", false)) "مخفي" else null)
+internal fun profileRow(r: JSONObject) =
+    Row3(js(r.opt("full_name")).ifBlank { "(بدون اسم)" }, listOf(js(r.opt("account_type")), js(r.opt("profession"))).filter { it.isNotBlank() }.joinToString(" • "), listOfNotNull(if (r.optBoolean("is_suspended", false)) "محظور" else null, if (r.optBoolean("is_verified", false)) "موثّق" else null).joinToString(" ").ifBlank { null })
 
 @Composable
 internal fun Dashboard(s: Session, onSession: (Session) -> Unit = {}) {
@@ -280,9 +285,15 @@ private fun DataList(s: Session, key: String, path: String, searchColumn: String
                 TextButton(onClick = { reload++ }) { Text("اعادة المحاولة") }
             }
             rows == null -> Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            rows!!.isEmpty() -> Text("لا توجد نتائج. (اذا كنت تتوقع بيانات، قد تمنعها صلاحيات RLS لهذا الحساب)", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            else -> LazyColumn(Modifier.fillMaxSize()) {
-                items(rows!!) { r ->
+            else -> {
+                // v7 crash fix (his log: NullPointerException at items(rows!!) right after an
+                // action): LazyColumn runs this content LATER, during its own layout. If the
+                // post-action reload has already reset rows to null, rows!! explodes. Capture the
+                // list in a local val - the lazy pass then reads the immutable snapshot.
+                val list = rows.orEmpty()
+                if (list.isEmpty()) Text("لا توجد نتائج. (اذا كنت تتوقع بيانات، قد تمنعها صلاحيات RLS لهذا الحساب)", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                else LazyColumn(Modifier.fillMaxSize()) {
+                items(list) { r ->
                     val info = row(r)
                     Column(Modifier.fillMaxWidth().clickable { detail = r }.padding(horizontal = 16.dp, vertical = 10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -293,6 +304,7 @@ private fun DataList(s: Session, key: String, path: String, searchColumn: String
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
                 }
+                }
             }
         }
     }
@@ -301,9 +313,9 @@ private fun DataList(s: Session, key: String, path: String, searchColumn: String
 
 internal class Act(val label: String, val confirm: String?, val confirmLabel: String = "تأكيد", val run: (String) -> Unit)
 
-private fun patchAct(label: String, table: String, r: JSONObject, body: JSONObject, confirm: String? = null, s: Session? = null) =
+internal fun patchAct(label: String, table: String, r: JSONObject, body: JSONObject, confirm: String? = null, s: Session? = null) =
     Act(label, confirm) { tok -> AdminApi.patch(table, r.optString("id"), body, tok) }
-private fun deleteAct(label: String, table: String, r: JSONObject) =
+internal fun deleteAct(label: String, table: String, r: JSONObject) =
     Act(label, "حذف نهائي لا يمكن التراجع عنه. متأكد؟") { tok -> AdminApi.delete(table, r.optString("id"), tok) }
 
 private fun now(): String = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.format(java.util.Date())
@@ -319,11 +331,11 @@ internal fun deleteUserAct(r: JSONObject) =
 internal fun userActs(s: Session, r: JSONObject, verifyOnly: Boolean): List<Act> =
     verifyActs("profiles", r, s) + if (verifyOnly) emptyList() else suspendActs("profiles", r) + deleteUserAct(r)
 private fun companyActs(r: JSONObject, s: Session): List<Act> = verifyActs("companies", r, s) + suspendActs("companies", r)
-private fun reportActs(r: JSONObject): List<Act> = listOf("in_review" to "قيد المراجعة", "resolved" to "تمت المعالجة", "dismissed" to "رفض البلاغ")
+internal fun reportActs(r: JSONObject): List<Act> = listOf("in_review" to "قيد المراجعة", "resolved" to "تمت المعالجة", "dismissed" to "رفض البلاغ")
     .filter { it.first != r.optString("status") }.map { (st, l) -> patchAct(l, "reports", r, JSONObject().put("status", st)) }
-private fun jobActs(r: JSONObject): List<Act> =
+internal fun jobActs(r: JSONObject): List<Act> =
     (if (r.optBoolean("is_active", true)) listOf(patchAct("اخفاء (تعطيل)", "jobs", r, JSONObject().put("is_active", false))) else listOf(patchAct("اظهار (تفعيل)", "jobs", r, JSONObject().put("is_active", true)))) + deleteAct("حذف", "jobs", r)
-private fun postActs(r: JSONObject): List<Act> =
+internal fun postActs(r: JSONObject): List<Act> =
     (if (r.optBoolean("is_hidden", false)) listOf(patchAct("اظهار", "posts", r, JSONObject().put("is_hidden", false))) else listOf(patchAct("اخفاء", "posts", r, JSONObject().put("is_hidden", true)))) + deleteAct("حذف", "posts", r)
 
 /** Action buttons of the detail dialog, extracted so tests can render them (dialogs don't render). */
@@ -401,11 +413,16 @@ private fun Verification(s: Session, onSession: (Session) -> Unit = {}) {
         when {
             error != null -> Text(error!!, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
             users == null || companies == null -> Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            else -> LazyColumn(Modifier.fillMaxSize()) {
-                item { Text("الحسابات (${users!!.size})", fontSize = 15.sp, color = Brand, modifier = Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp)) }
-                items(users!!) { r -> VRow(r.optString("full_name").ifBlank { "(بدون اسم)" }, r.optString("account_type"), flag(r)) { detail = r } }
-                item { Text("الشركات (${companies!!.size})", fontSize = 15.sp, color = Brand, modifier = Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp)) }
-                items(companies!!) { r -> VRow(r.optString("name"), "", flag(r)) { detail = r } }
+            else -> {
+                // v7: same lazy-list race as DataList - capture immutable snapshots.
+                val u = users.orEmpty()
+                val c = companies.orEmpty()
+                LazyColumn(Modifier.fillMaxSize()) {
+                item { Text("الحسابات (${u.size})", fontSize = 15.sp, color = Brand, modifier = Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp)) }
+                items(u) { r -> VRow(r.optString("full_name").ifBlank { "(بدون اسم)" }, r.optString("account_type"), flag(r)) { detail = r } }
+                item { Text("الشركات (${c.size})", fontSize = 15.sp, color = Brand, modifier = Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp)) }
+                items(c) { r -> VRow(r.optString("name"), "", flag(r)) { detail = r } }
+                }
             }
         }
     }

@@ -720,7 +720,7 @@ fun ProfileTabScreen(
         }
 
         Text(
-            text = strings.aboutVersion + " · 4bg",
+            text = strings.aboutVersion + " · 4bh",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -818,20 +818,24 @@ internal fun CenteredNameRow(
         val side = if (accW > 0) accW + gap else 0
         val pillSide = if (pillW > 0) pillW + gap else 0
         val reserve = maxOf(side, pillSide)
-        var nameP = measurables[0].measure(androidx.compose.ui.unit.Constraints(maxWidth = constraints.maxWidth))
+        // 4bh crash fix (his report: IllegalStateException "measure() may not be called multiple
+        // times on the same Measurable" when typing a long name): decide the cap from the name's
+        // INTRINSIC width, then measure the name exactly ONCE.
+        val natural = measurables[0].maxIntrinsicWidth(androidx.compose.ui.unit.Constraints.Infinity)
+        val centered = (accW == 0 && pillW == 0) || natural + 2 * reserve <= constraints.maxWidth
+        val nameCap = if (centered) constraints.maxWidth else (constraints.maxWidth - side - pillSide).coerceAtLeast(0)
+        val nameP = measurables[0].measure(androidx.compose.ui.unit.Constraints(maxWidth = nameCap))
         val h = maxOf(nameP.height, maxOf(acc.height, pill?.height ?: 0))
         val rtl = layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl
         val nameX: Int
         val accX: Int
-        if ((accW == 0 && pillW == 0) || nameP.width + 2 * reserve <= constraints.maxWidth) {
+        if (centered) {
             // Symmetric reservation: the name is dead center; cluster and pill never push it.
             nameX = ((constraints.maxWidth - nameP.width) / 2).coerceAtLeast(0)
             accX = if (rtl) nameX - gap - accW else nameX + nameP.width + gap
         } else {
-            // Wide cluster + long name: exact centering is geometrically impossible. Keep the full
-            // name (no ellipsis) and shift it only the minimum the cluster and pill need.
-            val nameMax1 = (constraints.maxWidth - side - pillSide).coerceAtLeast(0)
-            if (nameP.width > nameMax1) nameP = measurables[0].measure(androidx.compose.ui.unit.Constraints(maxWidth = nameMax1))
+            // Wide cluster + long name: exact centering is geometrically impossible. Keep as much
+            // of the name as fits between cluster and pill; shift it only the minimum needed.
             nameX = if (rtl) side else (constraints.maxWidth - side - nameP.width).coerceAtLeast(0)
             accX = if (rtl) nameX - gap - accW else nameX + nameP.width + gap
         }

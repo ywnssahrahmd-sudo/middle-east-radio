@@ -11,8 +11,8 @@ android {
         applicationId = "iq.shaghl.admin"
         minSdk = 26
         targetSdk = 34
-        versionCode = 6
-        versionName = "0.6.0-admin"
+        versionCode = 7
+        versionName = "0.7.0-admin"
     }
     buildFeatures { compose = true }
     compileOptions {

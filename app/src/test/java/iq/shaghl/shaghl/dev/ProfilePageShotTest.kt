@@ -88,6 +88,36 @@ class ProfilePageShotTest {
         }
     }
 
+    /** 4bh regression: a very long name with the full badge cluster used to crash with
+     *  "measure() may not be called multiple times on the same Measurable" (double measure in
+     *  CenteredNameRow). Renders the fallback path; a crash fails the test. */
+    @Test
+    fun badge_row_long_name_4bh() {
+        captureRoboImage("app/build/outputs/roborazzi/badge_row_long_name_4bh.png") {
+            ShaghlTheme(ShaghlLanguage.Arabic, darkTheme = false) {
+                Surface(color = Color(0xFF0880BF)) {
+                    androidx.compose.foundation.layout.Column(Modifier.padding(24.dp)) {
+                        // very long name + seal + magnifier + Admin pill pinned right
+                        CenteredNameRow(
+                            name = "عادل سعدون محمد عبدالله الجبوري الطائي الكركوكي",
+                            pinned = { AdminPill() },
+                        ) {
+                            VerifiedBadge()
+                            Spacer(Modifier.width(6.dp))
+                            TypeBadge("individual")
+                        }
+                        Spacer(Modifier.height(24.dp))
+                        // rapid-change simulation: several recompositions with growing names in one pass
+                        listOf("ع", "عادل", "عادل سعدون", "عادل سعدون محمد", "عادل سعدون محمد عبدالله الجبوري").forEach { n ->
+                            CenteredNameRow(name = n) { VerifiedBadge() }
+                            Spacer(Modifier.height(8.dp))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     @Test
     fun profile_page_4ax_dark() {
         ShimmerSkip.active = true

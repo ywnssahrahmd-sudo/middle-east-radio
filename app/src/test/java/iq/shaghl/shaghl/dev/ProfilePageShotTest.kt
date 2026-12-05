@@ -50,30 +50,31 @@ class ProfilePageShotTest {
         }
     }
 
-    /** 4bc: render the header name-row pieces on the blue header: verified seal + Admin pill + type badges. */
+    /** 4bd: the NAME must stay exactly centered with the badge cluster hanging off its side.
+     *  The subtitle under it is a plain centered Text - the two centers must align in the render. */
     @Test
-    fun badge_row_4bc() {
-        captureRoboImage("app/build/outputs/roborazzi/badge_row_4bc.png") {
+    fun badge_row_4bd() {
+        captureRoboImage("app/build/outputs/roborazzi/badge_row_4bd.png") {
             ShaghlTheme(ShaghlLanguage.Arabic, darkTheme = false) {
                 Surface(color = Color(0xFF0880BF)) {
                     Column(Modifier.padding(24.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("عادل سعدون", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.width(6.dp))
+                        CenteredNameRow(name = "منصة شغل الرسمي") {
                             VerifiedBadge()
                             Spacer(Modifier.width(6.dp))
                             AdminPill()
                             Spacer(Modifier.width(6.dp))
                             TypeBadge("employer")
                         }
-                        Spacer(Modifier.height(16.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("عادل سعدون", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.width(6.dp))
+                        Spacer(Modifier.height(4.dp))
+                        Text("إدارة منصة شغل", color = Color.White, fontSize = 15.sp, modifier = Modifier.align(androidx.compose.ui.Alignment.CenterHorizontally))
+                        Spacer(Modifier.height(24.dp))
+                        CenteredNameRow(name = "عادل سعدون") {
                             VerifiedBadge()
                             Spacer(Modifier.width(6.dp))
                             TypeBadge("individual")
                         }
+                        Spacer(Modifier.height(4.dp))
+                        Text("نجار", color = Color.White, fontSize = 15.sp, modifier = Modifier.align(androidx.compose.ui.Alignment.CenterHorizontally))
                     }
                 }
             }

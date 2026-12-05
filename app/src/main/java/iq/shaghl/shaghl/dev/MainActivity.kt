@@ -246,8 +246,8 @@ private fun MainShell(
     val tabs = listOf(
         ShaghlTab(strings.tabHome, ShaghlIcons.House, ShaghlIcons.HouseFill),
         ShaghlTab(strings.tabJobs, ShaghlIcons.Jobs, ShaghlIcons.JobsFill),
-        // 4bc: المنصة tab uses the Shaghl rings logo instead of the globe (tinted gray unselected, brand colors selected).
-        ShaghlTab(strings.tabPlatform, ShaghlIcons.Platform, ShaghlIcons.PlatformFill, iconScale = 1.15f, iconPainter = androidx.compose.ui.res.painterResource(R.drawable.shaghl_mark_white), iconPainterSelected = androidx.compose.ui.res.painterResource(R.drawable.shaghl_mark_color)),
+        // 4bd (his final word): المنصة tab rings logo in ONE uniform tone - same gray unselected / same light blue selected as every other tab; size and position unchanged.
+        ShaghlTab(strings.tabPlatform, ShaghlIcons.Platform, ShaghlIcons.PlatformFill, iconScale = 1.15f, iconPainter = androidx.compose.ui.res.painterResource(R.drawable.shaghl_mark_white)),
         ShaghlTab(strings.tabMessages, ShaghlIcons.Messages, ShaghlIcons.MessagesFill, badgeCount = MessagesStore.totalUnread),
         ShaghlTab(strings.tabProfile, ShaghlIcons.Profile, ShaghlIcons.ProfileFill, badgeDot = true, iconScale = 1.05f),
     )

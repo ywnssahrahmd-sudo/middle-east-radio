@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -204,9 +205,11 @@ fun PublicProfileScreen(
                     }
                 }
                 Spacer(Modifier.height(10.dp))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                    Text(profile.fullName, fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                    if (p?.isVerified == true) { Spacer(Modifier.width(6.dp)); VerifiedBadge() }
+                CenteredNameRow(
+                    name = profile.fullName,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                ) {
+                    if (p?.isVerified == true) { VerifiedBadge() }
                     if (p?.isAdmin == true) { Spacer(Modifier.width(6.dp)); AdminPill() }
                     if (p?.accountType == "individual" || p?.accountType == "employer") { Spacer(Modifier.width(6.dp)); TypeBadge(p?.accountType) }
                 }

@@ -32,41 +32,39 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * 4bc splash (his pick #3 from the new-logo sheet): white background, centered brand-blue app-icon
- * tile (rounded square) with the white rings logo, "منصة شغل" in brand blue below, thin blue loading bar.
- * Timing (his word): exactly 5 seconds, fixed.
+ * 4bd splash (his final pick: #1 on the 8-option sheet - "توهج داكن"): dark navy with a soft blue
+ *  glow, white rings logo, "منصة شغل" under it, tagline "شغلك يبدأ من هنا".
+ *  Timing (his word): exactly 5 seconds, fixed.
  */
 @Composable
 fun SplashScreen(strings: DemoStrings, darkMode: Boolean) {
     Box(
-        Modifier.fillMaxSize().background(Color.White),
+        Modifier.fillMaxSize().background(
+            Brush.verticalGradient(listOf(Color(0xFF0E2A47), Color(0xFF081627))),
+        ),
     ) {
+        // soft blue glow behind the logo
+        Box(
+            Modifier.align(Alignment.Center).offset(y = (-40).dp).size(260.dp).clip(CircleShape)
+                .background(Color(0xFF1B4E7E).copy(alpha = 0.35f)),
+        )
         Column(
-            Modifier.align(Alignment.Center),
+            Modifier.align(Alignment.Center).offset(y = (-40).dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(
-                Modifier.size(120.dp).clip(RoundedCornerShape(28.dp)).background(Color(0xFF0880BF)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Image(
-                    painter = painterResource(R.drawable.shaghl_mark_white),
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxWidth(0.72f),
-                )
-            }
-            Spacer(Modifier.height(22.dp))
-            Text("منصة شغل", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0880BF))
+            Image(
+                painter = painterResource(R.drawable.shaghl_mark_white),
+                contentDescription = null,
+                modifier = Modifier.width(132.dp),
+            )
+            Spacer(Modifier.height(26.dp))
+            Text("منصة شغل", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White)
         }
-        // thin loading bar: looping brand-blue fill
-        val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "splash-bar")
-        val p by t.animateFloat(
-            0.1f, 1f,
-            androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1400, easing = androidx.compose.animation.core.LinearEasing)),
-            label = "p",
+        Text(
+            "شغلك يبدأ من هنا",
+            fontSize = 13.sp,
+            color = Color(0xFF9FC3E0).copy(alpha = 0.8f),
+            modifier = Modifier.align(Alignment.Center).offset(y = 120.dp),
         )
-        Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 60.dp).width(120.dp).height(4.dp).clip(CircleShape).background(Color(0xFF0880BF).copy(alpha = 0.20f))) {
-            Box(Modifier.fillMaxWidth(p).height(4.dp).clip(CircleShape).background(Color(0xFF0880BF)))
-        }
     }
 }

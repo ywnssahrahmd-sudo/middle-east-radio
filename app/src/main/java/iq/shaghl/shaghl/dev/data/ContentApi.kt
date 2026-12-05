@@ -353,8 +353,11 @@ object ContentApi {
      *  profile-page migration; if the column is missing yet (400), retry without it. */
     fun myProfile(bearer: String, userId: String): MyProfile {
         val full = "/profiles?id=eq.$userId&select=full_name,profession,bio,city,avatar_url,account_type,is_verified,age,governorate_id,district,skills,is_admin&limit=1"
+        // 4bd: profiles.is_admin does not exist yet on the backend (PostgREST 42703 -> HTTP 400).
+        // Fall back WITHOUT ONLY is_admin so skills/age/governorate/district still load; the Admin
+        // pill appears by itself once the Supabase agent adds the column.
         val body = try { get(full, bearer) } catch (e: HttpException) {
-            if (e.code == 400) get("/profiles?id=eq.$userId&select=full_name,profession,bio,avatar_url,account_type,is_verified&limit=1", bearer) else throw e
+            if (e.code == 400) get("/profiles?id=eq.$userId&select=full_name,profession,bio,city,avatar_url,account_type,is_verified,age,governorate_id,district,skills&limit=1", bearer) else throw e
         }
         val arr = JSONArray(body)
         if (arr.length() == 0) return MyProfile("")

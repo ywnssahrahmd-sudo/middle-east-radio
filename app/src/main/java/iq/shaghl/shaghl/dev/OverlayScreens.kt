@@ -348,10 +348,18 @@ fun SettingsOverlayScreen(
             onClick = { langDialog = true })
         Spacer(Modifier.height(24.dp))
         Text(
-            strings.aboutVersion + " · 4bj",
+            strings.aboutVersion + " · 4bk",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            textAlign = TextAlign.Center,
+        )
+        // 4bk: GeoNames CC-BY 4.0 attribution for the areas dataset.
+        Text(
+            Fs.geoAttribution,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
             textAlign = TextAlign.Center,
         )
             }

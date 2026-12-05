@@ -184,10 +184,10 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Stage-2 save: age + governorate + district (profiles.district added for 4ay).
      *  Success closes the details gate; the account-type stage (gate 3) follows. */
-    suspend fun saveRegistrationDetails(ageYears: Int, governorateId: Int): Result<Unit> = try {
+    suspend fun saveRegistrationDetails(ageYears: Int, governorateId: Int, countryCode: String, areaId: Int): Result<Unit> = try {
         val s = _session.value ?: return Result.failure(AuthException("no_session", "no session"))
         val token = validAccessToken() ?: return Result.failure(AuthException("no_token", "no token"))
-        run { AuthApi.updateRegistrationDetails(token, s.userId, ageYears, governorateId) }
+        run { AuthApi.updateRegistrationDetails(token, s.userId, ageYears, governorateId, countryCode, areaId) }
         store.pendingDetails = false
         _needsDetails.value = false
         // 4ay (Younis): stage 3 (account type) ALWAYS follows stage 2, even when the

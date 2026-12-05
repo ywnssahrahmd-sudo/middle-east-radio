@@ -218,6 +218,45 @@ fun ProfileTabScreen(
     var editingWork by remember { mutableStateOf<WorkEntry?>(null) }
     var deletingWork by remember { mutableStateOf<WorkEntry?>(null) }
     var showColleagues by remember { mutableStateOf(false) }
+    // 4bk: followers/following on the live follows RPCs.
+    var showFollowers by remember { mutableStateOf(false) }
+    var showFollowing by remember { mutableStateOf(false) }
+    var followCounts by remember(visitKey) { mutableStateOf<Pair<Int, Int>?>(null) }
+    var followersList by remember { mutableStateOf<List<FollowUser>?>(null) }
+    var followingList by remember { mutableStateOf<List<FollowUser>?>(null) }
+
+    LaunchedEffect(visitKey, userId) {
+        if (userId.isBlank()) return@LaunchedEffect
+        val t = runCatching { token() }.getOrNull() ?: return@LaunchedEffect
+        runCatching { followCounts = withContext(Dispatchers.IO) { ContentApi.followCounts(t, userId) } }
+    }
+
+    fun loadFollowList(followers: Boolean) {
+        if (userId.isBlank()) return
+        scope.launch {
+            val t = runCatching { token() }.getOrNull() ?: return@launch
+            runCatching {
+                val rows = withContext(Dispatchers.IO) { ContentApi.listFollows(t, userId, followers) }.second
+                val mapped = rows.map {
+                    FollowUser(it.getString("user_id"), it.optString("full_name"), if (it.isNull("profession")) null else it.optString("profession"),
+                        it.optBoolean("i_follow"), if (it.isNull("avatar_url")) null else it.optString("avatar_url"), it.optBoolean("is_verified"), if (it.isNull("country_code")) null else it.optString("country_code"))
+                }
+                if (followers) followersList = mapped else followingList = mapped
+            }
+        }
+    }
+
+    fun toggleFollowIn(list: List<FollowUser>?, followers: Boolean, id: String) {
+        val u = list?.firstOrNull { it.id == id } ?: return
+        scope.launch {
+            val t = runCatching { token() }.getOrNull() ?: return@launch
+            runCatching {
+                withContext(Dispatchers.IO) { if (u.isFollowing) ContentApi.unfollowUser(t, id) else ContentApi.followUser(t, id) }
+                val updated = list.map { if (it.id == id) it.copy().also { c -> c.isFollowing = !u.isFollowing } else it }
+                if (followers) followersList = updated else followingList = updated
+            }
+        }
+    }
     var showWorks by remember(visitKey) { mutableStateOf(false) }
     var showRatings by remember(visitKey) { mutableStateOf(false) }
     var showJobs by remember(visitKey) { mutableStateOf(false) }
@@ -503,9 +542,9 @@ fun ProfileTabScreen(
     ) {
         // 4az (Younis): sub-screens (works, ratings, colleagues) fade in and out like the rest
         // of the app; system back closes the open sub-screen with the same fade.
-        val subKey = if (loading) -1 else if (showWorks) 1 else if (showRatings) 2 else if (showJobs) 4 else if (showSkills) 5 else if (showColleagues) 3 else 0
+        val subKey = if (loading) -1 else if (showWorks) 1 else if (showRatings) 2 else if (showJobs) 4 else if (showSkills) 5 else if (showColleagues) 3 else if (showFollowers) 6 else if (showFollowing) 7 else 0
         androidx.activity.compose.BackHandler(enabled = subKey > 0) {
-            showWorks = false; showRatings = false; showJobs = false; showSkills = false; showColleagues = false
+            showWorks = false; showRatings = false; showJobs = false; showSkills = false; showColleagues = false; showFollowers = false; showFollowing = false
         }
         Crossfade(
             targetState = subKey,
@@ -574,6 +613,12 @@ fun ProfileTabScreen(
                 )
             } else if (key == 4) {
                 UserJobsScreen(userJobs.orEmpty(), userJobs == null, strings, language, onBack = { showJobs = false }, onOpenJob = onOpenJob)
+            } else if (key == 6) {
+                if (followersList == null) loadFollowList(true)
+                FollowListScreen(Fs.followers, followersList.orEmpty(), { id -> toggleFollowIn(followersList, true, id) }, { showFollowers = false })
+            } else if (key == 7) {
+                if (followingList == null) loadFollowList(false)
+                FollowListScreen(Fs.following, followingList.orEmpty(), { id -> toggleFollowIn(followingList, false, id) }, { showFollowing = false })
             } else if (key == 3) {
                 ColleaguesScreen(
                     token = token,
@@ -665,6 +710,15 @@ fun ProfileTabScreen(
         }
         Spacer(Modifier.height(58.dp))
 
+        // 4bk shell: followers/following counts (mock), tappable to the lists.
+        FollowStatsRow(
+            followersCount = followCounts?.first ?: 0,
+            followingCount = followCounts?.second ?: 0,
+            onOpenFollowers = { showFollowers = true },
+            onOpenFollowing = { showFollowing = true },
+        )
+        Spacer(Modifier.height(12.dp))
+
         // Completeness card.
         ProfileCard {
             Column(Modifier.padding(14.dp)) {
@@ -727,7 +781,7 @@ fun ProfileTabScreen(
         }
 
         Text(
-            text = strings.aboutVersion + " · 4bj",
+            text = strings.aboutVersion + " · 4bk",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth().padding(16.dp),

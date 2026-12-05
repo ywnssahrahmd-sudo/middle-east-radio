@@ -82,6 +82,50 @@ fun PublicProfileScreen(
     var colleaguesCount by remember { mutableStateOf<Long?>(null) }
     var colleagues by remember { mutableStateOf<List<iq.shaghl.shaghl.dev.data.Colleague>>(emptyList()) }
     var showColleagues by remember { mutableStateOf(false) }
+    // 4bk: followers/following on the live follows RPCs.
+    var showFollowers by remember { mutableStateOf(false) }
+    var showFollowing by remember { mutableStateOf(false) }
+    var isFollowing by remember { mutableStateOf(false) }
+    var followCounts by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var followersList by remember { mutableStateOf<List<FollowUser>?>(null) }
+    var followingList by remember { mutableStateOf<List<FollowUser>?>(null) }
+    val followScope = androidx.compose.runtime.rememberCoroutineScope()
+
+    LaunchedEffect(profile.id) {
+        val t = runCatching { token() }.getOrNull() ?: return@LaunchedEffect
+        runCatching {
+            withContext(Dispatchers.IO) {
+                isFollowing = ContentApi.followStatus(t, profile.id).first
+                followCounts = ContentApi.followCounts(t, profile.id)
+            }
+        }
+    }
+
+    fun loadFollowList(followers: Boolean) {
+        followScope.launch {
+            val t = runCatching { token() }.getOrNull() ?: return@launch
+            runCatching {
+                val rows = withContext(Dispatchers.IO) { ContentApi.listFollows(t, profile.id, followers) }.second
+                val mapped = rows.map {
+                    FollowUser(it.getString("user_id"), it.optString("full_name"), if (it.isNull("profession")) null else it.optString("profession"),
+                        it.optBoolean("i_follow"), if (it.isNull("avatar_url")) null else it.optString("avatar_url"), it.optBoolean("is_verified"), if (it.isNull("country_code")) null else it.optString("country_code"))
+                }
+                if (followers) followersList = mapped else followingList = mapped
+            }
+        }
+    }
+
+    fun toggleFollow(target: String, currently: Boolean, onDone: () -> Unit = {}) {
+        followScope.launch {
+            val t = runCatching { token() }.getOrNull() ?: return@launch
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    if (currently) ContentApi.unfollowUser(t, target) else ContentApi.followUser(t, target)
+                }
+                onDone()
+            }
+        }
+    }
     // 4az: ratings (backend RPCs). Rating is allowed only between accepted colleagues.
     var ratingAvg by remember { mutableStateOf(0.0) }
     var ratingCount by remember { mutableStateOf(0) }
@@ -160,6 +204,32 @@ fun PublicProfileScreen(
                     }
                 }
             }
+        }
+        return
+    }
+    if (showFollowers) {
+        androidx.activity.compose.BackHandler { subFade.begin { showFollowers = false } }
+        if (followersList == null) loadFollowList(true)
+        Box(Modifier.fillMaxSize().then(smoothEnterModifier()).then(slideFadeOutModifier(subFade.closing))) {
+            FollowListScreen(Fs.followers, followersList.orEmpty(), { id ->
+                val u = followersList?.firstOrNull { it.id == id } ?: return@FollowListScreen
+                toggleFollow(id, u.isFollowing) {
+                    followersList = followersList?.map { if (it.id == id) it.copy().also { c -> c.isFollowing = !u.isFollowing } else it }
+                }
+            }, { subFade.begin { showFollowers = false } })
+        }
+        return
+    }
+    if (showFollowing) {
+        androidx.activity.compose.BackHandler { subFade.begin { showFollowing = false } }
+        if (followingList == null) loadFollowList(false)
+        Box(Modifier.fillMaxSize().then(smoothEnterModifier()).then(slideFadeOutModifier(subFade.closing))) {
+            FollowListScreen(Fs.following, followingList.orEmpty(), { id ->
+                val u = followingList?.firstOrNull { it.id == id } ?: return@FollowListScreen
+                toggleFollow(id, u.isFollowing) {
+                    followingList = followingList?.map { if (it.id == id) it.copy().also { c -> c.isFollowing = !u.isFollowing } else it }
+                }
+            }, { subFade.begin { showFollowing = false } })
         }
         return
     }
@@ -265,6 +335,17 @@ fun PublicProfileScreen(
                     ) { Text(Ps.messageAction, fontSize = 14.sp) }
                 }
             }
+            // 4bk shell: follow toggle (mock) under connect/message.
+            if (viewerId.isNotBlank() && viewerId != profile.id) {
+                FollowButton(isFollowing, {
+                    val was = isFollowing
+                    toggleFollow(profile.id, was) {
+                        isFollowing = !was
+                        followCounts = followCounts?.let { (f, g) -> (f + if (was) -1 else 1) to g }
+                    }
+                }, Modifier.fillMaxWidth().padding(horizontal = 14.dp))
+                Spacer(Modifier.height(10.dp))
+            }
             if (RATINGS_UI_ENABLED && viewerId.isNotBlank() && viewerId != profile.id) {
                 androidx.compose.material3.OutlinedButton(
                     onClick = { rateError = null; showRateDialog = true },
@@ -327,6 +408,14 @@ fun PublicProfileScreen(
                     }
                 }
             }
+            Spacer(Modifier.height(10.dp))
+            // 4bk shell: followers/following counts (mock), tappable to the lists.
+            FollowStatsRow(
+                followersCount = followCounts?.first ?: 0,
+                followingCount = followCounts?.second ?: 0,
+                onOpenFollowers = { showFollowers = true },
+                onOpenFollowing = { showFollowing = true },
+            )
             Spacer(Modifier.height(14.dp))
             // Registration info, public read-only (values only; the lock lives on the owner's page).
             ProfileSectionTitle(Ps.about)

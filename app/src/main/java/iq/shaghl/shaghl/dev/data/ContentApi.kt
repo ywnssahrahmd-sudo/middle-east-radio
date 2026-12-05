@@ -58,6 +58,7 @@ data class MyProfile(
     val district: String? = null,
     val skills: List<String> = emptyList(),
     val isAdmin: Boolean = false,
+    val countryCode: String? = null,
 )
 
 /** 4av: one accepted colleague from list_connections. */
@@ -203,6 +204,12 @@ private fun parseJob(j: JSONObject): Job {
 
 /** Read-side content API against Supabase PostgREST (mirrors Flutter JobService/PostService). */
 object ContentApi {
+    /** 4bk: viewer's country, cached after myProfile loads; feeds filter with country_code=eq.XX. */
+    @Volatile var cachedCountryCode: String? = null
+
+    private fun countryFilter(): String =
+        cachedCountryCode?.let { "&country_code=eq.$it" }.orEmpty()
+
     private const val JOB_SELECT = "*,companies(name),areas(name_ar,name_ckb,name_en),profiles!posted_by(full_name,avatar_url)"
 
     private val JSON = "application/json; charset=utf-8".toMediaType()
@@ -273,7 +280,7 @@ object ContentApi {
 
     fun listJobs(bearer: String): List<Job> {
         val arr = JSONArray(
-            get("/jobs?is_active=eq.true&order=created_at.desc&limit=100&select=$JOB_SELECT", bearer)
+            get("/jobs?is_active=eq.true&order=created_at.desc&limit=100&select=$JOB_SELECT" + countryFilter(), bearer)
         )
         val out = ArrayList<Job>()
         for (i in 0 until arr.length()) out.add(parseJob(arr.getJSONObject(i)))
@@ -323,6 +330,63 @@ object ContentApi {
     fun areaOptions(governorateId: Int): List<Triple<String, String, String>> =
         AREAS[governorateId].orEmpty()
 
+    // ---------- 4bk: live geo (countries / governorates / areas) ----------
+
+    /** Active Arab countries: (code, name_ar, name_en), in sort_order. Anon-readable (signup). */
+    fun liveCountries(bearer: String): List<Triple<String, String, String>> {
+        val arr = JSONArray(get("/countries?is_active=eq.true&order=sort_order&select=code,name_ar,name_en", bearer))
+        return (0 until arr.length()).map {
+            val j = arr.getJSONObject(it)
+            Triple(j.getString("code"), j.getString("name_ar"), j.optString("name_en"))
+        }
+    }
+
+    /** Governorates of one country: (id, name_ar, name_en). */
+    fun liveGovernorates(bearer: String, countryCode: String): List<Triple<Int, String, String>> {
+        val arr = JSONArray(get("/governorates?country_code=eq.$countryCode&order=id&select=id,name_ar,name_en", bearer))
+        return (0 until arr.length()).map {
+            val j = arr.getJSONObject(it)
+            Triple(j.getInt("id"), j.getString("name_ar"), j.optString("name_en"))
+        }
+    }
+
+    /** Areas (أقضية) of one governorate: (id, name_ar, name_en). */
+    fun liveAreas(bearer: String, governorateId: Int): List<Triple<Int, String, String>> {
+        val arr = JSONArray(get("/areas?governorate_id=eq.$governorateId&order=id&select=id,name_ar,name_en", bearer))
+        return (0 until arr.length()).map {
+            val j = arr.getJSONObject(it)
+            Triple(j.getInt("id"), j.getString("name_ar"), j.optString("name_en"))
+        }
+    }
+
+    // ---------- 4bk: follows RPCs ----------
+
+    private fun rpc(name: String, bearer: String, params: JSONObject): String =
+        writeReturning("POST", "/rpc/$name", bearer, params)
+
+    fun followUser(bearer: String, userId: String) { rpc("follow_user", bearer, JSONObject().put("p_user", userId)) }
+    fun unfollowUser(bearer: String, userId: String) { rpc("unfollow_user", bearer, JSONObject().put("p_user", userId)) }
+
+    /** (followers, following) for a user. */
+    fun followCounts(bearer: String, userId: String): Pair<Int, Int> {
+        val j = JSONObject(rpc("follow_counts", bearer, JSONObject().put("p_user", userId)))
+        return j.optInt("followers") to j.optInt("following")
+    }
+
+    /** (i_follow, follows_me) between the viewer and a user. */
+    fun followStatus(bearer: String, userId: String): Pair<Boolean, Boolean> {
+        val j = JSONObject(rpc("follow_status", bearer, JSONObject().put("p_user", userId)))
+        return j.optBoolean("i_follow") to j.optBoolean("follows_me")
+    }
+
+    /** One follow-list page. Returns (total_count, rows of user_id/full_name/avatar_url/profession/is_verified/i_follow). */
+    fun listFollows(bearer: String, userId: String, followers: Boolean, limit: Int = 50, offset: Int = 0): Pair<Int, List<JSONObject>> {
+        val arr = JSONArray(rpc(if (followers) "list_followers" else "list_following", bearer,
+            JSONObject().put("p_user", userId).put("p_limit", limit).put("p_offset", offset)))
+        val rows = (0 until arr.length()).map { arr.getJSONObject(it) }
+        return (rows.firstOrNull()?.optInt("total_count") ?: 0) to rows
+    }
+
     /** The viewer's account type (individual|employer|company); null when unknown. */
     fun myAccountType(bearer: String, userId: String): String? {
         val arr = JSONArray(get("/profiles?id=eq.$userId&select=account_type&limit=1", bearer))
@@ -351,13 +415,16 @@ object ContentApi {
 
     /** 4av: the signed-in user's own profile for the حسابي page. city was added with the
      *  profile-page migration; if the column is missing yet (400), retry without it. */
-    fun myProfile(bearer: String, userId: String): MyProfile {
-        val full = "/profiles?id=eq.$userId&select=full_name,profession,bio,city,avatar_url,account_type,is_verified,age,governorate_id,district,skills,is_admin&limit=1"
+    fun myProfile(bearer: String, userId: String): MyProfile =
+        myProfileFetch(bearer, userId).also { cachedCountryCode = it.countryCode }
+
+    private fun myProfileFetch(bearer: String, userId: String): MyProfile {
+        val full = "/profiles?id=eq.$userId&select=full_name,profession,bio,city,avatar_url,account_type,is_verified,age,governorate_id,district,skills,is_admin,country_code&limit=1"
         // 4bd: profiles.is_admin does not exist yet on the backend (PostgREST 42703 -> HTTP 400).
         // Fall back WITHOUT ONLY is_admin so skills/age/governorate/district still load; the Admin
         // pill appears by itself once the Supabase agent adds the column.
         val body = try { get(full, bearer) } catch (e: HttpException) {
-            if (e.code == 400) get("/profiles?id=eq.$userId&select=full_name,profession,bio,city,avatar_url,account_type,is_verified,age,governorate_id,district,skills&limit=1", bearer) else throw e
+            if (e.code == 400) get("/profiles?id=eq.$userId&select=full_name,profession,bio,city,avatar_url,account_type,is_verified,age,governorate_id,district,skills,country_code&limit=1", bearer) else throw e
         }
         val arr = JSONArray(body)
         if (arr.length() == 0) return MyProfile("")
@@ -373,6 +440,7 @@ object ContentApi {
             age = if (j.isNull("age")) null else j.optInt("age"),
             governorateId = if (j.isNull("governorate_id")) null else j.optInt("governorate_id"),
             district = j.optNullableString("district"),
+            countryCode = j.optNullableString("country_code"),
             isAdmin = j.optBoolean("is_admin", false),
             skills = j.optJSONArray("skills")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() } } ?: emptyList(),
         )
@@ -680,7 +748,7 @@ object ContentApi {
         val arr = JSONArray(
             get(
                 "/posts?is_hidden=eq.false&order=created_at.desc&limit=50" +
-                    "&select=*,profiles!posts_author_id_fkey(*),likes(count),comments(count)",
+                    "&select=*,profiles!posts_author_id_fkey(*),likes(count),comments(count)" + countryFilter(),
                 bearer,
             )
         )

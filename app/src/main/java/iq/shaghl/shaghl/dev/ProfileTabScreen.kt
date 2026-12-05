@@ -611,9 +611,9 @@ fun ProfileTabScreen(
                 CenteredNameRow(
                     name = p?.fullName?.ifBlank { "—" } ?: "…",
                     modifier = Modifier.padding(horizontal = 16.dp),
+                pinned = if (p?.isAdmin == true) ({ AdminPill() }) else null,
                 ) {
                     if (p?.isVerified == true) { VerifiedBadge() }
-                    if (p?.isAdmin == true) { Spacer(Modifier.width(6.dp)); AdminPill() }
                     if (p?.accountType == "individual" || (p?.accountType == "employer" && p?.isAdmin != true)) { Spacer(Modifier.width(6.dp)); TypeBadge(p?.accountType) }
                     Spacer(Modifier.width(8.dp))
                     Icon(
@@ -720,7 +720,7 @@ fun ProfileTabScreen(
         }
 
         Text(
-            text = strings.aboutVersion + " · 4bf",
+            text = strings.aboutVersion + " · 4bg",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -792,11 +792,14 @@ internal fun VerifiedBadge(modifier: Modifier = Modifier) {
 
 /** 4bd (Younis: "the name creeps"): the NAME stays exactly centered on the header. The badge
  *  cluster hangs off its reading-end side (left in RTL) next to the name, and an invisible
- *  placeholder of the same width balances the other side, so the cluster never pushes the name. */
+ *  placeholder of the same width balances the other side, so the cluster never pushes the name.
+ *  4bg (Younis: "انقل الادمن لليمين"): the Admin pill is pinned to the OPPOSITE edge (far right
+ *  in RTL), so it never crowds the name either. */
 @Composable
 internal fun CenteredNameRow(
     name: String,
     modifier: Modifier = Modifier,
+    pinned: @Composable (RowScope.() -> Unit)? = null,
     accessories: @Composable RowScope.() -> Unit = {},
 ) {
     androidx.compose.ui.layout.Layout(
@@ -804,26 +807,30 @@ internal fun CenteredNameRow(
         content = {
             Text(name, fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically) { accessories() }
+            if (pinned != null) Row(verticalAlignment = Alignment.CenterVertically) { pinned() }
         },
     ) { measurables, constraints ->
         val gap = 6.dp.roundToPx()
         val acc = measurables[1].measure(constraints.copy(minWidth = 0, minHeight = 0))
         val accW = acc.width
+        val pill = if (measurables.size > 2) measurables[2].measure(constraints.copy(minWidth = 0, minHeight = 0)) else null
+        val pillW = pill?.width ?: 0
         val side = if (accW > 0) accW + gap else 0
+        val pillSide = if (pillW > 0) pillW + gap else 0
+        val reserve = maxOf(side, pillSide)
         var nameP = measurables[0].measure(androidx.compose.ui.unit.Constraints(maxWidth = constraints.maxWidth))
-        val h = maxOf(nameP.height, acc.height)
+        val h = maxOf(nameP.height, maxOf(acc.height, pill?.height ?: 0))
         val rtl = layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl
         val nameX: Int
         val accX: Int
-        if (accW == 0 || nameP.width + 2 * side <= constraints.maxWidth) {
-            // Symmetric placeholder: an invisible slot of the cluster's width balances the other
-            // side, so the name is dead center and the cluster hangs next to it.
+        if ((accW == 0 && pillW == 0) || nameP.width + 2 * reserve <= constraints.maxWidth) {
+            // Symmetric reservation: the name is dead center; cluster and pill never push it.
             nameX = ((constraints.maxWidth - nameP.width) / 2).coerceAtLeast(0)
             accX = if (rtl) nameX - gap - accW else nameX + nameP.width + gap
         } else {
             // Wide cluster + long name: exact centering is geometrically impossible. Keep the full
-            // name (no ellipsis) and shift it only the minimum the cluster needs.
-            val nameMax1 = (constraints.maxWidth - side).coerceAtLeast(0)
+            // name (no ellipsis) and shift it only the minimum the cluster and pill need.
+            val nameMax1 = (constraints.maxWidth - side - pillSide).coerceAtLeast(0)
             if (nameP.width > nameMax1) nameP = measurables[0].measure(androidx.compose.ui.unit.Constraints(maxWidth = nameMax1))
             nameX = if (rtl) side else (constraints.maxWidth - side - nameP.width).coerceAtLeast(0)
             accX = if (rtl) nameX - gap - accW else nameX + nameP.width + gap
@@ -831,6 +838,11 @@ internal fun CenteredNameRow(
         layout(constraints.maxWidth, h) {
             nameP.place(nameX, (h - nameP.height) / 2)
             if (accW > 0) acc.place(accX.coerceAtLeast(0), (h - acc.height) / 2)
+            // pinned pill on the edge OPPOSITE the cluster (far right in RTL)
+            if (pill != null && pillW > 0) {
+                val pillX = if (rtl) constraints.maxWidth - pillW else 0
+                pill.place(pillX, (h - pill.height) / 2)
+            }
         }
     }
 }

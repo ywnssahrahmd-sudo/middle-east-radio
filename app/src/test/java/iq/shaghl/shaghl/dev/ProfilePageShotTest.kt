@@ -58,11 +58,9 @@ class ProfilePageShotTest {
             ShaghlTheme(ShaghlLanguage.Arabic, darkTheme = false) {
                 Surface(color = Color(0xFF0880BF)) {
                     Column(Modifier.padding(24.dp)) {
-                        // admin account: NO briefcase even if type is employer
-                        CenteredNameRow(name = "منصة شغل الرسمي") {
+                        // admin account: NO briefcase; Admin pill pinned to the far right edge
+                        CenteredNameRow(name = "منصة شغل الرسمي", pinned = { AdminPill() }) {
                             VerifiedBadge()
-                            Spacer(Modifier.width(6.dp))
-                            AdminPill()
                         }
                         Spacer(Modifier.height(4.dp))
                         Text("إدارة منصة شغل", color = Color.White, fontSize = 15.sp, modifier = Modifier.align(androidx.compose.ui.Alignment.CenterHorizontally))

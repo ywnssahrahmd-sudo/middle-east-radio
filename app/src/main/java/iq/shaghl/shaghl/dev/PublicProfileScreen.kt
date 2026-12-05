@@ -208,9 +208,9 @@ fun PublicProfileScreen(
                 CenteredNameRow(
                     name = profile.fullName,
                     modifier = Modifier.padding(horizontal = 16.dp),
+                pinned = if (p?.isAdmin == true) ({ AdminPill() }) else null,
                 ) {
                     if (p?.isVerified == true) { VerifiedBadge() }
-                    if (p?.isAdmin == true) { Spacer(Modifier.width(6.dp)); AdminPill() }
                     if (p?.accountType == "individual" || (p?.accountType == "employer" && p?.isAdmin != true)) { Spacer(Modifier.width(6.dp)); TypeBadge(p?.accountType) }
                 }
                 // 4az (Younis): under the name: profession, then bio, then governorate.

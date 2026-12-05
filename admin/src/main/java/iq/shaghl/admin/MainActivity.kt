@@ -140,13 +140,25 @@ internal fun LoginScreen(notice: String?, onSession: (Session) -> Unit) {
             enabled = !busy && email.isNotBlank(),
             modifier = Modifier.fillMaxWidth(),
             onClick = {
-                when (step) {
-                    0 -> run { val s = AdminApi.signIn(email, password); scope.launch(Dispatchers.Main) { onSession(s) } }
-                    1 -> run { AdminApi.recover(email); step = 2; msg = "تم ارسال الرمز الى بريدك." }
-                    else -> run {
-                        val s = AdminApi.verifyRecovery(email, code)
-                        AdminApi.setPassword(s.access, password)
-                        scope.launch(Dispatchers.Main) { onSession(s) }
+                // v6: these are BLOCKING network calls; on the main thread they throw
+                // NetworkOnMainThreadException and the app exits. Move them to IO and surface
+                // failures in the form instead of crashing.
+                busy = true; msg = null
+                scope.launch(Dispatchers.IO) {
+                    try {
+                        when (step) {
+                            0 -> { val s = AdminApi.signIn(email, password); withContext(Dispatchers.Main) { onSession(s) } }
+                            1 -> { AdminApi.recover(email); withContext(Dispatchers.Main) { step = 2; msg = "تم ارسال الرمز الى بريدك." } }
+                            else -> {
+                                val s = AdminApi.verifyRecovery(email, code)
+                                AdminApi.setPassword(s.access, password)
+                                withContext(Dispatchers.Main) { onSession(s) }
+                            }
+                        }
+                    } catch (e: Exception) {
+                        withContext(Dispatchers.Main) { msg = (e.message ?: "فشل").take(200) }
+                    } finally {
+                        withContext(Dispatchers.Main) { busy = false }
                     }
                 }
             },
@@ -220,7 +232,13 @@ internal fun Dashboard(s: Session, onSession: (Session) -> Unit = {}) {
         Triple("البلاغات", "reports", ""), Triple("طلبات التقديم", "applications", ""),
     )
     val counts = remember { mutableStateOf<List<Int>?>(null) }
-    LaunchedEffect(Unit) { counts.value = withContext(Dispatchers.IO) { items.map { withAuth(s, onSession) { tok -> AdminApi.count(it.second, it.third, tok) } } } }
+    // v6: an uncaught exception inside a LaunchedEffect crashes the whole app; never let a
+    // counts refresh kill the session (suspected root of "the app exits" reports).
+    LaunchedEffect(Unit) {
+        try {
+            counts.value = withContext(Dispatchers.IO) { items.map { withAuth(s, onSession) { tok -> AdminApi.count(it.second, it.third, tok) } } }
+        } catch (e: Exception) { /* keep the dashboard; counts stay null */ }
+    }
     Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         items.forEachIndexed { i, it ->
             val c = counts.value?.get(i)

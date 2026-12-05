@@ -58,17 +58,19 @@ fun SplashScreen(strings: DemoStrings, darkMode: Boolean) {
         }
         // Rings in the upper-middle.
         Image(
-            painter = painterResource(R.drawable.shaghl_mark_white),
+            // 4bg (Younis sent the blue rings with "هذا"): his exact rings, 10% smaller (108dp).
+            painter = painterResource(R.drawable.splash_rings_blue),
             contentDescription = null,
-            modifier = Modifier.align(BiasAlignment(0f, -0.30f)).width(120.dp),
+            modifier = Modifier.align(BiasAlignment(0f, -0.30f)).width(108.dp),
         )
         // Title lower.
         Text(
+            // 4bg (Younis): bigger title, moved higher.
             "منصة شغل",
-            fontSize = 22.sp,
+            fontSize = 26.sp,
             fontWeight = FontWeight.Bold,
             color = Color.White,
-            modifier = Modifier.align(BiasAlignment(0f, 0.12f)),
+            modifier = Modifier.align(BiasAlignment(0f, -0.02f)),
         )
         // Small tagline near the bottom.
         Text(

@@ -39,9 +39,9 @@ import kotlinx.coroutines.launch
 
 /**
  * Stage-2 registration (4ax): age, governorate and district, right after email OTP verify
- * or first Google sign-in, before the account-type stage. Writes profiles.age and
- * profiles.governorate_id; district is collected but not persisted yet (no profiles
- * column - flagged to the backend). The main gate opens when the write succeeds.
+ * or first Google sign-in, before the account-type stage. Writes profiles.age,
+ * profiles.governorate_id and profiles.district (4ay). The main gate opens when the
+ * write succeeds.
  */
 @Composable
 fun RegistrationDetailsScreen(
@@ -120,7 +120,7 @@ fun RegistrationDetailsScreen(
                 when {
                     a == null || a <= 0 || g == null || district.isBlank() -> error = strings.regErrorRequired
                     else -> scope.launch {
-                        vm.saveRegistrationDetails(a, g).exceptionOrNull()?.let { error = authErrorText(it, strings) }
+                        vm.saveRegistrationDetails(a, g, district).exceptionOrNull()?.let { error = authErrorText(it, strings) }
                     }
                 }
             },

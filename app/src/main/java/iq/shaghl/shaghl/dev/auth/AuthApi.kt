@@ -156,12 +156,12 @@ object AuthApi {
     }
 
         /** 4ax stage-2 registration details: age + governorate on the profile. */
-    fun updateRegistrationDetails(bearer: String, userId: String, ageYears: Int, governorateId: Int) {
+    fun updateRegistrationDetails(bearer: String, userId: String, ageYears: Int, governorateId: Int, district: String) {
         val req = Request.Builder()
             .url("$SUPABASE_URL/rest/v1/profiles?id=eq.$userId")
             .header("apikey", ANON_KEY)
             .header("Authorization", "Bearer $bearer")
-            .patch(JSONObject().put("age", ageYears).put("governorate_id", governorateId).toString().toRequestBody(JSON))
+            .patch(JSONObject().put("age", ageYears).put("governorate_id", governorateId).put("district", district).toString().toRequestBody(JSON))
             .build()
         try {
             client.newCall(req).execute().use { res ->

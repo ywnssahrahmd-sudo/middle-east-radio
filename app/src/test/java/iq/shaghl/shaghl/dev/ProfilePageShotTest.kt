@@ -38,4 +38,25 @@ class ProfilePageShotTest {
             }
         }
     }
+
+    @Test
+    fun profile_page_4ax_dark() {
+        ShimmerSkip.active = true
+        captureRoboImage("app/build/outputs/roborazzi/profile_page_4ax_dark.png") {
+            ShaghlTheme(ShaghlLanguage.Arabic, darkTheme = true) {
+                Surface(Modifier.fillMaxSize(), color = androidx.compose.material3.MaterialTheme.colorScheme.background) {
+                    ProfileTabScreen(
+                        strings = stringsFor(ShaghlLanguage.Arabic),
+                        language = ShaghlLanguage.Arabic,
+                        onLanguageChange = {},
+                        darkMode = true,
+                        onDarkModeChange = {},
+                        visitKey = 1,
+                        accountEmail = "demo@shaghl.iq",
+                        fetchAccountName = { "عادل سعدون" },
+                    )
+                }
+            }
+        }
+    }
 }

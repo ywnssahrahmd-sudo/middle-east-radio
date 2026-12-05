@@ -35,4 +35,9 @@ class SessionStore(context: Context) {
     var pendingAccountType: Boolean
         get() = prefs.getBoolean("pending_account_type", false)
         set(value) = prefs.edit().putBoolean("pending_account_type", value).apply()
+
+    /** A fresh account that still owes the stage-2 details (age, governorate, district). */
+    var pendingDetails: Boolean
+        get() = prefs.getBoolean("pending_details", false)
+        set(value) = prefs.edit().putBoolean("pending_details", value).apply()
 }

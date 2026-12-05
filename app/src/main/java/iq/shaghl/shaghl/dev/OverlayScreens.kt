@@ -8,6 +8,10 @@ import androidx.compose.ui.layout.layout
 import dev.chrisbanes.haze.hazeEffect
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -109,12 +113,10 @@ internal val LocalHeaderSize = androidx.compose.runtime.compositionLocalOf { Hea
  *  instead of snapping instantly "like a web page / HTML". */
 @Composable
 internal fun smoothEnterModifier(): Modifier {
+    // 4ax (Younis): pure fade in when entering a page (no slide).
     val a = remember { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(Unit) { a.animateTo(1f, tween(280)) }
-    return Modifier.graphicsLayer {
-        alpha = a.value
-        translationX = (1f - a.value) * -140f
-    }
+    return Modifier.graphicsLayer { alpha = a.value }
 }
 
 /** 4ak (Younis): Back (the on-screen arrow AND the system gesture) must fade the closing
@@ -160,10 +162,8 @@ internal fun slideFadeOutModifier(closing: Boolean): Modifier {
         animationSpec = tween(if (closing) 280 else 0),
         label = "back-slide-fade",
     ).value
-    return Modifier.graphicsLayer {
-        alpha = a
-        translationX = (1f - a) * -140f
-    }
+    // 4ax (Younis): pure fade out when going back to the previous page (no slide).
+    return Modifier.graphicsLayer { alpha = a }
 }
 
 /** 4aa: glass header #16 (gradient rim). About 20-40% tinted translucent layers, no blur dependency.
@@ -234,9 +234,9 @@ internal fun HeaderCircleButton(onClick: () -> Unit, content: @Composable () -> 
 
 /** Header bar for pushed screens: back button at the start side, centered title. */
 @Composable
-internal fun OverlayHeader(title: String, onBack: () -> Unit, trailing: (@Composable () -> Unit)? = null, size: HeaderSize = HeaderSize.INNER, backOffset: androidx.compose.ui.unit.Dp = 15.dp, titleShift: androidx.compose.ui.unit.Dp = 0.dp) {
+internal fun OverlayHeader(title: String, onBack: () -> Unit, trailing: (@Composable () -> Unit)? = null, size: HeaderSize = HeaderSize.INNER, backOffset: androidx.compose.ui.unit.Dp = 5.75.dp, titleShift: androidx.compose.ui.unit.Dp = 0.dp) {
     GradientHeader(size = size, maskColor = MaterialTheme.colorScheme.surface) {
-        // 4ak (his literal words): back arrow 0.4cm (~25dp) toward the right edge.
+        // 4ax: every page uses the same back button as تفاصيل الوظيفة (circle + 28dp chevron, x = 5.75dp).
         Box(Modifier.absoluteOffset(x = backOffset)) {
             HeaderCircleButton(onBack) {
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(28.dp))
@@ -262,8 +262,23 @@ fun SettingsOverlayScreen(
     onOpenAds: () -> Unit = {},
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    token: (suspend () -> String?)? = null,
+    userId: String? = null,
 ) {
     var langDialog by remember { mutableStateOf(false) }
+    // 4ax (Younis): account type, age and governorate shown read-only with a lock icon.
+    var lockedProfile by remember { mutableStateOf<iq.shaghl.shaghl.dev.data.MyProfile?>(null) }
+    LaunchedEffect(userId) {
+        val tk = token; val uid = userId
+        if (tk != null && uid != null) {
+            val t = runCatching { tk() }.getOrNull()
+            if (t != null) {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching { iq.shaghl.shaghl.dev.data.ContentApi.myProfile(t, uid) }.onSuccess { lockedProfile = it }
+                }
+            }
+        }
+    }
     // 4ah: settings was missing the shimmer placeholder — sweep cover on open, like the tabs.
     var settingsLoading by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) { delay(SHIMMER_SWEEP_MS.toLong()); settingsLoading = false }
@@ -286,6 +301,32 @@ fun SettingsOverlayScreen(
                 ShimmerListCover(runKey = 1, containerColor = MaterialTheme.colorScheme.surface)
             } else Column {
         SettingsSectionLabel(strings.accountSection)
+        val lp = lockedProfile
+        if (lp != null) {
+            val typeLabel = when (lp.accountType) {
+                "individual" -> strings.accountTypeSeeker
+                "employer", "company" -> strings.accountTypeEmployer
+                else -> null
+            }
+            if (typeLabel != null) SettingsTile(
+                icon = { Icon(androidx.compose.material.icons.Icons.Filled.Person, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp)) },
+                label = strings.accountTypeTitle, value = typeLabel, locked = true, onClick = {})
+            if (lp.age != null) SettingsTile(
+                icon = { Icon(androidx.compose.material.icons.Icons.Filled.DateRange, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp)) },
+                label = strings.regAge, value = lp.age.toString(), locked = true, onClick = {})
+            val govName = lp.governorateId?.let { id ->
+                iq.shaghl.shaghl.dev.data.ContentApi.governorateOptions().firstOrNull { it.first == id }?.second?.let { g ->
+                    when (language) {
+                        ShaghlLanguage.Kurdish -> g.second
+                        ShaghlLanguage.English -> g.third
+                        else -> g.first
+                    }
+                }
+            }
+            if (govName != null) SettingsTile(
+                icon = { Icon(androidx.compose.material.icons.Icons.Filled.LocationOn, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp)) },
+                label = strings.regGovernorate, value = govName, locked = true, onClick = {})
+        }
         SettingsTile(icon = { Icon(ShaghlIcons.BellPh, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp)) },
             label = strings.notifications, onClick = onOpenNotifications)
         SettingsTile(icon = { Icon(ShaghlIcons.RequestsPlane, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp)) },
@@ -314,7 +355,7 @@ fun SettingsOverlayScreen(
         }
         Spacer(Modifier.height(24.dp))
         Text(
-            strings.aboutVersion + " · 4aw",
+            strings.aboutVersion + " · 4ax",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -380,6 +421,7 @@ private fun SettingsTile(
     icon: @Composable () -> Unit,
     label: String,
     value: String? = null,
+    locked: Boolean = false,
     onClick: () -> Unit,
 ) {
     ShaghlCard(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { padding ->
@@ -387,7 +429,7 @@ private fun SettingsTile(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
-                .clickable(onClick = onClick)
+                .then(if (locked) Modifier else Modifier.clickable(onClick = onClick))
                 .padding(padding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -396,6 +438,10 @@ private fun SettingsTile(
             Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             if (value != null) {
                 Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (locked) {
+                Spacer(Modifier.width(8.dp))
+                Icon(androidx.compose.material.icons.Icons.Filled.Lock, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
             }
         }
     }

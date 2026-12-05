@@ -92,6 +92,7 @@ class MainActivity : ComponentActivity() {
                     val session by authVm.session.collectAsStateWithLifecycle()
                     val restored by authVm.restored.collectAsStateWithLifecycle()
                     val needsAccountType by authVm.needsAccountType.collectAsStateWithLifecycle()
+                    val needsDetails by authVm.needsDetails.collectAsStateWithLifecycle()
                     LaunchedEffect(Unit) {
                         // Absolute cap: the splash must open even if restore hangs on the network.
                         kotlinx.coroutines.withTimeoutOrNull(4_000) { authVm.restore() }
@@ -103,6 +104,7 @@ class MainActivity : ComponentActivity() {
                     val rootState = when {
                         showSplash || !restored -> 0
                         session == null -> 1
+                        needsDetails -> 4
                         needsAccountType -> 2
                         else -> 3
                     }
@@ -121,6 +123,10 @@ class MainActivity : ComponentActivity() {
                         2 -> {
                             // Fresh account (email OTP verify or first Google sign-in): pick the type first.
                             iq.shaghl.shaghl.dev.auth.AccountTypeScreen(authVm, stringsFor(language))
+                        }
+                        4 -> {
+                            // 4ax stage-2 registration: age, governorate, district (before the type pick).
+                            iq.shaghl.shaghl.dev.auth.RegistrationDetailsScreen(authVm, stringsFor(language), language)
                         }
                         else -> {
                             val eff = session ?: lastSession
@@ -345,6 +351,8 @@ private fun MainShell(
                 onOpenAds = { overlay = "ads" },
                 onBack = close,
                 modifier = Modifier,
+                token = tokenProvider,
+                userId = sessionUserId,
             )
             "search" -> SearchOverlayScreen(
                 strings = strings,

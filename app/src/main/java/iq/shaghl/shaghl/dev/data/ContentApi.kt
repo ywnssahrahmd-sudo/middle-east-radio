@@ -51,6 +51,10 @@ data class MyProfile(
     val bio: String? = null,
     val city: String? = null,
     val avatarUrl: String? = null,
+    val accountType: String? = null,
+    val isVerified: Boolean = false,
+    val age: Int? = null,
+    val governorateId: Int? = null,
 )
 
 /** 4av: one accepted colleague from list_connections. */
@@ -280,6 +284,12 @@ object ContentApi {
         return v.ifBlank { null }
     }
 
+    /** 4ax registration flags for the staged-signup gate. */
+    fun myRegistrationFlags(bearer: String, userId: String): JSONObject? {
+        val arr = JSONArray(get("/profiles?id=eq.$userId&select=account_type,age,governorate_id&limit=1", bearer))
+        return if (arr.length() == 0) null else arr.getJSONObject(0)
+    }
+
     /** True when profiles.terms_accepted_at is set for this user. */
     fun termsAccepted(bearer: String, userId: String): Boolean {
         val arr = JSONArray(get("/profiles?id=eq.$userId&select=terms_accepted_at&limit=1", bearer))
@@ -295,9 +305,9 @@ object ContentApi {
     /** 4av: the signed-in user's own profile for the حسابي page. city was added with the
      *  profile-page migration; if the column is missing yet (400), retry without it. */
     fun myProfile(bearer: String, userId: String): MyProfile {
-        val full = "/profiles?id=eq.$userId&select=full_name,profession,bio,city,avatar_url&limit=1"
+        val full = "/profiles?id=eq.$userId&select=full_name,profession,bio,city,avatar_url,account_type,is_verified,age,governorate_id&limit=1"
         val body = try { get(full, bearer) } catch (e: HttpException) {
-            if (e.code == 400) get("/profiles?id=eq.$userId&select=full_name,profession,bio,avatar_url&limit=1", bearer) else throw e
+            if (e.code == 400) get("/profiles?id=eq.$userId&select=full_name,profession,bio,avatar_url,account_type,is_verified&limit=1", bearer) else throw e
         }
         val arr = JSONArray(body)
         if (arr.length() == 0) return MyProfile("")
@@ -308,6 +318,10 @@ object ContentApi {
             bio = j.optNullableString("bio"),
             city = j.optNullableString("city"),
             avatarUrl = j.optNullableString("avatar_url"),
+            accountType = j.optNullableString("account_type"),
+            isVerified = j.optBoolean("is_verified"),
+            age = if (j.isNull("age")) null else j.optInt("age"),
+            governorateId = if (j.isNull("governorate_id")) null else j.optInt("governorate_id"),
         )
     }
 

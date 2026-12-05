@@ -26,6 +26,9 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
     /** True when a brand-new account must pick its type before entering the app. */
     private val _needsAccountType = MutableStateFlow(false)
     val needsAccountType: StateFlow<Boolean> = _needsAccountType
+    private val _needsDetails = MutableStateFlow(false)
+    /** Stage-2 registration gate (age, governorate, district) before the account-type stage. */
+    val needsDetails: StateFlow<Boolean> = _needsDetails
 
     /** Exception class + message of the last IOException, for on-screen diagnosis. */
     private val _networkDetail = MutableStateFlow<String?>(null)
@@ -68,6 +71,11 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             _needsAccountType.value = store.pendingAccountType
+            // 4ax (Younis): the account-type picker must also appear for signed-in accounts
+            // whose profile never got account_type (legacy accounts or a failed first write),
+            // so registration can never skip it silently.
+            _needsDetails.value = store.pendingDetails
+            if (!_needsAccountType.value || !_needsDetails.value) applyRegistrationGate()
         } finally {
             _restored.value = true
         }
@@ -109,8 +117,10 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         } else {
             // Set the gate BEFORE the session so the main shell never flashes first, and persist
             // it: process death between OTP and the pick must not strand the account type-less.
-            store.pendingAccountType = true
-            _needsAccountType.value = true // fresh signup: pick account type before entering
+            store.pendingDetails = true // 4ax: stage 2 (age, governorate, district) first
+            _needsDetails.value = true
+            store.pendingAccountType = true // then stage 3: account type before entering
+            _needsAccountType.value = true
             store.save(s); _session.value = s
             Result.success(Unit)
         }
@@ -143,9 +153,43 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         val s = run { AuthApi.signInWithGoogleIdToken(idToken, rawNonce) }
         val age = System.currentTimeMillis() / 1000 - s.userCreatedAtEpochSec
         val isNew = s.userCreatedAtEpochSec > 0 && age in 0..900 // brand-new Google account
-        if (isNew) store.pendingAccountType = true
+        if (isNew) { store.pendingDetails = true; store.pendingAccountType = true }
+        _needsDetails.value = store.pendingDetails
         _needsAccountType.value = store.pendingAccountType
         store.save(s); _session.value = s
+        if (!isNew) applyRegistrationGate() // existing Google account: re-check server flags
+        Result.success(Unit)
+    } catch (e: AuthException) { Result.failure(e) }
+      catch (e: IOException) { noteNetwork(e); Result.failure(e) }
+
+    /** 4ax: server-driven registration gate. Any signed-in profile missing age/governorate
+     *  gets stage 2; missing account_type gets stage 3. Covers legacy accounts and accounts
+     *  whose first write failed. Best-effort: offline never blocks entry. */
+    private suspend fun applyRegistrationGate() {
+        val cur = _session.value ?: return
+        try {
+            val t = if (cur.expiresAtEpochSec > System.currentTimeMillis() / 1000 + 60) cur.accessToken
+                else AuthApi.refresh(cur.refreshToken).also { store.save(it); _session.value = it }.accessToken
+            val flags = iq.shaghl.shaghl.dev.data.ContentApi.myRegistrationFlags(t, cur.userId) ?: return
+            if (flags.isNull("age") || flags.isNull("governorate_id")) {
+                store.pendingDetails = true
+                _needsDetails.value = true
+            }
+            if (flags.optString("account_type").isBlank()) {
+                store.pendingAccountType = true
+                _needsAccountType.value = true
+            }
+        } catch (_: Exception) { /* offline: never block entry on this check */ }
+    }
+
+    /** Stage-2 save: age + governorate (district has no profiles column yet; see 4ax notes).
+     *  Success closes the details gate; the account-type stage (gate 3) follows. */
+    suspend fun saveRegistrationDetails(ageYears: Int, governorateId: Int): Result<Unit> = try {
+        val s = _session.value ?: return Result.failure(AuthException("no_session", "no session"))
+        val token = validAccessToken() ?: return Result.failure(AuthException("no_token", "no token"))
+        run { AuthApi.updateRegistrationDetails(token, s.userId, ageYears, governorateId) }
+        store.pendingDetails = false
+        _needsDetails.value = false
         Result.success(Unit)
     } catch (e: AuthException) { Result.failure(e) }
       catch (e: IOException) { noteNetwork(e); Result.failure(e) }

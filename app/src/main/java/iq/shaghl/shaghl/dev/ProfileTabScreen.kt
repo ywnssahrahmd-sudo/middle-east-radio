@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MailOutline
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Settings
@@ -139,6 +141,9 @@ private object Ps {
     const val remove = "إزالة"
     const val noColleagues = "لا يوجد زملاء بعد"
     const val avatarFailed = "تعذر تجهيز الصورة"
+    const val accountType = "نوع الحساب"
+    const val typeJobSeeker = "باحث عن عمل"
+    const val typeEmployer = "صاحب عمل"
 }
 
 private val ProfileBrand = Color(0xFF0880BF)
@@ -421,7 +426,7 @@ fun ProfileTabScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFFF2F2F7)),
+            .background(MaterialTheme.colorScheme.background),
     ) {
         Crossfade(
             targetState = loading,
@@ -450,7 +455,9 @@ fun ProfileTabScreen(
         // Header: blue gradient, avatar + verified badge, name, profession, city.
         Box {
             Column(
-                Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFF2FA4D9), ProfileBrand))).padding(top = 26.dp, bottom = 52.dp),
+                // 4ax (Younis): raise the header block and add clearance so the city line never
+                // touches the overlapping stats card.
+                Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFF2FA4D9), ProfileBrand))).padding(top = 18.dp, bottom = 68.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box {
@@ -465,11 +472,16 @@ fun ProfileTabScreen(
                             else Text((p?.fullName?.firstOrNull() ?: '؟').toString(), fontSize = 34.sp, color = Color.White, fontWeight = FontWeight.Bold)
                         }
                     }
-                    Icon(Icons.Filled.CheckCircle, null, tint = Color(0xFF4ADE80), modifier = Modifier.align(Alignment.BottomEnd).offset(x = 2.dp, y = 2.dp).size(26.dp).background(Color.White, CircleShape))
                 }
                 Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(p?.fullName?.ifBlank { "—" } ?: "…", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    // 4ax (Younis): the OLD verified badge (pre-4v "version 60" style: blue SealCheck
+                    // beside the name), driven by profiles.is_verified so admin un-verify removes it.
+                    if (p?.isVerified == true) {
+                        Spacer(Modifier.width(6.dp))
+                        Icon(ContentIcons.SealCheck, null, tint = ProfileBrand, modifier = Modifier.size(20.dp).background(Color.White, CircleShape))
+                    }
                     Spacer(Modifier.width(6.dp))
                     Icon(
                         Icons.Filled.Edit, null, tint = Color.White.copy(alpha = 0.85f),
@@ -485,7 +497,7 @@ fun ProfileTabScreen(
             }
             // Stats card overlapping the header.
             Surface(
-                shape = RoundedCornerShape(18.dp), color = Color.White, shadowElevation = 2.dp,
+                shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp,
                 modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter).padding(horizontal = 14.dp).offset(y = 26.dp),
             ) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
@@ -527,6 +539,11 @@ fun ProfileTabScreen(
 
         ProfileSectionTitle(Ps.about)
         ProfileCard {
+            ProfileRow(
+                Icons.Filled.Person, Color(0xFF14B8A6), Ps.accountType,
+                when (p?.accountType) { "employer" -> Ps.typeEmployer; "individual" -> Ps.typeJobSeeker; else -> p?.accountType ?: "" },
+                showChevron = false,
+            ) { }
             ProfileRow(Icons.Filled.Edit, ProfileBrand, Ps.bio, p?.bio ?: Ps.bioEmpty) { editingField = "bio" }
             ProfileRow(Icons.Filled.Construction, Color(0xFF8B5CF6), Ps.profession, p?.profession ?: "") { editingField = "profession" }
             ProfileRow(Icons.Filled.LocationOn, Color(0xFF22A06B), Ps.city, p?.city ?: "", last = true) { editingField = "city" }
@@ -639,7 +656,7 @@ fun ProfileTabScreen(
         }
 
         Text(
-            text = strings.aboutVersion,
+            text = strings.aboutVersion + " · 4ax",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -659,7 +676,7 @@ private fun ProfileSectionTitle(title: String) {
 
 @Composable
 private fun ProfileCard(content: @Composable () -> Unit) {
-    Surface(shape = RoundedCornerShape(18.dp), color = Color.White, shadowElevation = 1.dp, modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
+    Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface, shadowElevation = 1.dp, modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
         Column { content() }
     }
 }
@@ -677,6 +694,7 @@ private fun ProfileRow(
     value: String? = null,
     danger: Boolean = false,
     last: Boolean = false,
+    showChevron: Boolean = true,
     onClick: () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -687,7 +705,7 @@ private fun ProfileRow(
         Text(title, fontSize = 15.sp, color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
         Spacer(Modifier.weight(1f))
         if (!value.isNullOrBlank()) Text(value, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (!danger) Icon(Icons.Filled.KeyboardArrowLeft, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+        if (!danger && showChevron) Icon(Icons.Filled.KeyboardArrowLeft, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
     }
     if (!last) ProfileRowDivider()
 }
@@ -725,13 +743,16 @@ private fun ColleaguesScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize().background(Color(0xFFF2F2F7))) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Row(
             Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(start = 4.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            androidx.compose.material3.IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, modifier = Modifier.size(28.dp))
+            // 4ax: same back button style as تفاصيل الوظيفة (circle + chevron).
+            Box(Modifier.absoluteOffset(x = 5.75.dp)) {
+                HeaderCircleButton(onBack) {
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(28.dp))
+                }
             }
             Spacer(Modifier.width(10.dp))
             Text(Ps.colleagues, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)

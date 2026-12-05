@@ -415,7 +415,14 @@ private fun SignupScreen(vm: AuthViewModel, strings: DemoStrings, onLogin: () ->
     var error by remember { mutableStateOf<String?>(null) }
     var googleError by remember { mutableStateOf<String?>(null) }
     AuthScaffold(strings, strings.authSignupTitle, busy) {
-        ShaghlTextField(name, { name = it }, strings.authFullName)
+        ShaghlTextField(name, { name = it.take(16) }, strings.authFullName)
+        Text(
+            strings.authNameMax,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            textAlign = TextAlign.Start,
+        )
         Spacer(Modifier.height(12.dp))
         ShaghlTextField(email, { email = it; error = null }, strings.authEmail, keyboardType = KeyboardType.Email)
         Spacer(Modifier.height(12.dp))

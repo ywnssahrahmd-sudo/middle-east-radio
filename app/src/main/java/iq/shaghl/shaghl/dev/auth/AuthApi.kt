@@ -155,7 +155,27 @@ object AuthApi {
         return sessionFrom(json, "")
     }
 
-    /** Sets profiles.account_type ('individual' | 'employer') for the signed-in user. */
+        /** 4ax stage-2 registration details: age + governorate on the profile. */
+    fun updateRegistrationDetails(bearer: String, userId: String, ageYears: Int, governorateId: Int) {
+        val req = Request.Builder()
+            .url("$SUPABASE_URL/rest/v1/profiles?id=eq.$userId")
+            .header("apikey", ANON_KEY)
+            .header("Authorization", "Bearer $bearer")
+            .patch(JSONObject().put("age", ageYears).put("governorate_id", governorateId).toString().toRequestBody(JSON))
+            .build()
+        try {
+            client.newCall(req).execute().use { res ->
+                if (!res.isSuccessful) throw HttpException(res.code)
+            }
+        } catch (e: java.io.IOException) {
+            Thread.sleep(800)
+            client.newCall(req).execute().use { res ->
+                if (!res.isSuccessful) throw HttpException(res.code)
+            }
+        }
+    }
+
+/** Sets profiles.account_type ('individual' | 'employer') for the signed-in user. */
     fun updateAccountType(bearer: String, userId: String, accountType: String) {
         val req = Request.Builder()
             .url("$SUPABASE_URL/rest/v1/profiles?id=eq.$userId")

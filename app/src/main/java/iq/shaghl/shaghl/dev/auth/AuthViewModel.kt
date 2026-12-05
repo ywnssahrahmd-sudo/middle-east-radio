@@ -190,6 +190,11 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         run { AuthApi.updateRegistrationDetails(token, s.userId, ageYears, governorateId, district.trim().take(80)) }
         store.pendingDetails = false
         _needsDetails.value = false
+        // 4ay (Younis): stage 3 (account type) ALWAYS follows stage 2, even when the
+        // profile already has account_type from an earlier registration (his Google
+        // account did, so the gate skipped stage 3 on 4ax).
+        store.pendingAccountType = true
+        _needsAccountType.value = true
         Result.success(Unit)
     } catch (e: AuthException) { Result.failure(e) }
       catch (e: IOException) { noteNetwork(e); Result.failure(e) }

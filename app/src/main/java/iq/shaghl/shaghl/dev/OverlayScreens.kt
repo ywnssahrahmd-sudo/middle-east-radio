@@ -355,7 +355,7 @@ fun SettingsOverlayScreen(
         }
         Spacer(Modifier.height(24.dp))
         Text(
-            strings.aboutVersion + " · 4ax",
+            strings.aboutVersion + " · 4ay",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -441,7 +441,7 @@ private fun SettingsTile(
             }
             if (locked) {
                 Spacer(Modifier.width(8.dp))
-                Icon(androidx.compose.material.icons.Icons.Filled.Lock, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                Icon(androidx.compose.material.icons.Icons.Filled.Lock, null, tint = androidx.compose.ui.graphics.Color.Black, modifier = Modifier.size(14.dp))
             }
         }
     }
@@ -457,6 +457,7 @@ fun SearchOverlayScreen(
     token: suspend () -> String?,
     refreshToken: suspend () -> String?,
     onOpenJob: (iq.shaghl.shaghl.dev.data.Job) -> Unit,
+    onOpenProfile: (iq.shaghl.shaghl.dev.data.ProfileResult) -> Unit = {},
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -515,7 +516,7 @@ fun SearchOverlayScreen(
             ) {
                 items(state.profiles, key = { "p" + it.id }) { p ->
                     ShaghlCard {
-                        Row(modifier = Modifier.padding(it), verticalAlignment = Alignment.CenterVertically) {
+                        Row(modifier = Modifier.clickable { onOpenProfile(p) }.padding(it), verticalAlignment = Alignment.CenterVertically) {
                             Box(
                                 modifier = Modifier.size(40.dp).clip(CircleShape)
                                     .background(MaterialTheme.colorScheme.surfaceContainerHighest),

@@ -165,12 +165,12 @@ object AuthApi {
             .build()
         try {
             client.newCall(req).execute().use { res ->
-                if (!res.isSuccessful) throw HttpException(res.code)
+                if (!res.isSuccessful) throw AuthException("http_" + res.code, "HTTP ${res.code}")
             }
         } catch (e: java.io.IOException) {
             Thread.sleep(800)
             client.newCall(req).execute().use { res ->
-                if (!res.isSuccessful) throw HttpException(res.code)
+                if (!res.isSuccessful) throw AuthException("http_" + res.code, "HTTP ${res.code}")
             }
         }
     }
@@ -185,12 +185,12 @@ object AuthApi {
             .build()
         try {
             client.newCall(req).execute().use { res ->
-                if (!res.isSuccessful) throw HttpException(res.code)
+                if (!res.isSuccessful) throw AuthException("http_" + res.code, "HTTP ${res.code}")
             }
         } catch (e: java.io.IOException) {
             Thread.sleep(800)
             client.newCall(req).execute().use { res ->
-                if (!res.isSuccessful) throw HttpException(res.code)
+                if (!res.isSuccessful) throw AuthException("http_" + res.code, "HTTP ${res.code}")
             }
         }
     }

@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Construction
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExitToApp
@@ -31,6 +32,7 @@ import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.MailOutline
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
@@ -89,8 +91,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** حسابي page strings (Arabic-first, same pattern as the platform tab's PT). */
-private object Ps {
+internal object Ps {
     const val statsApplications = "طلب تقديم"
+    const val worksBoard = "لوحة الأعمال"
+    const val ratings = "التقييمات"
+    const val colleaguesPlural = "الزملاء"
+    const val ratingsEmpty = "لا توجد تقييمات بعد"
     const val statsPosts = "منشورات"
     const val statsJobs = "وظائف منشورة"
     const val completeness = "اكتمال الملف الشخصي"
@@ -146,7 +152,7 @@ private object Ps {
     const val typeEmployer = "صاحب عمل"
 }
 
-private val ProfileBrand = Color(0xFF0880BF)
+internal val ProfileBrand = Color(0xFF0880BF)
 
 /**
  * 4av: حسابي page per the approved LinkedIn-style mock (profile_proposal_mock.png):
@@ -177,13 +183,15 @@ fun ProfileTabScreen(
     var confirmSignOut by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
     var profile by remember(visitKey) { mutableStateOf<MyProfile?>(null) }
-    var stats by remember(visitKey) { mutableStateOf(MyStats()) }
+
     var workEntries by remember(visitKey) { mutableStateOf<List<WorkEntry>>(emptyList()) }
     var colleagues by remember(visitKey) { mutableStateOf<List<Colleague>>(emptyList()) }
     var showAddWork by remember { mutableStateOf(false) }
     var editingWork by remember { mutableStateOf<WorkEntry?>(null) }
     var deletingWork by remember { mutableStateOf<WorkEntry?>(null) }
     var showColleagues by remember { mutableStateOf(false) }
+    var showWorks by remember(visitKey) { mutableStateOf(false) }
+    var showRatings by remember(visitKey) { mutableStateOf(false) }
     var editingField by remember { mutableStateOf<String?>(null) } // "name" | "bio" | "profession" | "city"
 
     fun soon() {
@@ -219,7 +227,6 @@ fun ProfileTabScreen(
         val t = token() ?: return@LaunchedEffect
         withContext(Dispatchers.IO) {
             runCatching { ContentApi.myProfile(t, userId) }.onSuccess { profile = it }
-            runCatching { ContentApi.myStats(t, userId) }.onSuccess { stats = it }
             runCatching { ContentApi.myWorkExperience(t, userId) }.onSuccess { workEntries = it }
             runCatching { ContentApi.myColleagues(t) }.onSuccess { colleagues = it }
         }
@@ -435,6 +442,74 @@ fun ProfileTabScreen(
         ) { isLoading ->
             if (isLoading) {
                 Box { ShimmerProfileCover(runKey = visitKey) }
+            } else if (showWorks) {
+                // 4ay: لوحة الأعمال — the works list as its own screen (was the أعمالي card).
+                Column(Modifier.fillMaxSize()) {
+                    Row(
+                        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(start = 4.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.absoluteOffset(x = 5.75.dp)) {
+                            HeaderCircleButton({ showWorks = false }) {
+                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(28.dp))
+                            }
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Text(Ps.worksBoard, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    }
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                        ProfileCard {
+                            workEntries.forEach { w ->
+                                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(ProfileBrand.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Filled.Construction, null, tint = ProfileBrand, modifier = Modifier.size(24.dp))
+                                    }
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(w.title, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                        val place = listOfNotNull(w.company, w.city).filter { it.isNotBlank() }.joinToString(" • ")
+                                        if (place.isNotBlank()) Text(place, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text("${w.fromYear} - ${if (w.isCurrent) Ps.workNow else (w.toYear?.toString() ?: "")}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    Icon(Icons.Filled.Edit, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp).clickable { editingWork = w })
+                                    Spacer(Modifier.width(10.dp))
+                                    Icon(Icons.Filled.Delete, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp).clickable { deletingWork = w })
+                                }
+                                Box(Modifier.padding(horizontal = 14.dp).height(1.dp).fillMaxWidth().background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)))
+                            }
+                            Row(
+                                Modifier.fillMaxWidth().clickable { showAddWork = true }.padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(Modifier.size(36.dp).clip(CircleShape).background(ProfileBrand.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+                                    Text("+", fontSize = 20.sp, color = ProfileBrand, fontWeight = FontWeight.Bold)
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Text(Ps.addWork, fontSize = 15.sp, color = ProfileBrand)
+                            }
+                        }
+                        Spacer(Modifier.height(24.dp))
+                    }
+                }
+            } else if (showRatings) {
+                // 4ay: التقييمات — empty state until the ratings feature exists.
+                Column(Modifier.fillMaxSize()) {
+                    Row(
+                        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(start = 4.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.absoluteOffset(x = 5.75.dp)) {
+                            HeaderCircleButton({ showRatings = false }) {
+                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(28.dp))
+                            }
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Text(Ps.ratings, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    }
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(Ps.ratingsEmpty, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
             } else if (showColleagues) {
                 ColleaguesScreen(
                     token = token,
@@ -500,13 +575,17 @@ fun ProfileTabScreen(
                 shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp,
                 modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter).padding(horizontal = 14.dp).offset(y = 26.dp),
             ) {
+                // 4ay (Younis): لوحة الأعمال / التقييمات / الزملاء, tappable, right to left.
                 Row(Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
                     listOf(
-                        stats.applications.toString() to Ps.statsApplications,
-                        stats.posts.toString() to Ps.statsPosts,
-                        stats.jobsPosted.toString() to Ps.statsJobs,
-                    ).forEachIndexed { i, (n, l) ->
-                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Triple(workEntries.size.toString(), Ps.worksBoard, { showWorks = true }),
+                        Triple("0", Ps.ratings, { showRatings = true }),
+                        Triple(colleagues.size.toString(), Ps.colleaguesPlural, { showColleagues = true }),
+                    ).forEachIndexed { i, (n, l, tap) ->
+                        Column(
+                            Modifier.weight(1f).clickable(onClick = tap),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
                             Text(n, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = ProfileBrand)
                             Text(l, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -542,79 +621,30 @@ fun ProfileTabScreen(
             ProfileRow(
                 Icons.Filled.Person, Color(0xFF14B8A6), Ps.accountType,
                 when (p?.accountType) { "employer" -> Ps.typeEmployer; "individual" -> Ps.typeJobSeeker; else -> p?.accountType ?: "" },
-                showChevron = false,
+                locked = true,
+            ) { }
+            // 4ay (Younis): age, governorate and district from registration, read-only + lock.
+            if (p?.age != null) ProfileRow(
+                Icons.Filled.DateRange, Color(0xFFF59E0B), strings.regAge, p?.age?.toString(), locked = true,
+            ) { }
+            val govLabel = p?.governorateId?.let { id ->
+                ContentApi.governorateOptions().firstOrNull { it.first == id }?.second?.let { g ->
+                    when (language) {
+                        ShaghlLanguage.Kurdish -> g.second
+                        ShaghlLanguage.English -> g.third
+                        else -> g.first
+                    }
+                }
+            }
+            if (govLabel != null) ProfileRow(
+                Icons.Filled.LocationOn, Color(0xFF22A06B), strings.regGovernorate, govLabel, locked = true,
+            ) { }
+            if (!p?.district.isNullOrBlank()) ProfileRow(
+                Icons.Filled.Place, Color(0xFF8B5CF6), strings.regDistrict, p?.district, locked = true,
             ) { }
             ProfileRow(Icons.Filled.Edit, ProfileBrand, Ps.bio, p?.bio ?: Ps.bioEmpty) { editingField = "bio" }
             ProfileRow(Icons.Filled.Construction, Color(0xFF8B5CF6), Ps.profession, p?.profession ?: "") { editingField = "profession" }
             ProfileRow(Icons.Filled.LocationOn, Color(0xFF22A06B), Ps.city, p?.city ?: "", last = true) { editingField = "city" }
-        }
-
-        ProfileSectionTitle(Ps.myWork)
-        ProfileCard {
-            workEntries.forEach { w ->
-                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(ProfileBrand.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Filled.Construction, null, tint = ProfileBrand, modifier = Modifier.size(24.dp))
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(w.title, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                        val place = listOfNotNull(w.company, w.city).filter { it.isNotBlank() }.joinToString(" • ")
-                        if (place.isNotBlank()) Text(place, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("${w.fromYear} - ${if (w.isCurrent) Ps.workNow else (w.toYear?.toString() ?: "")}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Icon(Icons.Filled.Edit, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp).clickable { editingWork = w })
-                    Spacer(Modifier.width(10.dp))
-                    Icon(Icons.Filled.Delete, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp).clickable { deletingWork = w })
-                }
-                Box(Modifier.padding(horizontal = 14.dp).height(1.dp).fillMaxWidth().background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)))
-            }
-            Row(
-                Modifier.fillMaxWidth().clickable { showAddWork = true }.padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.size(36.dp).clip(CircleShape).background(ProfileBrand.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
-                    Text("+", fontSize = 20.sp, color = ProfileBrand, fontWeight = FontWeight.Bold)
-                }
-                Spacer(Modifier.width(12.dp))
-                Text(Ps.addWork, fontSize = 15.sp, color = ProfileBrand)
-            }
-        }
-
-        ProfileSectionTitle(Ps.colleagues)
-        ProfileCard {
-            Row(
-                Modifier.fillMaxWidth().clickable { showColleagues = true }.padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (colleagues.isEmpty()) {
-                    Box(Modifier.size(38.dp).clip(CircleShape).background(ProfileBrand.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
-                        Icon(ShaghlIcons.PersonAdd, null, tint = ProfileBrand, modifier = Modifier.size(20.dp))
-                    }
-                } else {
-                    val palette = listOf(Color(0xFF8B5CF6), Color(0xFF22A06B), Color(0xFFF59E0B), Color(0xFF14B8A6))
-                    Row {
-                        colleagues.take(4).forEachIndexed { i, c ->
-                            Box(Modifier.offset(x = (i * 8).dp).size(38.dp).clip(CircleShape).background(palette[i % palette.size]), contentAlignment = Alignment.Center) {
-                                Text((c.fullName.firstOrNull() ?: '؟').toString(), fontSize = 15.sp, color = Color.White, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                }
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("${colleagues.size} ${Ps.colleaguesCount}", fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                    Text(Ps.colleaguesDesc, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Icon(Icons.Filled.KeyboardArrowLeft, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
-            }
-        }
-
-        ProfileSectionTitle(Ps.activity)
-        ProfileCard {
-            ProfileRow(Icons.Filled.List, Color(0xFFF59E0B), Ps.myPosts, stats.posts.toString()) { }
-            ProfileRow(Icons.Filled.Send, ProfileBrand, Ps.myApplications, stats.applications.toString()) { }
-            ProfileRow(ShaghlIcons.Jobs, Color(0xFF14B8A6), Ps.myJobs, stats.jobsPosted.toString(), last = true) { }
         }
 
         ProfileSectionTitle(Ps.settings)
@@ -656,7 +686,7 @@ fun ProfileTabScreen(
         }
 
         Text(
-            text = strings.aboutVersion + " · 4ax",
+            text = strings.aboutVersion + " · 4ay",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -670,12 +700,12 @@ fun ProfileTabScreen(
 }
 
 @Composable
-private fun ProfileSectionTitle(title: String) {
+internal fun ProfileSectionTitle(title: String) {
     Text(title, fontSize = 13.sp, color = ProfileBrand, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
 }
 
 @Composable
-private fun ProfileCard(content: @Composable () -> Unit) {
+internal fun ProfileCard(content: @Composable () -> Unit) {
     Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface, shadowElevation = 1.dp, modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
         Column { content() }
     }
@@ -695,9 +725,11 @@ private fun ProfileRow(
     danger: Boolean = false,
     last: Boolean = false,
     showChevron: Boolean = true,
+    locked: Boolean = false,
     onClick: () -> Unit,
 ) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    // 4ay (Younis): locked rows are read-only and show a small black lock instead of a chevron.
+    Row(Modifier.fillMaxWidth().then(if (locked) Modifier else Modifier.clickable(onClick = onClick)).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(36.dp).clip(CircleShape).background(tint.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
             Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
         }
@@ -705,7 +737,8 @@ private fun ProfileRow(
         Text(title, fontSize = 15.sp, color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
         Spacer(Modifier.weight(1f))
         if (!value.isNullOrBlank()) Text(value, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (!danger && showChevron) Icon(Icons.Filled.KeyboardArrowLeft, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+        if (locked) Icon(Icons.Filled.Lock, null, tint = Color.Black, modifier = Modifier.size(14.dp))
+        else if (!danger && showChevron) Icon(Icons.Filled.KeyboardArrowLeft, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
     }
     if (!last) ProfileRowDivider()
 }

@@ -194,6 +194,7 @@ private fun MainShell(
     val strings = stringsFor(language)
     var overlay by remember { mutableStateOf<String?>(null) }
     var detailJob by remember { mutableStateOf<iq.shaghl.shaghl.dev.data.Job?>(null) }
+    var viewProfile by remember { mutableStateOf<iq.shaghl.shaghl.dev.data.ProfileResult?>(null) }
     var editJob by remember { mutableStateOf<iq.shaghl.shaghl.dev.data.Job?>(null) }
     var applyForJob by remember { mutableStateOf<iq.shaghl.shaghl.dev.data.Job?>(null) }
     val contentVm: ContentViewModel = viewModel()
@@ -299,6 +300,19 @@ private fun MainShell(
         }
         return
     }
+    if (viewProfile != null) {
+        androidx.activity.compose.BackHandler { fadeBack.begin { viewProfile = null } }
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).then(smoothEnterModifier()).then(slideFadeOutModifier(fadeBack.closing))) {
+        PublicProfileScreen(
+            strings = strings,
+            language = language,
+            profile = viewProfile!!,
+            token = tokenProvider,
+            onBack = { fadeBack.begin { viewProfile = null } },
+        )
+        }
+        return
+    }
     if (detailJob != null) {
         androidx.activity.compose.BackHandler { fadeBack.begin { detailJob = null } } // 4ar: same slide-fade as returning from a post
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).then(slideFadeOutModifier(fadeBack.closing))) {
@@ -361,6 +375,7 @@ private fun MainShell(
                 token = tokenProvider,
                 refreshToken = tokenRefresher,
                 onOpenJob = { detailJob = it },
+                onOpenProfile = { viewProfile = it },
                 onBack = close,
             )
             "notifications" -> NotificationsOverlayScreen(

@@ -55,6 +55,7 @@ data class MyProfile(
     val isVerified: Boolean = false,
     val age: Int? = null,
     val governorateId: Int? = null,
+    val district: String? = null,
 )
 
 /** 4av: one accepted colleague from list_connections. */
@@ -276,6 +277,35 @@ object ContentApi {
     fun governorateOptions(): List<Pair<Int, Triple<String, String, String>>> =
         GOVERNORATES.toList().sortedBy { it.first }
 
+
+    /** 4ay: districts (أقضية) per governorate, bundled from the backend `areas` table
+     *  (111 rows, fetched 2026-12-05) so the registration picker opens instantly. */
+    private val AREAS: Map<Int, List<Triple<String, String, String>>> = mapOf(
+        1 to listOf(Triple("الأعظمية", "الأعظمية", "Adhamiyah"), Triple("الكاظمية", "الكاظمية", "Kadhimiya"), Triple("الكرخ", "الكرخ", "Karkh"), Triple("الرصافة", "الرصافة", "Rusafa"), Triple("الصدر", "الصدر", "Sadr"), Triple("أبو غريب", "أبو غريب", "Abu Ghraib"), Triple("المحمودية", "المحمودية", "Mahmudiya"), Triple("التاجي", "التاجي", "Taji"), Triple("المدائن", "المدائن", "Madain")),
+        2 to listOf(Triple("الموصل", "موسڵ", "Mosul"), Triple("الحمدانية", "الحمدانية", "Hamdaniya"), Triple("تلكيف", "تلكيف", "Tel Keppe"), Triple("سنجار", "سنجار", "Sinjar"), Triple("البعاج", "البعاج", "Baaj"), Triple("الحضر", "الحضر", "Hatra"), Triple("تلعفر", "تلعفر", "Tal Afar"), Triple("الشيخان", "الشيخان", "Sheikhan"), Triple("مخمور", "مخمور", "Makhmur")),
+        3 to listOf(Triple("البصرة", "بەسرە", "Basra"), Triple("أبو الخصيب", "أبو الخصيب", "Abu Al-Khaseeb"), Triple("الزبير", "الزبير", "Zubair"), Triple("الفاو", "الفاو", "Faw"), Triple("القرنة", "القرنة", "Qurna"), Triple("المدينة", "المدينة", "Medaina"), Triple("شط العرب", "شط العرب", "Shatt Al-Arab"), Triple("الدير", "الدير", "Al-Deir")),
+        4 to listOf(Triple("أربيل", "هەولێر", "Erbil"), Triple("كويسنجق", "کۆیە", "Koysinjaq"), Triple("شقلاوة", "شەقڵاوە", "Shaqlawa"), Triple("سوران", "سۆران", "Soran"), Triple("ميركسور", "ميركسور", "Mergasur"), Triple("جومان", "جومان", "Choman")),
+        5 to listOf(Triple("السليمانية", "سلێمانی", "Sulaymaniyah"), Triple("جمجمال", "چەمچەماڵ", "Chamchamal"), Triple("دربندخان", "دربندخان", "Darbandikhan"), Triple("دوكان", "دۆکان", "Dokan"), Triple("قرداغو", "قرداغو", "Qaradagh"), Triple("رانية", "ڕانیە", "Ranya"), Triple("كفري", "كفري", "Kifri"), Triple("شاربازير", "شارباژێڕ", "Sharbazher"), Triple("سيد صادق", "سيد صادق", "Said Sadiq"), Triple("بشدر", "بشدر", "Pishdar")),
+        6 to listOf(Triple("دهوك", "دهۆک", "Duhok"), Triple("زاخو", "زاخۆ", "Zakho"), Triple("سيميل", "سێمێل", "Semel"), Triple("العمادية", "ئامێدی", "Amedi"), Triple("بردرش", "بردرش", "Bardarash"), Triple("عقرة", "ئاکرێ", "Akre")),
+        7 to listOf(Triple("كركوك", "کەرکووک", "Kirkuk"), Triple("الحويجة", "الحويجة", "Hawija"), Triple("داقوق", "داقوق", "Daquq"), Triple("دبس", "دبس", "Dibs")),
+        8 to listOf(Triple("الرمادي", "الرمادي", "Ramadi"), Triple("الفلوجة", "الفلوجة", "Fallujah"), Triple("هيت", "هيت", "Hit"), Triple("حديثة", "حديثة", "Haditha"), Triple("القائم", "القائم", "Al-Qaim"), Triple("عنه", "عنه", "Anah"), Triple("راوه", "راوه", "Rawah"), Triple("الرطبة", "الرطبة", "Rutba"), Triple("الكرمة", "الكرمة", "Karma")),
+        9 to listOf(Triple("بعقوبة", "بعقوبة", "Baquba"), Triple("الخالص", "الخالص", "Al-Khalis"), Triple("المقدادية", "المقدادية", "Muqdadiya"), Triple("بلدروز", "بلدروز", "Balad Ruz"), Triple("خانقين", "خانقين", "Khanaqin"), Triple("كفري", "كفري", "Kifri")),
+        10 to listOf(Triple("تكريت", "تكريت", "Tikrit"), Triple("سامراء", "سامراء", "Samarra"), Triple("بيجي", "بيجي", "Baiji"), Triple("الشرقاط", "الشرقاط", "Shirqat"), Triple("طوز خورماتو", "طوز خورماتو", "Tuz Khurmatu"), Triple("الدجيل", "الدجيل", "Dujail"), Triple("بلد", "بلد", "Balad")),
+        11 to listOf(Triple("الحلة", "الحلة", "Hilla"), Triple("المحاويل", "المحاويل", "Mahawil"), Triple("المسيب", "المسيب", "Musayyib"), Triple("الهاشمية", "الهاشمية", "Hashimiya")),
+        12 to listOf(Triple("كربلاء", "كربلاء", "Karbala"), Triple("عين التمر", "عين التمر", "Ain Al-Tamr"), Triple("الهندية", "الهندية", "Hindiya")),
+        13 to listOf(Triple("النجف", "النجف", "Najaf"), Triple("الكوفة", "الكوفة", "Kufa"), Triple("المناذرة", "المناذرة", "Manathira")),
+        14 to listOf(Triple("الكوت", "الكوت", "Kut"), Triple("النعمانية", "النعمانية", "Numaniya"), Triple("الحي", "الحي", "Al-Hay"), Triple("الصويرة", "الصويرة", "Suwayra"), Triple("العزيزية", "العزيزية", "Aziziya"), Triple("بدرة", "بدرة", "Badra")),
+        15 to listOf(Triple("العمارة", "العمارة", "Amara"), Triple("علي الغربي", "علي الغربي", "Ali Al-Gharbi"), Triple("المجر الكبير", "المجر الكبير", "Al-Majar Al-Kabir"), Triple("قلعة صالح", "قلعة صالح", "Qalat Salih"), Triple("ميمونة", "ميمونة", "Maimouna"), Triple("الكحلاء", "الكحلاء", "Kahla")),
+        16 to listOf(Triple("الناصرية", "الناصرية", "Nasiriya"), Triple("الرفاعي", "الرفاعي", "Rifai"), Triple("سوق الشيوخ", "سوق الشيوخ", "Suq Al-Shuyukh"), Triple("الشطرة", "الشطرة", "Shatra"), Triple("الجبايش", "الجبايش", "Chibayish")),
+        17 to listOf(Triple("السماوة", "السماوة", "Samawa"), Triple("الرميثة", "الرميثة", "Rumaitha"), Triple("الخضر", "الخضر", "Al-Khidir"), Triple("الوركاء", "الوركاء", "Warka")),
+        18 to listOf(Triple("الديوانية", "الديوانية", "Diwaniya"), Triple("الشامية", "الشامية", "Shamiya"), Triple("عفك", "عفك", "Afak"), Triple("الحمزة", "الحمزة", "Hamza")),
+        19 to listOf(Triple("حلبجة", "هەڵەبجە", "Halabja"), Triple("خورمال", "خورماڵ", "Khurmal")),
+    )
+
+    /** Districts (ar, ckb, en) of one governorate, in `areas` table order. */
+    fun areaOptions(governorateId: Int): List<Triple<String, String, String>> =
+        AREAS[governorateId].orEmpty()
+
     /** The viewer's account type (individual|employer|company); null when unknown. */
     fun myAccountType(bearer: String, userId: String): String? {
         val arr = JSONArray(get("/profiles?id=eq.$userId&select=account_type&limit=1", bearer))
@@ -305,7 +335,7 @@ object ContentApi {
     /** 4av: the signed-in user's own profile for the حسابي page. city was added with the
      *  profile-page migration; if the column is missing yet (400), retry without it. */
     fun myProfile(bearer: String, userId: String): MyProfile {
-        val full = "/profiles?id=eq.$userId&select=full_name,profession,bio,city,avatar_url,account_type,is_verified,age,governorate_id&limit=1"
+        val full = "/profiles?id=eq.$userId&select=full_name,profession,bio,city,avatar_url,account_type,is_verified,age,governorate_id,district&limit=1"
         val body = try { get(full, bearer) } catch (e: HttpException) {
             if (e.code == 400) get("/profiles?id=eq.$userId&select=full_name,profession,bio,avatar_url,account_type,is_verified&limit=1", bearer) else throw e
         }
@@ -322,6 +352,7 @@ object ContentApi {
             isVerified = j.optBoolean("is_verified"),
             age = if (j.isNull("age")) null else j.optInt("age"),
             governorateId = if (j.isNull("governorate_id")) null else j.optInt("governorate_id"),
+            district = j.optNullableString("district"),
         )
     }
 

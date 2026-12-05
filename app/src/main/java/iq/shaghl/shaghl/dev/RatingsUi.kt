@@ -47,6 +47,56 @@ import iq.shaghl.shaghl.dev.data.RatingItem
 /** 4ba: ratings UI is hidden (reversible). Flip to true to bring back rate button + stat. */
 internal const val RATINGS_UI_ENABLED = false
 
+internal const val MAX_SKILLS = 30
+
+/** 4ba: skills list. Editable on the owner's page, read-only on public profiles. */
+@Composable
+internal fun SkillsScreen(
+    skills: List<String>,
+    editable: Boolean,
+    onBack: () -> Unit,
+    onAdd: (String) -> Unit = {},
+    onRemove: (String) -> Unit = {},
+) {
+    var draft by remember { mutableStateOf("") }
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).systemBarsPadding()) {
+        OverlayHeader(Ps.skillsStat, onBack, size = HeaderSize.TAB, titleShift = 0.dp, titleGap = 24.dp)
+        Spacer(Modifier.height(GlassHeaderInset + 8.dp))
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+            if (editable) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = draft, onValueChange = { if (it.length <= 40) draft = it },
+                        placeholder = { Text("أضف مهارة") }, singleLine = true, modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    TextButton(
+                        enabled = draft.isNotBlank() && skills.size < MAX_SKILLS,
+                        onClick = { onAdd(draft.trim()); draft = "" },
+                    ) { Text("إضافة") }
+                }
+                Spacer(Modifier.height(12.dp))
+            }
+            if (skills.isEmpty()) {
+                Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                    Text("—", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            skills.forEach { s ->
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                        .background(ProfileBrand.copy(alpha = 0.10f)).padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(s, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                    if (editable) Text("✕", fontSize = 16.sp, color = MaterialTheme.colorScheme.error, modifier = Modifier.clickable { onRemove(s) }.padding(4.dp))
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
 internal fun isEmployerType(t: String?) = t == "employer" || t == "company"
 
 /** 4ba: a company's active jobs list (tap a card to open the job). */

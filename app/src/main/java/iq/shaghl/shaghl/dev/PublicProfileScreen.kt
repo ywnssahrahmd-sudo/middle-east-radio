@@ -86,6 +86,7 @@ fun PublicProfileScreen(
     var ratingItems by remember { mutableStateOf<List<iq.shaghl.shaghl.dev.data.RatingItem>>(emptyList()) }
     var showRatings by remember { mutableStateOf(false) }
     var showJobs by remember { mutableStateOf(false) }
+    var showSkills by remember { mutableStateOf(false) }
     var userJobs by remember { mutableStateOf<List<iq.shaghl.shaghl.dev.data.Job>?>(null) }
     LaunchedEffect(profile.id, p?.accountType) {
         if (!isEmployerType(p?.accountType)) return@LaunchedEffect
@@ -157,6 +158,13 @@ fun PublicProfileScreen(
                     }
                 }
             }
+        }
+        return
+    }
+    if (showSkills) {
+        androidx.activity.compose.BackHandler { subFade.begin { showSkills = false } }
+        Box(Modifier.fillMaxSize().then(smoothEnterModifier()).then(slideFadeOutModifier(subFade.closing))) {
+            SkillsScreen(p?.skills.orEmpty(), editable = false, onBack = { subFade.begin { showSkills = false } })
         }
         return
     }
@@ -306,7 +314,7 @@ fun PublicProfileScreen(
                 Row(Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
                     listOf(
                         Triple(works.size.toString(), Ps.worksBoard, {}),
-                        if (isEmployerType(p?.accountType)) Triple(userJobs?.size?.toString() ?: "—", Ps.jobsStat, { showJobs = true }) else Triple("—", Ps.skillsStat, {}),
+                        if (isEmployerType(p?.accountType)) Triple(userJobs?.size?.toString() ?: "—", Ps.jobsStat, { showJobs = true }) else Triple(p?.skills?.size?.toString() ?: "—", Ps.skillsStat, { showSkills = true }),
                         Triple(colleaguesCount?.toString() ?: "—", Ps.colleaguesPlural, { showColleagues = true }),
                     ).forEachIndexed { i, (n, l, tap) ->
                         Column(Modifier.weight(1f).clickable(onClick = tap), horizontalAlignment = Alignment.CenterHorizontally) {

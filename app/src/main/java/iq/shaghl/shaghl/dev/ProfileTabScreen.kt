@@ -214,6 +214,18 @@ fun ProfileTabScreen(
     var showWorks by remember(visitKey) { mutableStateOf(false) }
     var showRatings by remember(visitKey) { mutableStateOf(false) }
     var showJobs by remember(visitKey) { mutableStateOf(false) }
+    var showSkills by remember(visitKey) { mutableStateOf(false) }
+    fun saveSkills(list: List<String>) {
+        val prev = profile
+        profile = profile?.copy(skills = list)
+        scope.launch {
+            val t = token() ?: return@launch
+            val ok = withContext(Dispatchers.IO) {
+                runCatching { ContentApi.updateMyProfile(t, userId, org.json.JSONObject().put("skills", org.json.JSONArray(list))) }.isSuccess
+            }
+            if (!ok) profile = prev
+        }
+    }
     var userJobs by remember(visitKey) { mutableStateOf<List<iq.shaghl.shaghl.dev.data.Job>?>(null) }
     LaunchedEffect(visitKey, userId, profile?.accountType) {
         if (userId.isBlank() || !isEmployerType(profile?.accountType)) return@LaunchedEffect
@@ -479,9 +491,9 @@ fun ProfileTabScreen(
     ) {
         // 4az (Younis): sub-screens (works, ratings, colleagues) fade in and out like the rest
         // of the app; system back closes the open sub-screen with the same fade.
-        val subKey = if (loading) -1 else if (showWorks) 1 else if (showRatings) 2 else if (showJobs) 4 else if (showColleagues) 3 else 0
+        val subKey = if (loading) -1 else if (showWorks) 1 else if (showRatings) 2 else if (showJobs) 4 else if (showSkills) 5 else if (showColleagues) 3 else 0
         androidx.activity.compose.BackHandler(enabled = subKey > 0) {
-            showWorks = false; showRatings = false; showJobs = false; showColleagues = false
+            showWorks = false; showRatings = false; showJobs = false; showSkills = false; showColleagues = false
         }
         Crossfade(
             targetState = subKey,
@@ -542,6 +554,12 @@ fun ProfileTabScreen(
             } else if (key == 2) {
                 // 4az: التقييمات — average + list from the backend.
                 RatingsScreen(ratingItems, ratingAvg, ratingCount, ratingsLoading, onBack = { showRatings = false }, onOpenProfile = onOpenProfile)
+            } else if (key == 5) {
+                SkillsScreen(
+                    profile?.skills.orEmpty(), editable = true, onBack = { showSkills = false },
+                    onAdd = { s -> val cur = profile?.skills.orEmpty(); if (cur.none { it.equals(s, true) } && cur.size < MAX_SKILLS) saveSkills(cur + s) },
+                    onRemove = { s -> saveSkills(profile?.skills.orEmpty().filter { it != s }) },
+                )
             } else if (key == 4) {
                 UserJobsScreen(userJobs.orEmpty(), userJobs == null, strings, language, onBack = { showJobs = false }, onOpenJob = onOpenJob)
             } else if (key == 3) {
@@ -618,7 +636,7 @@ fun ProfileTabScreen(
                 Row(Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
                     listOf(
                         Triple(workEntries.size.toString(), Ps.worksBoard, { showWorks = true }),
-                        if (isEmployerType(p?.accountType)) Triple(userJobs?.size?.toString() ?: "—", Ps.jobsStat, { showJobs = true }) else Triple("—", Ps.skillsStat, {}),
+                        if (isEmployerType(p?.accountType)) Triple(userJobs?.size?.toString() ?: "—", Ps.jobsStat, { showJobs = true }) else Triple(p?.skills?.size?.toString() ?: "0", Ps.skillsStat, { showSkills = true }),
                         Triple(colleagues.size.toString(), Ps.colleaguesPlural, { showColleagues = true }),
                     ).forEachIndexed { i, (n, l, tap) ->
                         Column(
@@ -697,7 +715,7 @@ fun ProfileTabScreen(
         }
 
         Text(
-            text = strings.aboutVersion + " · 4ba",
+            text = strings.aboutVersion + " · 4bb",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -715,8 +733,24 @@ fun ProfileTabScreen(
  *  every tab visit (visitKey), so an admin un-verify drops it on the next view. */
 @Composable
 internal fun VerifiedBadge(modifier: Modifier = Modifier) {
-    Box(modifier.size(20.dp).clip(CircleShape).background(Color(0xFF22C55E)), contentAlignment = Alignment.Center) {
-        Icon(Icons.Filled.Check, null, tint = Color.White, modifier = Modifier.size(13.dp))
+    // 4bb: version 60 badge from his screenshot: green 10-lobe scalloped seal (#1B9A49) + white check, ~18dp.
+    androidx.compose.foundation.Canvas(modifier.size(18.dp)) {
+        val cx = size.width / 2f; val cy = size.height / 2f; val r = size.minDimension / 2f
+        val path = androidx.compose.ui.graphics.Path()
+        val steps = 160
+        for (i in 0..steps) {
+            val th = (2.0 * Math.PI * i / steps)
+            val rr = r * (0.90f + 0.10f * Math.cos(10 * th).toFloat())
+            val x = cx + rr * Math.cos(th).toFloat(); val y = cy + rr * Math.sin(th).toFloat()
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        path.close()
+        drawPath(path, Color(0xFF1B9A49))
+        val w = size.width
+        val chk = androidx.compose.ui.graphics.Path().apply {
+            moveTo(w * 0.28f, w * 0.52f); lineTo(w * 0.44f, w * 0.68f); lineTo(w * 0.73f, w * 0.34f)
+        }
+        drawPath(chk, Color.White, style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.11f, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
     }
 }
 

@@ -54,23 +54,28 @@ import dev.chrisbanes.haze.hazeEffect
  */
 @Immutable
 data class ShaghlNavBarStyle(
-    val height: Dp = 68.dp,
+    // Dec 12 2026: HAKAM's capsule geometry, copied from HakamNavBar.kt
+    // (NavBarStyle): 64dp tall, 16dp side margins, 32dp radius, 56x48 lens,
+    // 26dp icon, 14dp shadow. Replaces the earlier 68dp / 30dp bar.
+    val height: Dp = 64.dp,
     val sideMargin: Dp = 16.dp,
     val bottomMargin: Dp = 8.dp,
-    val radius: Dp = 30.dp,
+    val radius: Dp = 32.dp,
     val glassTint: Color = Color(0x7528302E),   // rgba(40,48,46,.46) over the blur
     val fallbackTint: Color = Color(0xE61C2220),  // API < 31: no blur, a denser tint
     val blur: Dp = 28.dp,
     val rimTop: Color = Color(0x4DFFFFFF),
     val rimBottom: Color = Color(0x14FFFFFF),
     val shadow: Dp = 14.dp,
-    val lens: Color = Color(0x1AFFFFFF),
-    val lensRim: Color = Color(0x47FFFFFF),
+    // Dec 12 2026: the selected tab's pill is filled with the yellow accent and
+    // the icon and label on top are dark ink. No lens tint, no rim gradient.
+    val lens: Color = ShaghlColors.BarSelectedPill,
+    val lensRim: Color = ShaghlColors.BarSelectedPill,
     val lensWidth: Dp = 56.dp,
-    val lensHeight: Dp = 52.dp,
+    val lensHeight: Dp = 48.dp,
     val iconSize: Dp = 26.dp,
-    val selected: Color = ShaghlColors.BlueDark, // Shaghl brand blue, readable on dark glass
-    val unselected: Color = Color(0xFFB7BCC5),
+    val selected: Color = ShaghlColors.BarSelectedContent, // dark ink on the yellow pill
+    val unselected: Color = ShaghlColors.BarUnselectedContent,
 )
 
 val ShaghlGlassNavBarStyle = ShaghlNavBarStyle()

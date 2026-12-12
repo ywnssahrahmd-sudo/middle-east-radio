@@ -3,47 +3,72 @@ package iq.shaghl.core.ui
 import androidx.compose.ui.graphics.Color
 
 /**
- * Shaghl brand palette, exact values from the shipped Flutter v62 theme
- * (DESIGN_SPEC_v62.md, commit b13c105). Style: flat, no elevation, no shadows,
- * no surface tint.
+ * Palette, Dec 12 2026 dark conversion (user's approved mock).
+ *
+ * Dark app: vertical gradient #262626 (top) to #151515 (bottom) on every screen.
+ * Primary accent is yellow #F0B429; green #34A853 and red #EA4335 are secondary
+ * accents only. Text and icons are near-white. Cards are flat with a hairline
+ * border: no shadows, no elevation, no surface tint.
+ *
+ * The Light* names are kept so existing call sites still compile; they now carry
+ * the dark values. New code should use the semantic tokens.
  */
 object ShaghlColors {
-    // Brand
-    val Blue = Color(0xFF0880BF)
-    val BlueDark = Color(0xFF6BB3D9)
-    val LogoBlue = Color(0xFF0880BF) // adaptive icon background and flat logo
+    val Yellow = Color(0xFFF0B429)
+    val YellowDark = Color(0xFFFFD24D)
+    val Primary = Color(0xFFF0B429)
+    val OnPrimary = Color(0xFF151515)
+    val Blue = Color(0xFFF0B429)
+    val BlueDark = Color(0xFFFFD24D)
+    val LogoBlue = Color(0xFFF0B429)
 
-    // Accents
-    val Yellow = Color(0xFF977D11)
-    val YellowDark = Color(0xFFE6BD19)
-    val Red = Color(0xFFEA4E45)
-    val RedDark = Color(0xFFEF7771)
-    val BadgeRed = Color(0xFFE5483F)       // unread-count badge
-    val VerificationGreen = Color(0xFF16A34A) // verification badge ONLY
+    val Green = Color(0xFF34A853)
+    val VerificationGreen = Color(0xFF34A853)
+    val Red = Color(0xFFEA4335)
+    val RedDark = Color(0xFFFF6B5E)
+    val BadgeRed = Color(0xFFEA4335)
+    val OnSecondaryAccent = Color(0xFF151515)
 
-    // Light theme
-    val LightBackground = Color(0xFFF2F2F7) // scaffold, iOS grouped
-    val LightSurface = Color(0xFFFFFFFF)    // cards
-    val LightText = Color(0xFF181C20)
-    val LightTextMuted = Color(0xFF42474E)
-    val LightOutline = Color(0xFF72787E)
-    val LightSeparator = Color(0xFFD1D1D6)  // borders, 0.5dp dividers
-    val LightSkeleton = Color(0xFFE5E5EA)   // shimmer base / chips
-    val LightSelectedPill = Color(0xFFE3F1F9) // secondaryContainer: selected pill, tinted buttons
+    val BgTop = Color(0xFF262626)
+    val BgBottom = Color(0xFF151515)
+    val Surface = Color(0xFF1E1E1E)
+    val SurfaceRaised = Color(0xFF232323)
+    val Hairline = Color(0xFF3A3A3A)
+    val Divider = Color(0xFF2E2E2E)
 
-    // Dark theme
-    val DarkBackground = Color(0xFF000000)
-    val DarkSurface = Color(0xFF1C1C1E)
-    val DarkText = Color(0xFFE0E2E8)
-    val DarkTextMuted = Color(0xFFC2C7CE)
-    val DarkOutline = Color(0xFF8C9198)
-    val DarkSeparator = Color(0xFF38383A)
-    val DarkSkeleton = Color(0xFF2C2C2E)
-    val DarkSelectedPill = Color(0xFF0D2F44)
+    val TextPrimary = Color(0xFFF2F2F2)
+    val TextSecondary = Color(0xFFBDBDBD)
+    val TextMuted = Color(0xFF9E9E9E)
+    val Ink = Color(0xFF151515)
 
-    // Chip (red tint)
-    val LightChipBg = Color(0xFFFBEAE8)
-    val LightChipText = Color(0xFFC21626)
-    val DarkChipBg = Color(0xFF3A1A18)
-    val DarkChipText = Color(0xFFEF7771)
+    val BarBackground = Color(0xFF1C1C1C)
+    val BarBorder = Color(0xFF3A3A3A)
+    val BarSelectedPill = Color(0xFFF0B429)
+    val BarSelectedContent = Color(0xFF151515)
+    val BarUnselectedContent = Color(0xFFBDBDBD)
+
+    val LightBackground = BgBottom
+    val LightSurface = Surface
+    val LightText = TextPrimary
+    val LightTextMuted = TextSecondary
+    val LightOutline = Hairline
+    val LightSeparator = Hairline
+    val LightSkeleton = Color(0xFF2C2C2C)
+    val LightSelectedPill = Color(0xFF3A2F12)
+
+    val DarkBackground = BgBottom
+    val DarkSurface = Surface
+    val DarkText = TextPrimary
+    val DarkTextMuted = TextSecondary
+    val DarkOutline = Hairline
+    val DarkSeparator = Hairline
+    val DarkSkeleton = Color(0xFF2C2C2C)
+    val DarkSelectedPill = Color(0xFF3A2F12)
+
+    val ChipBg = Color(0xFF3A2F12)
+    val ChipText = Color(0xFFF0B429)
+    val LightChipBg = ChipBg
+    val LightChipText = ChipText
+    val DarkChipBg = ChipBg
+    val DarkChipText = ChipText
 }

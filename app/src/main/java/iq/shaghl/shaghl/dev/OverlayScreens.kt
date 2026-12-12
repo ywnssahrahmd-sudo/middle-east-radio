@@ -92,21 +92,16 @@ object GlassHaze { val state = dev.chrisbanes.haze.HazeState() }
 val GlassHeaderInset = 66.dp
 /** Home has the taller header (8 + 66 + 8). */
 val GlassHeaderInsetTall = 82.dp
-val GlassInsetChat = 74.dp
-val GlassInsetInner = 60.dp
+val GlassInsetChat = 70.dp   // HAKAM capsule bar is 64dp tall (was 68dp)
+val GlassInsetInner = 56.dp  // HAKAM capsule bar is 64dp tall (was 68dp)
 /** 4ab header sizes: Home tall (66), main tabs one shared size (50), Chat its own (58), pushed inner screens their own (44). */
 internal enum class HeaderSize(val height: androidx.compose.ui.unit.Dp, val titleSp: Float) {
     HOME(66.dp, 29f), TAB(50.dp, 21.4f), CHAT(58.dp, 24f), INNER(44.dp, 23f)
 }
-/** 4ae: Noto Kufi Arabic (SIL OFL, bundled in res/font, variable weight) for header titles only. */
-@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
-internal val HeaderKufi = androidx.compose.ui.text.font.FontFamily(
-    androidx.compose.ui.text.font.Font(
-        R.font.noto_kufi_arabic,
-        weight = androidx.compose.ui.text.font.FontWeight.Bold,
-        variationSettings = androidx.compose.ui.text.font.FontVariation.Settings(androidx.compose.ui.text.font.FontVariation.weight(700)),
-    ),
-)
+/** Header titles use the app font, Almarai (user's instruction, Dec 12 2026). */
+internal val HeaderKufi: androidx.compose.ui.text.font.FontFamily
+    get() = iq.shaghl.core.ui.ShaghlTypography.Almarai
+
 internal val LocalHeaderSize = androidx.compose.runtime.compositionLocalOf { HeaderSize.TAB }
 
 /** 4aj (Younis): pushed screens glide in softly (fade + short slide from the left edge)

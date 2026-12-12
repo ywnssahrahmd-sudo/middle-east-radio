@@ -4,60 +4,59 @@ import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 /**
- * Typography for Shaghl — the HAKAM design-system type ramp applied app-wide
- * (user's choice, phase 2d), replacing the earlier Rubik-heading v62 scale.
+ * Almarai everywhere (user's instruction, Dec 12 2026). One family for every
+ * Material 3 role; no other family is used anywhere in the app.
  *
- * Body/labels: IBM Plex Sans Arabic Medium (covers Arabic, Latin and Sorani).
- * Display/headings: Noto Kufi Arabic variable font (600/700/900 via variation).
- * Both bundled so they work offline. Nothing under 12sp, nothing Light/Thin.
+ * Almarai ships Regular, Bold and ExtraBold only, so the weight mapping is:
+ * Light / Normal / Medium -> almarai_regular, SemiBold / Bold -> almarai_bold,
+ * Black -> almarai_extrabold.
+ *
+ * Ramp: headings and titles Bold, body Normal (16/15/13sp), labelLarge Bold,
+ * labelMedium and labelSmall Normal, with labelSmall Bold only for the selected
+ * bottom-bar tab.
  */
 object ShaghlTypography {
 
-    val PlexArabic = FontFamily(
-        Font(R.font.plex_arabic_regular, FontWeight.Normal),
-        Font(R.font.plex_arabic_medium, FontWeight.Medium),
-        Font(R.font.plex_arabic_semibold, FontWeight.SemiBold),
-        Font(R.font.plex_arabic_bold, FontWeight.Bold),
+    val Almarai = FontFamily(
+        Font(R.font.almarai_regular, FontWeight.Light),
+        Font(R.font.almarai_regular, FontWeight.Normal),
+        Font(R.font.almarai_regular, FontWeight.Medium),
+        Font(R.font.almarai_bold, FontWeight.SemiBold),
+        Font(R.font.almarai_bold, FontWeight.Bold),
+        Font(R.font.almarai_extrabold, FontWeight.Black),
     )
 
-    @OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
-    // Headings: IBM Plex Arabic too (user's call, Dec 3 9:11 PM, replacing Almarai).
-    // Name kept so every heading style still points at it; weights map to Plex SemiBold/Bold.
-    val KufiDisplay = FontFamily(
-        Font(R.font.plex_arabic_semibold, FontWeight.SemiBold),
-        Font(R.font.plex_arabic_bold, FontWeight.Bold),
-        Font(R.font.plex_arabic_bold, FontWeight.Black),
-    )
+    /** Kept so call sites that still name the old families compile. */
+    val PlexArabic = Almarai
+    val KufiDisplay = Almarai
 
     private val base = Typography()
 
-    /** HAKAM 0.8.3 type scale, verbatim (families renamed). */
     val ShaghlType = Typography(
-        displayLarge = base.displayLarge.copy(fontFamily = KufiDisplay, fontWeight = FontWeight.Bold),
-        displayMedium = base.displayMedium.copy(fontFamily = KufiDisplay, fontWeight = FontWeight.Bold),
-        displaySmall = base.displaySmall.copy(fontFamily = KufiDisplay, fontWeight = FontWeight.SemiBold),
-        headlineLarge = base.headlineLarge.copy(fontFamily = KufiDisplay, fontWeight = FontWeight.SemiBold),
-        headlineMedium = base.headlineMedium.copy(fontFamily = KufiDisplay, fontWeight = FontWeight.SemiBold),
-        headlineSmall = base.headlineSmall.copy(fontFamily = KufiDisplay, fontWeight = FontWeight.SemiBold),
-        titleLarge = base.titleLarge.copy(fontFamily = PlexArabic, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 28.sp),
-        titleMedium = base.titleMedium.copy(fontFamily = PlexArabic, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 24.sp),
-        titleSmall = base.titleSmall.copy(fontFamily = PlexArabic, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp),
-        bodyLarge = base.bodyLarge.copy(fontFamily = PlexArabic, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 24.sp),
-        bodyMedium = base.bodyMedium.copy(fontFamily = PlexArabic, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 21.sp),
-        bodySmall = base.bodySmall.copy(fontFamily = PlexArabic, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 17.sp),
-        labelLarge = base.labelLarge.copy(fontFamily = PlexArabic, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 20.sp),
-        labelMedium = base.labelMedium.copy(fontFamily = PlexArabic, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp),
-        labelSmall = base.labelSmall.copy(fontFamily = PlexArabic, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp),
+        displayLarge = base.displayLarge.copy(fontFamily = Almarai, fontWeight = FontWeight.Bold),
+        displayMedium = base.displayMedium.copy(fontFamily = Almarai, fontWeight = FontWeight.Bold),
+        displaySmall = base.displaySmall.copy(fontFamily = Almarai, fontWeight = FontWeight.Bold),
+        headlineLarge = base.headlineLarge.copy(fontFamily = Almarai, fontWeight = FontWeight.Bold),
+        headlineMedium = base.headlineMedium.copy(fontFamily = Almarai, fontWeight = FontWeight.Bold),
+        headlineSmall = base.headlineSmall.copy(fontFamily = Almarai, fontWeight = FontWeight.Bold),
+        titleLarge = base.titleLarge.copy(fontFamily = Almarai, fontWeight = FontWeight.Bold, fontSize = 22.sp, lineHeight = 30.sp),
+        titleMedium = base.titleMedium.copy(fontFamily = Almarai, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 24.sp),
+        titleSmall = base.titleSmall.copy(fontFamily = Almarai, fontWeight = FontWeight.Bold, fontSize = 14.sp, lineHeight = 20.sp),
+        bodyLarge = base.bodyLarge.copy(fontFamily = Almarai, fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 26.sp),
+        bodyMedium = base.bodyMedium.copy(fontFamily = Almarai, fontWeight = FontWeight.Normal, fontSize = 15.sp, lineHeight = 24.sp),
+        bodySmall = base.bodySmall.copy(fontFamily = Almarai, fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 19.sp),
+        labelLarge = base.labelLarge.copy(fontFamily = Almarai, fontWeight = FontWeight.Bold, fontSize = 14.sp, lineHeight = 20.sp),
+        labelMedium = base.labelMedium.copy(fontFamily = Almarai, fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 16.sp),
+        labelSmall = base.labelSmall.copy(fontFamily = Almarai, fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 16.sp),
     )
 
-    /** Bottom bar label: HAKAM's labelSmall metrics (12sp/16); the bar applies Medium. */
+    /** Bottom bar label; the selected tab applies Bold. */
     val BottomBarLabel = TextStyle(
-        fontFamily = PlexArabic,
+        fontFamily = Almarai,
         fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
         lineHeight = 16.sp,

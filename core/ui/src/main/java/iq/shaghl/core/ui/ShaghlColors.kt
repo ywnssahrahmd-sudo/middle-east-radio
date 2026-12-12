@@ -5,13 +5,15 @@ import androidx.compose.ui.graphics.Color
 /**
  * Palette, blue (user's latest word, Dec 12 2026). Replaces the yellow scheme.
  *
- * Background #F5F6F8, cards #FFFFFF, borders #E5E8EC. Primary #0099DA with the
- * main CTAs on a #0099DA to #075B91 gradient; secondary buttons #E6F4FC. Text
- * #202124 primary and #777E87 secondary. Active icons and the selected bottom
- * bar pill #0099DA with white ink. Green and red are status colours only.
+ * Background #F5F6F8, cards #FFFFFF, borders #E5E8EC. Primary #0F6FA8 (the
+ * deeper blue the user picked on Dec 12 2026) with the main CTAs on a #0F6FA8
+ * to #08405F gradient; secondary buttons #E6F4FC. Text #202124 primary and
+ * #777E87 secondary. Active icons and the selected bottom bar pill #0F6FA8
+ * with white ink. Green and red are status colours only.
  *
  * Contrast (measured): #202124 on #F5F6F8 14.9:1, on white 16.9:1. White on
- * #0099DA 3.20:1, on the gradient end #075B91 7.21:1. #777E87 on #F5F6F8 is
+ * #0F6FA8 5.45:1, on the gradient end #08405F 11.0:1, and #0F6FA8 on the app
+ * background 5.0:1, so price figures clear the body threshold. #777E87 on #F5F6F8 is
  * 3.79:1, so secondary text ships as #6B727B (4.50:1 on the app background,
  * 4.86:1 on white) to clear the body threshold.
  */

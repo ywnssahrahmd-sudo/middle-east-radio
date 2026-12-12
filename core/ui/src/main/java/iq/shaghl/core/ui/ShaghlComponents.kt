@@ -52,7 +52,7 @@ val ShaghlButtonShape = RoundedCornerShape(21.dp)
 
 @Composable
 fun ShaghlPrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    // 4br: primary CTAs carry the blue gradient #0099DA to #075B91 with white ink.
+    // 4br: primary CTAs carry the blue gradient #0F6FA8 to #08405F with white ink.
     Button(
         onClick = onClick,
         modifier = modifier,

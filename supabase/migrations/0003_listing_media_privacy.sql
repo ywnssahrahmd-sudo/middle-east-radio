@@ -73,3 +73,13 @@ returns table(name text) language sql security definer set search_path = public 
     and not exists (select 1 from public.listings l
                     where l.id::text = (storage.foldername(o.name))[2]);
 $$;
+
+-- RUNNING THE ORPHAN SWEEP
+-- Deletion of storage rows is blocked in SQL ("Direct deletion from storage
+-- tables is not allowed. Use the Storage API instead."), and pg_cron is not
+-- installed on this project. So the sweep is an ADMIN ACTION, not a scheduled
+-- database job: call public.orphan_listing_media() to list objects whose
+-- listing row is gone, then delete them through the Storage API with an admin
+-- token (the listing_media_admin_delete policy lets an is_admin caller delete
+-- any object in the bucket). The app also rolls back its own uploads when the
+-- insert fails, so orphans only appear after a crash mid-post.

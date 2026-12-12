@@ -80,12 +80,17 @@ object ShaghlTypography {
         labelSmall = base.labelSmall.copy(fontFamily = Body, fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 16.sp),
     )
 
-    /** Bottom bar label: body face, bold only for the selected tab. */
+    /**
+     * Bottom bar label. 4bo: explicit 11sp/14 line box with font padding off, so
+     * the taller Hagrid metrics cannot push the label past the lens edge.
+     */
+    @OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
     val BottomBarLabel = TextStyle(
         fontFamily = Body,
         fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
+        fontSize = 11.sp,
+        lineHeight = 14.sp,
+        platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
     )
 }
 

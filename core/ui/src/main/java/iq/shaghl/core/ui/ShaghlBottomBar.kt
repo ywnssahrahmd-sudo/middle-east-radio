@@ -57,7 +57,9 @@ data class ShaghlNavBarStyle(
     // Dec 12 2026: HAKAM's capsule geometry, copied from HakamNavBar.kt
     // (NavBarStyle): 64dp tall, 16dp side margins, 32dp radius, 56x48 lens,
     // 26dp icon, 14dp shadow. Replaces the earlier 68dp / 30dp bar.
-    val height: Dp = 64.dp,
+    // 4bo: raised from HAKAM's 64dp so icon + label + padding fits with the
+    // taller Hagrid line box; the label was being cut at the bar's bottom edge.
+    val height: Dp = 68.dp,
     val sideMargin: Dp = 16.dp,
     val bottomMargin: Dp = 8.dp,
     val radius: Dp = 32.dp,
@@ -71,9 +73,9 @@ data class ShaghlNavBarStyle(
     // the icon and label on top are dark ink. No lens tint, no rim gradient.
     val lens: Color = ShaghlColors.BarSelectedPill,
     val lensRim: Color = ShaghlColors.BarSelectedPill,
-    val lensWidth: Dp = 56.dp,
-    val lensHeight: Dp = 48.dp,
-    val iconSize: Dp = 26.dp,
+    val lensWidth: Dp = 64.dp,
+    val lensHeight: Dp = 52.dp,
+    val iconSize: Dp = 22.dp,
     val selected: Color = ShaghlColors.BarSelectedContent, // dark ink on the yellow pill
     val unselected: Color = ShaghlColors.BarUnselectedContent,
 )
@@ -206,6 +208,7 @@ fun ShaghlBottomBar(
                     Text(
                         tab.label, color = c, maxLines = 1, overflow = TextOverflow.Visible, softWrap = false,
                         style = ShaghlTypography.BottomBarLabel.copy(fontWeight = FontWeight.SemiBold),
+                        modifier = Modifier.padding(bottom = 2.dp),
                     )
                 }
             }

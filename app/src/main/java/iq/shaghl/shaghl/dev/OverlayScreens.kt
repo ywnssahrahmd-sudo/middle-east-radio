@@ -92,8 +92,8 @@ object GlassHaze { val state = dev.chrisbanes.haze.HazeState() }
 val GlassHeaderInset = 66.dp
 /** Home has the taller header (8 + 66 + 8). */
 val GlassHeaderInsetTall = 82.dp
-val GlassInsetChat = 70.dp   // HAKAM capsule bar is 64dp tall (was 68dp)
-val GlassInsetInner = 56.dp  // HAKAM capsule bar is 64dp tall (was 68dp)
+val GlassInsetChat = 74.dp   // capsule bar is 68dp tall plus margins
+val GlassInsetInner = 60.dp  // capsule bar is 68dp tall plus margins
 /** 4ab header sizes: Home tall (66), main tabs one shared size (50), Chat its own (58), pushed inner screens their own (44). */
 internal enum class HeaderSize(val height: androidx.compose.ui.unit.Dp, val titleSp: Float) {
     HOME(66.dp, 29f), TAB(50.dp, 21.4f), CHAT(58.dp, 24f), INNER(44.dp, 23f)

@@ -211,16 +211,16 @@ fun GeoOptionsField(
 /** Country dropdown (Arab countries). */
 @Composable
 fun CountryPickerField(selected: String?, placeholder: String, onPick: (String) -> Unit) =
-    GeoOptionsField(selected, placeholder, ARAB_COUNTRIES, onPick)
+    GeoOptionsField(selected, placeholder, ARAB_COUNTRIES, label = Fs.country, onPick = onPick)
 
 /** Governorate dropdown for one country. */
 @Composable
 fun GeoGovernorateField(country: String, selected: String?, onPick: (String) -> Unit) =
-    GeoOptionsField(selected, Fs.governorate, ArabGeo.country(country).governorates.map { it.name }, onPick)
+    GeoOptionsField(selected, Fs.governorate, ArabGeo.country(country).governorates.map { it.name }, label = Fs.governorate, onPick = onPick)
 
 /** قضاء (district) dropdown for one governorate of one country. */
 @Composable
 fun GeoDistrictField(country: String, governorate: String?, selected: String?, onPick: (String) -> Unit) {
     val districts = ArabGeo.country(country).governorates.firstOrNull { it.name == governorate }?.districts.orEmpty()
-    GeoOptionsField(selected, Fs.district, districts, onPick)
+    GeoOptionsField(selected, Fs.district, districts, label = Fs.district, onPick = onPick)
 }

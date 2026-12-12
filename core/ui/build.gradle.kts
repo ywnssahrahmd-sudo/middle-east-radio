@@ -32,4 +32,8 @@ dependencies {
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("dev.chrisbanes.haze:haze:1.6.10")
+    // Banner slot: AdMob fill plus in-house image banners behind one component.
+    implementation("com.google.android.gms:play-services-ads:23.3.0")
+    implementation("io.coil-kt:coil-compose:2.6.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
 }

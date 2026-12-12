@@ -88,7 +88,9 @@ fun capNameInput(input: String): String = input.take(NAME_MAX_LEN)
 @Composable
 fun NameLengthCounter(current: Int, modifier: Modifier = Modifier) {
     Text(
-        text = "$current / $NAME_MAX_LEN",
+        // 4bn: an RTL paragraph reorders the two numbers around the neutral slash,
+        // so the counter read "20 / 4". LRM pins the whole run to LTR order.
+        text = "\u200E$current / $NAME_MAX_LEN",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.End,
@@ -106,11 +108,20 @@ fun ShaghlTextField(
     keyboardType: KeyboardType = KeyboardType.Text,
 ) {
     var passwordVisible by remember { mutableStateOf(false) }
+    // 4bn: the floating label sat on the outline and got clipped by it in RTL.
+    // The label now sits above the field like the geo pickers, and every field
+    // is 56dp tall so login and signup line up.
+    Column(modifier.fillMaxWidth()) {
+    Text(
+        text = label,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Spacer(Modifier.height(6.dp))
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        label = { Text(label) },
-        modifier = modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().height(56.dp),
         shape = RoundedCornerShape(12.dp),
         textStyle = MaterialTheme.typography.bodyLarge,
         colors = OutlinedTextFieldDefaults.colors(
@@ -133,6 +144,7 @@ fun ShaghlTextField(
             }
         } else null,
     )
+    }
 }
 
 /** Centered empty state with a short message. */

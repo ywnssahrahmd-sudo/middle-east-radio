@@ -118,34 +118,29 @@ fun HomeScreen(
             FeaturedJobsCarousel(featured, strings, language, onOpenJob)
             Spacer(Modifier.height(14.dp))
         }
-        HomeCategoryChips(selectedCat, strings.homeAllCategories) { selectedCat = it }
-        Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(strings.homeLatestTitle, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            Text(
-                text = when (language) { ShaghlLanguage.Arabic -> "عرض الكل"; ShaghlLanguage.Kurdish -> "هەمووی ببینە"; else -> "View all" },
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onViewAll).padding(horizontal = 6.dp, vertical = 4.dp),
-            )
-        }
+        // 4bn (user, Dec 12 2026): jobs are removed from the app. Home is the
+        // paid-ads surface: the rotating ad card on top, then the promoted
+        // listings, then an explicit empty state until the listings backend and
+        // the paid flag exist. The banner slot sits at the bottom, in MainActivity.
+        HomeSectionTitle(
+            when (language) {
+                ShaghlLanguage.Arabic -> "إعلانات مدفوعة"
+                ShaghlLanguage.Kurdish -> "ڕیکلامی پارەدان"
+                else -> "Paid ads"
+            },
+        )
         Spacer(Modifier.height(8.dp))
-        if (latest.isEmpty()) {
-            Text(
-                text = strings.jobsEmpty,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
-                textAlign = TextAlign.Center,
-            )
-        } else {
-            latest.forEach { job ->
-                Box(Modifier.padding(horizontal = 16.dp)) {
-                    JobCard(job = job, strings = strings, language = language, onClick = { onOpenJob(job) })
-                }
-                Spacer(Modifier.height(10.dp))
-            }
-        }
+        Text(
+            text = when (language) {
+                ShaghlLanguage.Arabic -> "لا توجد إعلانات مدفوعة حالياً. الإعلان المدفوع يظهر هنا أولاً."
+                ShaghlLanguage.Kurdish -> "ئێستا ڕیکلامی پارەدان نییە."
+                else -> "No paid ads yet. Paid listings appear here first."
+            },
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 18.dp),
+            textAlign = TextAlign.Center,
+        )
         Spacer(Modifier.height(16.dp))
         }
             }

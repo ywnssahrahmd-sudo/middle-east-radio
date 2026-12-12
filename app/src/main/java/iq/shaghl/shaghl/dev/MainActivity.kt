@@ -248,7 +248,7 @@ private fun MainShell(
 
     val tabs = listOf(
         ShaghlTab(strings.tabHome, ShaghlIcons.House, ShaghlIcons.HouseFill),
-        ShaghlTab(strings.tabJobs, ShaghlIcons.Jobs, ShaghlIcons.JobsFill),
+        // 4bn: the jobs tab is gone; the tab list is home, platform, messages, profile.
         // 4bd (his final word): المنصة tab rings logo in ONE uniform tone - same gray unselected / same light blue selected as every other tab; size and position unchanged.
         ShaghlTab(strings.tabPlatform, ShaghlIcons.Platform, ShaghlIcons.PlatformFill, iconScale = 1.15f, iconPainter = androidx.compose.ui.res.painterResource(R.drawable.shaghl_mark_white)),
         ShaghlTab(strings.tabMessages, ShaghlIcons.Messages, ShaghlIcons.MessagesFill, badgeCount = MessagesStore.totalUnread),
@@ -462,7 +462,7 @@ private fun MainShell(
                         jobs = homeJobs.data.orEmpty(),
                         language = language,
                         onOpenJob = { detailJob = it },
-                        onViewAll = { selectedTab = 1; ShimmerSkip.active = false; visitCounter++ },
+                        onViewAll = { ShimmerSkip.active = false; visitCounter++ },
                         onOpenRequests = { overlay = "applications" },
                         onOpenNotifications = { overlay = "notifications" },
                         onOpenSearch = { overlay = "search" },
@@ -478,23 +478,7 @@ private fun MainShell(
                             .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
                     )
                 }
-                1 -> JobsTabScreen(
-                    strings = strings,
-                    language = language,
-                    visitKey = visitCounter,
-                    viewModel = contentVm,
-                    token = tokenProvider,
-                    refreshToken = tokenRefresher,
-                    onOpenDetails = { detailJob = it },
-                    accountType = accountType,
-                    accountTypeError = accountTypeError,
-                    onRetryAccountType = { contentVm.loadAccountType(tokenProvider, tokenRefresher, sessionUserId) },
-                    onPostJob = { overlay = "postJob" },
-                    viewerId = sessionUserId,
-                    onEditJob = { editJob = it },
-                    modifier = Modifier.padding(padding),
-                )
-                2 -> PostsTabScreen(
+                1 -> PostsTabScreen(
                     strings = strings,
                     visitKey = visitCounter,
                     viewModel = contentVm,
@@ -504,9 +488,9 @@ private fun MainShell(
                     modifier = Modifier.padding(padding),
                     onOpenProfile = { id, name, av -> viewProfile = iq.shaghl.shaghl.dev.data.ProfileResult(id, name ?: "", null, av) },
                 )
-                3 -> MessagesTabScreen(modifier = Modifier.padding(padding), openRequest = pendingChat, onOpenHandled = { pendingChat = null },
+                2 -> MessagesTabScreen(modifier = Modifier.padding(padding), openRequest = pendingChat, onOpenHandled = { pendingChat = null },
                     onOpenProfile = { id, name, av -> viewProfile = iq.shaghl.shaghl.dev.data.ProfileResult(id, name, null, av) })
-                4 -> ProfileTabScreen(
+                3 -> ProfileTabScreen(
                     strings = strings,
                     language = language,
                     onLanguageChange = onLanguageChange,

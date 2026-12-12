@@ -2,6 +2,7 @@ package iq.shaghl.shaghl.dev
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import iq.shaghl.shaghl.dev.data.ContentApi
 import iq.shaghl.shaghl.dev.data.GovName
 import iq.shaghl.shaghl.dev.data.HttpException
 import iq.shaghl.shaghl.dev.data.Listing

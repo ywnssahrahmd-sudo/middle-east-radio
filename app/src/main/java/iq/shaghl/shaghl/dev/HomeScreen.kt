@@ -72,6 +72,7 @@ fun HomeScreen(
     jobs: List<Job> = emptyList(),
     paidListings: List<iq.shaghl.shaghl.dev.data.Listing> = emptyList(),
     onOpenListing: (iq.shaghl.shaghl.dev.data.Listing) -> Unit = {},
+    unreadNotifications: Int = 0,
     language: ShaghlLanguage = ShaghlLanguage.Arabic,
     onOpenJob: (Job) -> Unit = {},
     onViewAll: () -> Unit = {},
@@ -90,7 +91,7 @@ fun HomeScreen(
         modifier = modifier
             .fillMaxSize(),
     ) {
-        HomeTopBar("", onOpenRequests, onOpenNotifications, onOpenSearch, onOpenSettings)
+        HomeTopBar("", onOpenRequests, onOpenNotifications, onOpenSearch, onOpenSettings, unreadNotifications)
         Crossfade(
             targetState = loading,
             animationSpec = tween(durationMillis = SHIMMER_CONTENT_FADE_IN_MS),
@@ -355,6 +356,7 @@ private fun HomeTopBar(
     onOpenNotifications: () -> Unit,
     onOpenSearch: () -> Unit,
     onOpenSettings: () -> Unit,
+    unreadNotifications: Int = 0,
 ) {
     GradientHeader(size = HeaderSize.HOME) {
         // 4ag: icon row back to the 4ad layout; the requests icon is now a log/record icon.
@@ -362,9 +364,30 @@ private fun HomeTopBar(
             tint = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.size(26.6.dp).offset(y = (-6.6).dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenRequests))
         Spacer(Modifier.width(18.dp))
-        Icon(ShaghlIcons.BellPh, contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.size(26.6.dp).offset(y = (-6.6).dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenNotifications))
+        Box {
+            Icon(ShaghlIcons.BellPh, contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(26.6.dp).offset(y = (-6.6).dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenNotifications))
+            // Unread badge: red pill with the count on the bell's top corner.
+            if (unreadNotifications > 0) {
+                Box(
+                    Modifier
+                        .offset(x = 18.dp, y = (-10).dp)
+                        .height(15.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(iq.shaghl.core.ui.ShaghlColors.BadgeRed)
+                        .padding(horizontal = 4.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = if (unreadNotifications > 9) "9+" else unreadNotifications.toString(),
+                        color = androidx.compose.ui.graphics.Color.White,
+                        fontSize = 9.sp,
+                        lineHeight = 10.sp,
+                    )
+                }
+            }
+        }
         HeaderTitle(title, Modifier.weight(1f), align = androidx.compose.ui.text.style.TextAlign.Center)
         Icon(ShaghlIcons.SearchPh, contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurface,

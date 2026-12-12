@@ -241,6 +241,9 @@ private fun MainShell(
     LaunchedEffect(Unit) { listingsVm.loadPaid(tokenProvider, tokenRefresher) }
     // Blocks hide a person's listings from العقارات and from home's paid section.
     LaunchedEffect(sessionUserId) { listingsVm.loadBlocks(tokenProvider, tokenRefresher, sessionUserId) }
+    // In-app notifications: realtime signal + 15s poll while the app is in front.
+    val unreadNotifications by contentVm.unreadNotifications.collectAsStateWithLifecycle()
+    LaunchedEffect(sessionUserId) { contentVm.startNotificationWatch(tokenProvider, tokenRefresher, sessionUserId) }
     val ctx = androidx.compose.ui.platform.LocalContext.current
     // 4u: real messages backend for this signed-in session (not in the "demo" preview shell).
     if (authVm != null) {
@@ -555,6 +558,7 @@ private fun MainShell(
                         jobs = homeJobs.data.orEmpty(),
                         paidListings = paidListings.data.orEmpty(),
                         onOpenListing = { openListing = it },
+                        unreadNotifications = unreadNotifications,
                         language = language,
                         onOpenJob = { detailJob = it },
                         onViewAll = { ShimmerSkip.active = false; visitCounter++ },

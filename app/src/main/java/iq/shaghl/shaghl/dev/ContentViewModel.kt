@@ -8,7 +8,10 @@ import iq.shaghl.shaghl.dev.data.Job
 import iq.shaghl.shaghl.dev.data.Post
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -254,6 +257,52 @@ class ContentViewModel : ViewModel() {
 
     private val _notifications = MutableStateFlow(ListState<iq.shaghl.shaghl.dev.data.AppNotification>())
     val notifications: StateFlow<ListState<iq.shaghl.shaghl.dev.data.AppNotification>> = _notifications
+
+    /** Unread notifications, for the bell badge. */
+    val unreadNotifications: StateFlow<Int> = _notifications
+        .map { state -> state.data?.count { !it.isRead } ?: 0 }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+
+    private var notificationWatch: kotlinx.coroutines.Job? = null
+
+    /**
+     * Foreground notification watcher (user, Dec 12 2026): a realtime signal
+     * for INSERTs on public.notifications plus a 15s poll. The poll guarantees
+     * delivery when the socket drops on Iraqi mobile data; the socket only
+     * makes it instant when it is up.
+     */
+    fun startNotificationWatch(
+        token: suspend () -> String?,
+        refresh: suspend () -> String?,
+        userId: String?,
+    ) {
+        if (userId == null || notificationWatch?.isActive == true) return
+        notificationWatch = viewModelScope.launch {
+            val realtime = iq.shaghl.shaghl.dev.data.NotificationsRealtime(userId, token, this) {
+                launch { silentNotifications(token, refresh) }
+            }
+            realtime.start()
+            try {
+                silentNotifications(token, refresh)
+                while (isActive) {
+                    kotlinx.coroutines.delay(15_000)
+                    silentNotifications(token, refresh)
+                }
+            } finally {
+                realtime.stop()
+            }
+        }
+    }
+
+    /** Refresh without touching the loading/error UI: a poll must never flash an error. */
+    private suspend fun silentNotifications(token: suspend () -> String?, refresh: suspend () -> String?) {
+        try {
+            val rows = withContext(Dispatchers.IO) {
+                fetchWithRetry(token, refresh) { ContentApi.listNotifications(it) }
+            }
+            _notifications.value = ListState(data = rows)
+        } catch (_: Exception) { /* keep the last good list */ }
+    }
 
     private val _applications = MutableStateFlow(ListState<iq.shaghl.shaghl.dev.data.ApplicationItem>())
     val applications: StateFlow<ListState<iq.shaghl.shaghl.dev.data.ApplicationItem>> = _applications

@@ -5,7 +5,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -14,64 +14,50 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 
 /**
- * Single colour scheme, Dec 12 2026: the app is dark only. The approved mock
- * replaced the light theme, so there is no light/dark switch any more and
- * darkTheme is kept only so existing call sites still compile.
- *
- * Background is the vertical gradient BgTop to BgBottom; primary is the yellow
- * accent with dark ink on top.
+ * Single light scheme (user's confirmation, Dec 12 2026): flat #F2F3F5
+ * background, white surfaces with a #E1E3E6 hairline, dark ink text, yellow
+ * primary with dark ink on it. There is no dark mode any more, so darkTheme is
+ * kept only so existing call sites compile.
  */
-private val ShaghlScheme = darkColorScheme(
+private val ShaghlScheme = lightColorScheme(
     primary = ShaghlColors.Primary,
     onPrimary = ShaghlColors.OnPrimary,
     primaryContainer = ShaghlColors.ChipBg,
-    onPrimaryContainer = ShaghlColors.Primary,
+    onPrimaryContainer = ShaghlColors.ChipText,
     secondary = ShaghlColors.Green,
-    onSecondary = ShaghlColors.OnSecondaryAccent,
+    onSecondary = Color.White,
     secondaryContainer = ShaghlColors.ChipBg,
-    onSecondaryContainer = ShaghlColors.Primary,
+    onSecondaryContainer = ShaghlColors.ChipText,
     tertiary = ShaghlColors.Red,
-    onTertiary = Color(0xFF151515),
+    onTertiary = Color.White,
     error = ShaghlColors.Red,
-    onError = Color(0xFF151515),
-    background = ShaghlColors.BgBottom,
+    onError = Color.White,
+    background = ShaghlColors.Bg,
     onBackground = ShaghlColors.TextPrimary,
     surface = ShaghlColors.Surface,
     onSurface = ShaghlColors.TextPrimary,
-    surfaceVariant = ShaghlColors.SurfaceRaised,
+    surfaceVariant = ShaghlColors.Bg,
     onSurfaceVariant = ShaghlColors.TextSecondary,
     outline = ShaghlColors.Hairline,
-    outlineVariant = ShaghlColors.Divider,
+    outlineVariant = ShaghlColors.Hairline,
     surfaceTint = Color.Transparent,
-    surfaceContainerLowest = ShaghlColors.BgBottom,
-    surfaceContainerLow = ShaghlColors.Surface,
-    surfaceContainer = ShaghlColors.Surface,
-    surfaceContainerHigh = ShaghlColors.SurfaceRaised,
-    surfaceContainerHighest = ShaghlColors.SurfaceRaised,
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color.White,
+    surfaceContainer = Color.White,
+    surfaceContainerHigh = Color.White,
+    surfaceContainerHighest = ShaghlColors.Bg,
 )
 
-/**
- * Vertical background gradient used by every screen (user's "تدرج فاخر مقترح",
- * Dec 12 2026): four stops, #08090B, #202226, #383B40, #777B82, top to bottom.
- *
- * The stops are not evenly spaced: the lightest band is compressed into the
- * bottom fifth so list content and body text stay on the dark two thirds, where
- * near-white text keeps its contrast. The light end is left to the strip behind
- * the floating capsule bar and the banner slot.
- */
-val ShaghlBackgroundStops = listOf(
-    0.00f to Color(0xFF08090B),
-    0.50f to Color(0xFF202226),
-    0.80f to Color(0xFF383B40),
-    1.00f to Color(0xFF777B82),
-)
-
+/** Flat background brush: no gradient any more. */
 val ShaghlBackgroundBrush: Brush
-    get() = Brush.verticalGradient(colorStops = ShaghlBackgroundStops.toTypedArray())
+    get() = Brush.verticalGradient(listOf(ShaghlColors.Bg, ShaghlColors.Bg))
+
+/** Kept for call sites that still name the old gradient stops. */
+val ShaghlBackgroundStops = listOf(0.0f to ShaghlColors.Bg, 1.0f to ShaghlColors.Bg)
 
 /**
- * The single theme entry for every Shaghl screen: dark scheme, Hagrid
- * typography, and the RTL/LTR direction of the given language.
+ * The single theme entry for every screen: light scheme, Hagrid typography,
+ * and the RTL/LTR direction of the given language.
  */
 @Composable
 fun ShaghlTheme(
@@ -88,8 +74,8 @@ fun ShaghlTheme(
     }
 }
 
-/** Full-screen gradient host: every screen's root goes inside this. */
+/** Full-screen flat background host. */
 @Composable
 fun ShaghlBackground(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Box(modifier = modifier.fillMaxSize().background(ShaghlBackgroundBrush)) { content() }
+    Box(modifier = modifier.fillMaxSize().background(ShaghlColors.Bg)) { content() }
 }

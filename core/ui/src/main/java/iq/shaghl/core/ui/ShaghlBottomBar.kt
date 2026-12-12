@@ -63,12 +63,14 @@ data class ShaghlNavBarStyle(
     val sideMargin: Dp = 16.dp,
     val bottomMargin: Dp = 8.dp,
     val radius: Dp = 32.dp,
-    val glassTint: Color = Color(0x7528302E),   // rgba(40,48,46,.46) over the blur
-    val fallbackTint: Color = Color(0xE61C2220),  // API < 31: no blur, a denser tint
+    // 4bq: light theme. The capsule is white glass with a hairline rim instead of
+    // HAKAM's dark glass, because the background is now #F2F3F5.
+    val glassTint: Color = Color(0xB3FFFFFF),
+    val fallbackTint: Color = Color(0xF2FFFFFF),
     val blur: Dp = 28.dp,
-    val rimTop: Color = Color(0x4DFFFFFF),
-    val rimBottom: Color = Color(0x14FFFFFF),
-    val shadow: Dp = 14.dp,
+    val rimTop: Color = ShaghlColors.Hairline,
+    val rimBottom: Color = ShaghlColors.Hairline,
+    val shadow: Dp = 6.dp,
     // Dec 12 2026: the selected tab's pill is filled with the yellow accent and
     // the icon and label on top are dark ink. No lens tint, no rim gradient.
     val lens: Color = ShaghlColors.BarSelectedPill,

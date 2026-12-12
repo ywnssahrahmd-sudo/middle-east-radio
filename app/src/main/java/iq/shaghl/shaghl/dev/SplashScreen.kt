@@ -26,6 +26,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import iq.shaghl.core.ui.ShaghlColors
 
 /**
  * 4bp: the splash now sits on the night skyline background, so the name and the
@@ -56,13 +57,13 @@ fun SplashScreen(strings: DemoStrings, darkMode: Boolean) {
                 "منصة عقارات العراق",
                 fontSize = 28.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFFF2F2F2),
+                color = ShaghlColors.TextPrimary,
             )
             Spacer(Modifier.height(10.dp))
             Text(
                 "كل فرصة عمل بالعراق، بمكان واحد",
                 fontSize = 13.sp,
-                color = Color(0xFFBDBDBD),
+                color = ShaghlColors.TextSecondary,
             )
         }
         // Thin brand-blue loading bar near the bottom edge, fills over the fixed 5 seconds.

@@ -1,0 +1,173 @@
+package iq.shaghl.shaghl.dev
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import iq.shaghl.shaghl.dev.data.GovName
+import iq.shaghl.shaghl.dev.data.HttpException
+import iq.shaghl.shaghl.dev.data.Listing
+import iq.shaghl.shaghl.dev.data.ListingsApi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Post-listing submit state: one in-flight request, one error, one success. */
+data class PostListingState(
+    val busy: Boolean = false,
+    val error: String? = null,
+    val done: Boolean = false,
+)
+
+/** العقارات data: the public listings feed, the paid feed home reads, governorate names. */
+class ListingsViewModel : ViewModel() {
+    private val _listings = MutableStateFlow(ListState<Listing>())
+    val listings: StateFlow<ListState<Listing>> = _listings
+
+    private val _paid = MutableStateFlow(ListState<Listing>())
+    val paid: StateFlow<ListState<Listing>> = _paid
+
+    private val _governorates = MutableStateFlow<Map<Int, GovName>>(emptyMap())
+    val governorates: StateFlow<Map<Int, GovName>> = _governorates
+
+    private val _post = MutableStateFlow(PostListingState())
+    val post: StateFlow<PostListingState> = _post
+
+    /** Run a call with the session token; on 401 refresh once and retry. */
+    private suspend fun <T> withToken(
+        token: suspend () -> String?,
+        refresh: suspend () -> String?,
+        block: (String) -> T,
+    ): T {
+        val first = token() ?: throw IllegalStateException("no-session")
+        return try {
+            block(first)
+        } catch (e: HttpException) {
+            if (e.code != 401) throw e
+            val second = refresh() ?: throw e
+            block(second)
+        }
+    }
+
+    fun load(token: suspend () -> String?, refresh: suspend () -> String?, refreshOnly: Boolean = false) {
+        viewModelScope.launch {
+            _listings.value = _listings.value.copy(error = false, refreshing = refreshOnly)
+            var last: Exception? = null
+            for (attempt in 1..2) {
+                try {
+                    val rows = withContext(Dispatchers.IO) {
+                        withToken(token, refresh) { ListingsApi.list(it) }
+                    }
+                    _listings.value = ListState(data = rows)
+                    return@launch
+                } catch (e: Exception) {
+                    last = e
+                    if (attempt == 1 && _listings.value.data == null) kotlinx.coroutines.delay(2_000) else break
+                }
+            }
+            val e = last ?: return@launch
+            if (refreshOnly && _listings.value.data != null) {
+                _listings.value = _listings.value.copy(refreshing = false)
+            } else {
+                _listings.value = ListState(error = true, errorDetail = describeError(e))
+            }
+        }
+    }
+
+    /** Home's paid feed: is_paid rows only. */
+    fun loadPaid(token: suspend () -> String?, refresh: suspend () -> String?) {
+        viewModelScope.launch {
+            _paid.value = _paid.value.copy(error = false)
+            try {
+                val rows = withContext(Dispatchers.IO) {
+                    withToken(token, refresh) { ListingsApi.list(it, paidOnly = true, limit = 10) }
+                }
+                _paid.value = ListState(data = rows)
+            } catch (e: Exception) {
+                _paid.value = ListState(error = true, errorDetail = describeError(e))
+            }
+        }
+    }
+
+    fun loadGovernorates(token: suspend () -> String?, refresh: suspend () -> String?) {
+        if (_governorates.value.isNotEmpty()) return
+        viewModelScope.launch {
+            try {
+                val map = withContext(Dispatchers.IO) {
+                    withToken(token, refresh) { ListingsApi.governorates(it) }
+                }
+                if (map.isNotEmpty()) _governorates.value = map
+            } catch (_: Exception) { /* cosmetic */ }
+        }
+    }
+
+    fun resetPost() { _post.value = PostListingState() }
+
+    fun clearPostError() { _post.value = _post.value.copy(error = null) }
+
+    /**
+     * Upload the photos first, then insert the row: a row never points at a
+     * photo that failed to upload, and a failed insert leaves only orphan
+     * objects in the bucket.
+     */
+    fun submit(
+        token: suspend () -> String?,
+        refresh: suspend () -> String?,
+        userId: String?,
+        purpose: String,
+        propertyType: String,
+        title: String,
+        description: String?,
+        priceText: String,
+        areaText: String,
+        roomsText: String,
+        bathsText: String,
+        districtText: String?,
+        governorateId: Int?,
+        photos: List<Pair<ByteArray, String>>,
+    ) {
+        if (_post.value.busy) return
+        val price = priceText.trim().toLongOrNull()
+        if (title.trim().length < 3) {
+            _post.value = PostListingState(error = "العنوان قصير جداً (٣ أحرف على الأقل).")
+            return
+        }
+        if (price == null || price < 0) {
+            _post.value = PostListingState(error = "اكتب سعراً صحيحاً.")
+            return
+        }
+        _post.value = PostListingState(busy = true)
+        viewModelScope.launch {
+            try {
+                val owner = userId ?: throw IllegalStateException("no-session")
+                val urls = withContext(Dispatchers.IO) {
+                    withToken(token, refresh) { bearer ->
+                        photos.map { (bytes, ext) -> ListingsApi.uploadPhoto(bearer, owner, bytes, ext) }
+                    }
+                }
+                withContext(Dispatchers.IO) {
+                    withToken(token, refresh) { bearer ->
+                        ListingsApi.create(
+                            bearer = bearer,
+                            ownerId = owner,
+                            purpose = purpose,
+                            propertyType = propertyType,
+                            title = title,
+                            description = description,
+                            price = price,
+                            areaSqm = areaText.trim().toIntOrNull(),
+                            rooms = roomsText.trim().toIntOrNull(),
+                            baths = bathsText.trim().toIntOrNull(),
+                            governorateId = governorateId,
+                            districtText = districtText,
+                            photoUrls = urls,
+                        )
+                    }
+                }
+                _post.value = PostListingState(done = true)
+            } catch (e: Exception) {
+                _post.value = PostListingState(error = describeError(e))
+            }
+        }
+    }
+}

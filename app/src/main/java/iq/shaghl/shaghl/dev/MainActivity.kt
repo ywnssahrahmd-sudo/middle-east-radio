@@ -204,6 +204,9 @@ private fun MainShell(
     var editJob by remember { mutableStateOf<iq.shaghl.shaghl.dev.data.Job?>(null) }
     var applyForJob by remember { mutableStateOf<iq.shaghl.shaghl.dev.data.Job?>(null) }
     val contentVm: ContentViewModel = viewModel()
+    // العقارات domain: the listings feed, the paid feed home reads, and posting.
+    val listingsVm: ListingsViewModel = viewModel()
+    var postListing by remember { mutableStateOf(false) }
     val pendingJobId by JobLink.pendingJobId.collectAsStateWithLifecycle()
     val tokenProvider: suspend () -> String? = { authVm?.validAccessToken() }
     val tokenRefresher: suspend () -> String? = { authVm?.forceRefreshToken() }
@@ -261,6 +264,24 @@ private fun MainShell(
         ShaghlTab(strings.tabProfile, ShaghlIcons.Profile, ShaghlIcons.ProfileFill, badgeDot = true, iconScale = 1.05f),
     )
 
+    if (postListing) {
+        androidx.activity.compose.BackHandler { fadeBack.begin { postListing = false } }
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).then(smoothEnterModifier()).then(slideFadeOutModifier(fadeBack.closing))) {
+            PostListingScreen(
+                language = language,
+                viewModel = listingsVm,
+                token = tokenProvider,
+                refreshToken = tokenRefresher,
+                userId = sessionUserId,
+                onDone = {
+                    postListing = false
+                    listingsVm.load(tokenProvider, tokenRefresher)
+                },
+                onBack = { fadeBack.begin { postListing = false } },
+            )
+        }
+        return
+    }
     // 4ar: any overlay/details screen open -> tabs must not replay the shimmer when they come back.
     if (applyForJob != null || editJob != null || detailJob != null || overlay != null) ShimmerSkip.active = true
     // 4ar: consent gate (profiles.terms_accepted_at). No silent accept: the user taps accept.
@@ -484,7 +505,14 @@ private fun MainShell(
                             .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
                     )
                 }
-                1 -> PropertiesTabScreen(language = language, modifier = Modifier.padding(padding))
+                1 -> PropertiesTabScreen(
+                    language = language,
+                    viewModel = listingsVm,
+                    token = tokenProvider,
+                    refreshToken = tokenRefresher,
+                    onOpenPost = { postListing = true },
+                    modifier = Modifier.padding(padding),
+                )
                 2 -> PostsTabScreen(
                     strings = strings,
                     visitKey = visitCounter,

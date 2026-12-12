@@ -70,7 +70,9 @@ data class ShaghlNavBarStyle(
     // 4bq: light theme. The capsule is white glass with a hairline rim instead of
     // HAKAM's dark glass, because the background is now #F2F3F5.
     val glassTint: Color = Color(0xCCFFFFFF),
-    val fallbackTint: Color = Color(0xF7FFFFFF),
+    // Dec 12 2026 (user): the bar is a solid white capsule, not glass. The blur
+    // picked up the #F5F6F8 page and read grey.
+    val fallbackTint: Color = Color(0xFFFFFFFF),
     val blur: Dp = 28.dp,
     val rimTop: Color = ShaghlColors.Hairline,
     val rimBottom: Color = ShaghlColors.Hairline,
@@ -144,18 +146,9 @@ fun ShaghlBottomBar(
     val lensHeight = style.iconSize + 3.dp + labelLineHeight + labelUnderPad * 2
     // 12dp of lens-to-bar padding keeps the label's baseline well clear of the edge.
     val barHeight = (lensHeight + 12.dp).coerceAtLeast(style.height)
-    val glass = if (haze != null) {
-        Modifier.hazeEffect(
-            state = haze,
-            style = HazeStyle(
-                backgroundColor = Color(0xFF0A0A0B),
-                tints = listOf(HazeTint(style.glassTint)),
-                blurRadius = style.blur,
-                noiseFactor = 0f,
-                fallbackTint = HazeTint(style.fallbackTint),
-            ),
-        )
-    } else Modifier.background(style.fallbackTint)
+    // Solid white capsule with a hairline rim and a soft shadow. The Haze blur is
+    // deliberately not used here: it sampled the page background and read grey.
+    val capsule = Modifier.background(style.fallbackTint)
     Row(
         Modifier
             .fillMaxWidth()
@@ -163,7 +156,7 @@ fun ShaghlBottomBar(
             .padding(start = style.sideMargin, end = style.sideMargin, top = 8.dp, bottom = style.bottomMargin)
             .shadow(style.shadow, shape, ambientColor = Color.Black, spotColor = Color.Black)
             .clip(shape)
-            .then(glass)
+            .then(capsule)
             .border(BorderStroke(0.75.dp, Brush.verticalGradient(listOf(style.rimTop, style.rimBottom))), shape)
             .height(barHeight)
             .padding(horizontal = 8.dp)

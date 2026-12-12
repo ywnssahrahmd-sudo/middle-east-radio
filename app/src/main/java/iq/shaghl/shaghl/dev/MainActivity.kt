@@ -9,6 +9,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.isImeVisible
@@ -31,6 +32,8 @@ import iq.shaghl.core.ui.ShaghlTab
 import iq.shaghl.core.ui.ShaghlTheme
 import iq.shaghl.core.ui.ShaghlMotion
 import iq.shaghl.core.ui.ShimmerPostsCover
+import iq.shaghl.core.ui.BannerFill
+import iq.shaghl.core.ui.ShaghlBannerSlot
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -452,18 +455,29 @@ private fun MainShell(
             modifier = Modifier.hazeSource(haze),
         ) { tab ->
             when (tab) {
-                0 -> HomeScreen(
-                    strings, visitCounter,
-                    modifier = Modifier.padding(padding),
-                    jobs = homeJobs.data.orEmpty(),
-                    language = language,
-                    onOpenJob = { detailJob = it },
-                    onViewAll = { selectedTab = 1; ShimmerSkip.active = false; visitCounter++ },
-                    onOpenRequests = { overlay = "applications" },
-                    onOpenNotifications = { overlay = "notifications" },
-                    onOpenSearch = { overlay = "search" },
-                    onOpenSettings = { overlay = "settings" },
-                )
+                0 -> Box(Modifier.padding(padding)) {
+                    HomeScreen(
+                        strings, visitCounter,
+                        modifier = Modifier.fillMaxSize(),
+                        jobs = homeJobs.data.orEmpty(),
+                        language = language,
+                        onOpenJob = { detailJob = it },
+                        onViewAll = { selectedTab = 1; ShimmerSkip.active = false; visitCounter++ },
+                        onOpenRequests = { overlay = "applications" },
+                        onOpenNotifications = { overlay = "notifications" },
+                        onOpenSearch = { overlay = "search" },
+                        onOpenSettings = { overlay = "settings" },
+                    )
+                    // Paid-ads slot: one banner, anchored at the bottom of home and
+                    // sitting above the floating capsule bar, never covering content
+                    // because home's list already reserves the bar inset.
+                    ShaghlBannerSlot(
+                        fill = BannerFill.AdMob(),
+                        modifier = Modifier
+                            .align(androidx.compose.ui.Alignment.BottomCenter)
+                            .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                    )
+                }
                 1 -> JobsTabScreen(
                     strings = strings,
                     language = language,

@@ -42,6 +42,7 @@ import iq.shaghl.core.ui.ShaghlColors
 import iq.shaghl.core.ui.ShaghlLanguage
 import iq.shaghl.core.ui.ShaghlPrimaryButton
 import iq.shaghl.core.ui.ShaghlTextField
+import iq.shaghl.shaghl.dev.data.GovName
 
 /**
  * Post a property: the write side of the العقارات domain.
@@ -62,6 +63,9 @@ fun PostListingScreen(
     onBack: () -> Unit,
 ) {
     val post by viewModel.post.collectAsStateWithLifecycle()
+    val govs by viewModel.governorates.collectAsStateWithLifecycle()
+    val areas by viewModel.areas.collectAsStateWithLifecycle()
+    val myGov by viewModel.myGovernorate.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
 
     var purpose by remember { mutableStateOf("sale") }
@@ -74,8 +78,17 @@ fun PostListingScreen(
     var district by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var photos by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var govId by remember { mutableStateOf<Int?>(null) }
+    var areaId by remember { mutableStateOf<Int?>(null) }
 
-    LaunchedEffect(Unit) { viewModel.resetPost() }
+    LaunchedEffect(Unit) {
+        viewModel.resetPost()
+        viewModel.loadGovernorates(token, refreshToken)
+        viewModel.loadMyGovernorate(token, refreshToken, userId)
+    }
+    // Iraq-wide app: the governorate is required, so start on the viewer's own.
+    LaunchedEffect(myGov) { if (govId == null && myGov != null) govId = myGov }
+    LaunchedEffect(govId) { viewModel.loadAreas(token, refreshToken, govId) }
     LaunchedEffect(post.done) { if (post.done) onDone() }
 
     val picker = rememberLauncherForActivityResult(
@@ -156,6 +169,32 @@ fun PostListingScreen(
         ShaghlLanguage.Kurdish -> "بڵاوکردنەوە"
         else -> "Publish"
     }
+    val tGov = when (language) {
+        ShaghlLanguage.Arabic -> "المحافظة"
+        ShaghlLanguage.Kurdish -> "پارێزگا"
+        else -> "Governorate"
+    }
+    val tAreaPick = when (language) {
+        ShaghlLanguage.Arabic -> "القضاء (اختياري)"
+        ShaghlLanguage.Kurdish -> "قەزا (ئارەزوومەندانە)"
+        else -> "District (optional)"
+    }
+    val pickPlaceholder = when (language) {
+        ShaghlLanguage.Arabic -> "اختر"
+        ShaghlLanguage.Kurdish -> "هەڵبژێرە"
+        else -> "Select"
+    }
+
+    fun govLabel(g: GovName): String = when (language) {
+        ShaghlLanguage.Arabic -> g.ar
+        ShaghlLanguage.Kurdish -> g.ckb
+        else -> g.en
+    }.ifBlank { g.ar }
+
+    val govOptions = govs.toSortedMap().map { entry -> entry.key to govLabel(entry.value) }
+    val areaOptions = areas.map { t ->
+        t.first to if (language == ShaghlLanguage.English) t.third.ifBlank { t.second } else t.second
+    }
 
     Column(
         modifier = Modifier
@@ -217,6 +256,27 @@ fun PostListingScreen(
             types.drop(3).forEach { pair ->
                 TypeChip(pair.second, propertyType == pair.first) { propertyType = pair.first }
             }
+        }
+        Spacer(Modifier.height(18.dp))
+
+        GeoOptionsField(
+            selected = govOptions.firstOrNull { it.first == govId }?.second,
+            placeholder = pickPlaceholder,
+            options = govOptions.map { it.second },
+            label = tGov,
+        ) { picked ->
+            govId = govOptions.firstOrNull { it.second == picked }?.first
+            areaId = null
+            viewModel.clearPostError()
+        }
+        Spacer(Modifier.height(12.dp))
+        GeoOptionsField(
+            selected = areaOptions.firstOrNull { it.first == areaId }?.second,
+            placeholder = pickPlaceholder,
+            options = areaOptions.map { it.second },
+            label = tAreaPick,
+        ) { picked ->
+            areaId = areaOptions.firstOrNull { it.second == picked }?.first
         }
         Spacer(Modifier.height(18.dp))
 
@@ -313,11 +373,12 @@ fun PostListingScreen(
                         roomsText = rooms,
                         bathsText = baths,
                         districtText = district,
-                        governorateId = null,
+                        governorateId = govId,
+                        areaId = areaId,
                         photos = payload,
                     )
                 },
-                enabled = title.trim().length >= 3 && price.isNotBlank(),
+                enabled = title.trim().length >= 3 && price.isNotBlank() && govId != null,
             )
         }
         Spacer(Modifier.height(28.dp))

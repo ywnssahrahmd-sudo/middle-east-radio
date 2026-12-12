@@ -30,6 +30,14 @@ class ListingsViewModel : ViewModel() {
     private val _governorates = MutableStateFlow<Map<Int, GovName>>(emptyMap())
     val governorates: StateFlow<Map<Int, GovName>> = _governorates
 
+    /** Districts (أقضية) of the selected governorate, for the post screen. */
+    private val _areas = MutableStateFlow<List<Triple<Int, String, String>>>(emptyList())
+    val areas: StateFlow<List<Triple<Int, String, String>>> = _areas
+
+    /** The viewer's own governorate; the العقارات filter starts on it. */
+    private val _myGovernorate = MutableStateFlow<Int?>(null)
+    val myGovernorate: StateFlow<Int?> = _myGovernorate
+
     private val _post = MutableStateFlow(PostListingState())
     val post: StateFlow<PostListingState> = _post
 
@@ -101,6 +109,31 @@ class ListingsViewModel : ViewModel() {
         }
     }
 
+    fun loadAreas(token: suspend () -> String?, refresh: suspend () -> String?, governorateId: Int?) {
+        if (governorateId == null) { _areas.value = emptyList(); return }
+        viewModelScope.launch {
+            _areas.value = emptyList()
+            try {
+                val list = withContext(Dispatchers.IO) {
+                    withToken(token, refresh) { ContentApi.liveAreas(it, governorateId) }
+                }
+                _areas.value = list
+            } catch (_: Exception) { _areas.value = emptyList() }
+        }
+    }
+
+    fun loadMyGovernorate(token: suspend () -> String?, refresh: suspend () -> String?, userId: String?) {
+        if (userId == null || _myGovernorate.value != null) return
+        viewModelScope.launch {
+            try {
+                val id = withContext(Dispatchers.IO) {
+                    withToken(token, refresh) { ListingsApi.myGovernorate(it, userId) }
+                }
+                if (id != null) _myGovernorate.value = id
+            } catch (_: Exception) { /* filter simply starts on "all" */ }
+        }
+    }
+
     fun resetPost() { _post.value = PostListingState() }
 
     fun clearPostError() { _post.value = _post.value.copy(error = null) }
@@ -124,6 +157,7 @@ class ListingsViewModel : ViewModel() {
         bathsText: String,
         districtText: String?,
         governorateId: Int?,
+        areaId: Int?,
         photos: List<Pair<ByteArray, String>>,
     ) {
         if (_post.value.busy) return
@@ -134,6 +168,10 @@ class ListingsViewModel : ViewModel() {
         }
         if (price == null || price < 0) {
             _post.value = PostListingState(error = "اكتب سعراً صحيحاً.")
+            return
+        }
+        if (governorateId == null) {
+            _post.value = PostListingState(error = "اختر المحافظة.")
             return
         }
         _post.value = PostListingState(busy = true)
@@ -159,6 +197,7 @@ class ListingsViewModel : ViewModel() {
                             rooms = roomsText.trim().toIntOrNull(),
                             baths = bathsText.trim().toIntOrNull(),
                             governorateId = governorateId,
+                            areaId = areaId,
                             districtText = districtText,
                             photoUrls = urls,
                         )

@@ -510,6 +510,7 @@ private fun MainShell(
                     viewModel = listingsVm,
                     token = tokenProvider,
                     refreshToken = tokenRefresher,
+                    userId = sessionUserId,
                     onOpenPost = { postListing = true },
                     modifier = Modifier.padding(padding),
                 )

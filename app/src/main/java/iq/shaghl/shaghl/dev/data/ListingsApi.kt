@@ -104,6 +104,15 @@ object ListingsApi {
         return out
     }
 
+    /** The viewer's own governorate from profiles (the list filter defaults to it). */
+    fun myGovernorate(bearer: String, userId: String): Int? = try {
+        val arr = JSONArray(get("/profiles?id=eq.$userId&select=governorate_id&limit=1", bearer))
+        if (arr.length() == 0) null else {
+            val o = arr.getJSONObject(0)
+            if (o.isNull("governorate_id")) null else o.optInt("governorate_id")
+        }
+    } catch (_: Exception) { null }
+
     /** id -> localised governorate name. Best effort: an empty map just hides the label. */
     fun governorates(bearer: String): Map<Int, GovName> {
         val map = HashMap<Int, GovName>()
@@ -159,6 +168,7 @@ object ListingsApi {
         rooms: Int?,
         baths: Int?,
         governorateId: Int?,
+        areaId: Int?,
         districtText: String?,
         photoUrls: List<String>,
     ) {
@@ -177,6 +187,7 @@ object ListingsApi {
         if (rooms != null) body.put("rooms", rooms)
         if (baths != null) body.put("baths", baths)
         if (governorateId != null) body.put("governorate_id", governorateId)
+        if (areaId != null) body.put("area_id", areaId)
         if (!districtText.isNullOrBlank()) body.put("district_text", districtText.trim())
         val req = Request.Builder()
             .url("${AuthApi.SUPABASE_URL}/rest/v1/listings")

@@ -57,18 +57,26 @@ fun PropertiesTabScreen(
     viewModel: ListingsViewModel,
     token: suspend () -> String?,
     refreshToken: suspend () -> String?,
+    userId: String?,
     onOpenPost: () -> Unit,
     modifier: Modifier = Modifier,
     refreshKey: Int = 0,
 ) {
     val state by viewModel.listings.collectAsStateWithLifecycle()
     val govs by viewModel.governorates.collectAsStateWithLifecycle()
+    val myGov by viewModel.myGovernorate.collectAsStateWithLifecycle()
     var filter by remember { mutableIntStateOf(0) }
+    var govFilter by remember { mutableStateOf<Int?>(null) }
+    var govTouched by remember { mutableStateOf(false) }
 
     LaunchedEffect(refreshKey) {
         viewModel.load(token, refreshToken)
         viewModel.loadGovernorates(token, refreshToken)
+        viewModel.loadMyGovernorate(token, refreshToken, userId)
     }
+    // Iraq-wide app: the list opens on the viewer's own governorate, and any
+    // explicit pick (including "all") wins from then on.
+    LaunchedEffect(myGov) { if (!govTouched && myGov != null) govFilter = myGov }
 
     val title = when (language) {
         ShaghlLanguage.Arabic -> "العقارات"
@@ -106,12 +114,34 @@ fun PropertiesTabScreen(
         else -> "Could not load properties"
     }
 
+    fun govLabel(g: GovName): String = when (language) {
+        ShaghlLanguage.Arabic -> g.ar
+        ShaghlLanguage.Kurdish -> g.ckb
+        else -> g.en
+    }.ifBlank { g.ar }
+
+    val allLabel = when (language) {
+        ShaghlLanguage.Arabic -> "كل المحافظات"
+        ShaghlLanguage.Kurdish -> "هەموو پارێزگاکان"
+        else -> "All governorates"
+    }
+    val govLabelText = when (language) {
+        ShaghlLanguage.Arabic -> "المحافظة"
+        ShaghlLanguage.Kurdish -> "پارێزگا"
+        else -> "Governorate"
+    }
+    val govOptions = govs.toSortedMap().map { entry -> entry.key to govLabel(entry.value) }
+    val govPickLabels = listOf(allLabel) + govOptions.map { it.second }
+
     val purposeFilter = when (filter) {
         1 -> "sale"
         2 -> "rent"
         else -> null
     }
-    val rows = state.data.orEmpty().filter { purposeFilter == null || it.purpose == purposeFilter }
+    val rows = state.data.orEmpty().filter { row ->
+        (purposeFilter == null || row.purpose == purposeFilter) &&
+            (govFilter == null || row.governorateId == govFilter)
+    }
 
     Column(modifier = modifier.fillMaxSize()) {
         Spacer(Modifier.height(28.dp))
@@ -134,6 +164,18 @@ fun PropertiesTabScreen(
                     .clickable { onOpenPost() }
                     .padding(horizontal = 10.dp, vertical = 6.dp),
             )
+        }
+        Spacer(Modifier.height(14.dp))
+        Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+            GeoOptionsField(
+                selected = if (govFilter == null) allLabel else (govOptions.firstOrNull { it.first == govFilter }?.second ?: allLabel),
+                placeholder = allLabel,
+                options = govPickLabels,
+                label = govLabelText,
+            ) { picked ->
+                govTouched = true
+                govFilter = if (picked == allLabel) null else govOptions.firstOrNull { it.second == picked }?.first
+            }
         }
         Spacer(Modifier.height(14.dp))
         Row(

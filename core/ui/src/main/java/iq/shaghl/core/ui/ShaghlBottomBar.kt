@@ -134,9 +134,11 @@ fun ShaghlBottomBar(
         } ?: 0
         with(density) { tallestPx.toDp() }
     }
-    val labelStyle = measuredLabelStyle.copy(
-        lineHeight = with(density) { labelLineHeight.toSp() },
-    )
+    // px -> sp without relying on Dp.toSp(): sp = px / (density * fontScale).
+    val labelLineSp = with(density) {
+        (labelLineHeight.toPx() / (density.density * density.fontScale)).sp
+    }
+    val labelStyle = measuredLabelStyle.copy(lineHeight = labelLineSp)
     // Content = icon + 3dp gap + label line box + 2dp breathing room under the label.
     val labelUnderPad = 2.dp
     val lensHeight = style.iconSize + 3.dp + labelLineHeight + labelUnderPad * 2

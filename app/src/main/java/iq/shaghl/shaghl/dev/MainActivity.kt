@@ -250,7 +250,11 @@ private fun MainShell(
 
     val tabs = listOf(
         ShaghlTab(strings.tabHome, ShaghlIcons.House, ShaghlIcons.HouseFill),
-        // 4bn: the jobs tab is gone; the tab list is home, platform, messages, profile.
+        // 4br: the jobs slot is now العقارات, the property listing surface.
+        ShaghlTab(
+            when (language) { ShaghlLanguage.Arabic -> "العقارات"; ShaghlLanguage.Kurdish -> "خانووبەرەکان"; else -> "Properties" },
+            ShaghlIcons.MapPin, ShaghlIcons.MapPin,
+        ),
         // 4bd (his final word): المنصة tab rings logo in ONE uniform tone - same gray unselected / same light blue selected as every other tab; size and position unchanged.
         ShaghlTab(strings.tabPlatform, ShaghlIcons.Platform, ShaghlIcons.PlatformFill, iconScale = 1.15f, iconPainter = androidx.compose.ui.res.painterResource(R.drawable.shaghl_mark_white)),
         ShaghlTab(strings.tabMessages, ShaghlIcons.Messages, ShaghlIcons.MessagesFill, badgeCount = MessagesStore.totalUnread),
@@ -480,7 +484,8 @@ private fun MainShell(
                             .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
                     )
                 }
-                1 -> PostsTabScreen(
+                1 -> PropertiesTabScreen(language = language, modifier = Modifier.padding(padding))
+                2 -> PostsTabScreen(
                     strings = strings,
                     visitKey = visitCounter,
                     viewModel = contentVm,
@@ -490,9 +495,9 @@ private fun MainShell(
                     modifier = Modifier.padding(padding),
                     onOpenProfile = { id, name, av -> viewProfile = iq.shaghl.shaghl.dev.data.ProfileResult(id, name ?: "", null, av) },
                 )
-                2 -> MessagesTabScreen(modifier = Modifier.padding(padding), openRequest = pendingChat, onOpenHandled = { pendingChat = null },
+                3 -> MessagesTabScreen(modifier = Modifier.padding(padding), openRequest = pendingChat, onOpenHandled = { pendingChat = null },
                     onOpenProfile = { id, name, av -> viewProfile = iq.shaghl.shaghl.dev.data.ProfileResult(id, name, null, av) })
-                3 -> ProfileTabScreen(
+                4 -> ProfileTabScreen(
                     strings = strings,
                     language = language,
                     onLanguageChange = onLanguageChange,

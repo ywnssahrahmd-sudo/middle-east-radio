@@ -1,6 +1,8 @@
 package iq.shaghl.core.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -50,12 +52,50 @@ val ShaghlButtonShape = RoundedCornerShape(21.dp)
 
 @Composable
 fun ShaghlPrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    Button(onClick, modifier, enabled = enabled, shape = ShaghlButtonShape) { Text(text, style = MaterialTheme.typography.labelLarge) }
+    // 4br: primary CTAs carry the blue gradient #0099DA to #075B91 with white ink.
+    Button(
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        shape = ShaghlButtonShape,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = androidx.compose.ui.graphics.Color.Transparent,
+            contentColor = ShaghlColors.OnPrimary,
+            disabledContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+            disabledContentColor = ShaghlColors.OnPrimary.copy(alpha = 0.7f),
+        ),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    brush = androidx.compose.ui.graphics.Brush.horizontalGradient(
+                        listOf(ShaghlColors.Primary, ShaghlColors.PrimaryDark),
+                    ),
+                    shape = ShaghlButtonShape,
+                )
+                .padding(vertical = 14.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(text, style = MaterialTheme.typography.labelLarge, color = ShaghlColors.OnPrimary)
+        }
+    }
 }
 
 @Composable
 fun ShaghlTonalButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    androidx.compose.material3.FilledTonalButton(onClick, modifier, enabled = enabled, shape = ShaghlButtonShape) { Text(text, style = MaterialTheme.typography.labelLarge) }
+    // 4br: secondary buttons are the flat #E6F4FC tint with dark ink (14.3:1).
+    Button(
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        shape = ShaghlButtonShape,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = ShaghlColors.PrimaryContainer,
+            contentColor = ShaghlColors.OnPrimaryContainer,
+        ),
+    ) { Text(text, style = MaterialTheme.typography.labelLarge) }
 }
 
 @Composable

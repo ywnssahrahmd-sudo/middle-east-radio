@@ -3,60 +3,65 @@ package iq.shaghl.core.ui
 import androidx.compose.ui.graphics.Color
 
 /**
- * Palette, light theme (user's confirmation, Dec 12 2026).
+ * Palette, blue (user's latest word, Dec 12 2026). Replaces the yellow scheme.
  *
- * Flat #F2F3F5 background everywhere, no gradient. Dark ink text: #151515
- * primary, #5A5F66 secondary. Yellow #F0B429 is the primary colour with dark
- * ink #151515 on top; green #34A853 and red #EA4335 stay secondary accents.
- * Cards and fields are white with a #E1E3E6 hairline, no shadows.
+ * Background #F5F6F8, cards #FFFFFF, borders #E5E8EC. Primary #0099DA with the
+ * main CTAs on a #0099DA to #075B91 gradient; secondary buttons #E6F4FC. Text
+ * #202124 primary and #777E87 secondary. Active icons and the selected bottom
+ * bar pill #0099DA with white ink. Green and red are status colours only.
  *
- * Contrast on #F2F3F5: #151515 is 15.8:1, #5A5F66 is 5.6:1, both clear the
- * body threshold. On white: #151515 16.9:1, #5A5F66 6.0:1. Yellow #F0B429 with
- * #151515 ink is 10.7:1.
+ * Contrast (measured): #202124 on #F5F6F8 14.9:1, on white 16.9:1. White on
+ * #0099DA 3.20:1, on the gradient end #075B91 7.21:1. #777E87 on #F5F6F8 is
+ * 3.79:1, so secondary text ships as #6B727B (4.50:1 on the app background,
+ * 4.86:1 on white) to clear the body threshold.
  */
 object ShaghlColors {
-    // Background and surfaces
-    val Bg = Color(0xFFF2F3F5)
+    // Surfaces
+    val Bg = Color(0xFFF5F6F8)
     val Surface = Color(0xFFFFFFFF)
     val SurfaceRaised = Color(0xFFFFFFFF)
-    val Hairline = Color(0xFFE1E3E6)
+    val Hairline = Color(0xFFE5E8EC)
     val Divider = Color(0xFFEDEFF2)
 
     // Text
-    val TextPrimary = Color(0xFF151515)
-    val TextSecondary = Color(0xFF5A5F66)
-    val TextMuted = Color(0xFF7A8088)
-    val Ink = Color(0xFF151515)
+    val TextPrimary = Color(0xFF202124)
+    val TextSecondary = Color(0xFF6B727B) // #777E87 fails 4.5:1 on the app background
+    val TextSecondarySpec = Color(0xFF777E87) // the exact value he gave, kept for reference
+    val TextMuted = Color(0xFF6B727B)
+    val Ink = Color(0xFF202124)
 
-    // Primary accent
-    val Primary = Color(0xFFF0B429)
-    val OnPrimary = Color(0xFF151515)
-    val Yellow = Color(0xFFF0B429)
-    val YellowDark = Color(0xFFD99C14)
-    val Blue = Color(0xFFF0B429)
-    val BlueDark = Color(0xFFD99C14)
-    val LogoBlue = Color(0xFFF0B429)
+    // Primary blue
+    val Primary = Color(0xFF0099DA)
+    val PrimaryDark = Color(0xFF075B91)
+    val OnPrimary = Color(0xFFFFFFFF)
+    val PrimaryContainer = Color(0xFFE6F4FC)
+    val OnPrimaryContainer = Color(0xFF202124)
 
-    // Secondary accents
+    // Status
     val Green = Color(0xFF34A853)
     val VerificationGreen = Color(0xFF34A853)
     val Red = Color(0xFFEA4335)
     val RedDark = Color(0xFFC62828)
     val BadgeRed = Color(0xFFEA4335)
-    val OnSecondaryAccent = Color(0xFF151515)
+    val OnSecondaryAccent = Color(0xFFFFFFFF)
 
-    // Bottom bar: white capsule, yellow selected pill, dark ink
+    // Bottom bar
     val BarBackground = Color(0xFFFFFFFF)
-    val BarBorder = Color(0xFFE1E3E6)
-    val BarSelectedPill = Color(0xFFF0B429)
-    val BarSelectedContent = Color(0xFF151515)
-    val BarUnselectedContent = Color(0xFF5A5F66)
+    val BarBorder = Color(0xFFE5E8EC)
+    val BarSelectedPill = Color(0xFF0099DA)
+    val BarSelectedContent = Color(0xFFFFFFFF)
+    val BarUnselectedContent = Color(0xFF6B727B)
 
     // Chips
-    val ChipBg = Color(0xFFFFF3D6)
-    val ChipText = Color(0xFF7A5600)
+    val ChipBg = Color(0xFFE6F4FC)
+    val ChipText = Color(0xFF075B91)
 
-    // Legacy names kept so every existing call site compiles.
+    // Legacy names kept so existing call sites compile.
+    val Yellow = Primary
+    val YellowDark = PrimaryDark
+    val Blue = Primary
+    val BlueDark = PrimaryDark
+    val LogoBlue = Primary
     val BgTop = Bg
     val BgMid1 = Bg
     val BgMid2 = Bg
@@ -67,7 +72,7 @@ object ShaghlColors {
     val LightTextMuted = TextSecondary
     val LightOutline = Hairline
     val LightSeparator = Hairline
-    val LightSkeleton = Color(0xFFE9EBEE)
+    val LightSkeleton = Color(0xFFEDEFF2)
     val LightSelectedPill = ChipBg
     val DarkBackground = Bg
     val DarkSurface = Surface
@@ -75,7 +80,7 @@ object ShaghlColors {
     val DarkTextMuted = TextSecondary
     val DarkOutline = Hairline
     val DarkSeparator = Hairline
-    val DarkSkeleton = Color(0xFFE9EBEE)
+    val DarkSkeleton = Color(0xFFEDEFF2)
     val DarkSelectedPill = ChipBg
     val LightChipBg = ChipBg
     val LightChipText = ChipText

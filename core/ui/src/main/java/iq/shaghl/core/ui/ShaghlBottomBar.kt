@@ -65,8 +65,8 @@ data class ShaghlNavBarStyle(
     val radius: Dp = 32.dp,
     // 4bq: light theme. The capsule is white glass with a hairline rim instead of
     // HAKAM's dark glass, because the background is now #F2F3F5.
-    val glassTint: Color = Color(0xB3FFFFFF),
-    val fallbackTint: Color = Color(0xF2FFFFFF),
+    val glassTint: Color = Color(0xCCFFFFFF),
+    val fallbackTint: Color = Color(0xF7FFFFFF),
     val blur: Dp = 28.dp,
     val rimTop: Color = ShaghlColors.Hairline,
     val rimBottom: Color = ShaghlColors.Hairline,

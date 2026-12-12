@@ -1,6 +1,7 @@
 package iq.shaghl.shaghl.dev
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -165,26 +166,43 @@ fun FollowListScreen(title: String, users: List<FollowUser>, onToggle: (String) 
 
 /** One dropdown selector row, same look as the governorate selector. */
 @Composable
-fun GeoOptionsField(selected: String?, placeholder: String, options: List<String>, onPick: (String) -> Unit) {
+fun GeoOptionsField(
+    selected: String?,
+    placeholder: String,
+    options: List<String>,
+    label: String? = null,
+    onPick: (String) -> Unit,
+) {
     var menu by remember { mutableStateOf(false) }
-    Box(Modifier.fillMaxWidth()) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.surface)
-                .clickable { menu = true }
-                .padding(horizontal = 16.dp, vertical = 16.dp),
-        ) {
+    Column(Modifier.fillMaxWidth()) {
+        if (label != null) {
             Text(
-                selected ?: placeholder,
-                style = MaterialTheme.typography.bodyLarge,
-                color = if (selected == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                label,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Spacer(Modifier.height(6.dp))
         }
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.height(320.dp)) {
-            options.forEach { c ->
-                DropdownMenuItem(text = { Text(c) }, onClick = { onPick(c); menu = false })
+        Box(Modifier.fillMaxWidth()) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
+                    .clickable(enabled = options.isNotEmpty()) { menu = true }
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
+            ) {
+                Text(
+                    selected ?: placeholder,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (selected == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.height(320.dp)) {
+                options.forEach { c ->
+                    DropdownMenuItem(text = { Text(c) }, onClick = { onPick(c); menu = false })
+                }
             }
         }
     }

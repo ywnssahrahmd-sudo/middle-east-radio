@@ -1,7 +1,9 @@
 package iq.shaghl.shaghl.dev.auth
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,6 +24,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import iq.shaghl.core.ui.ShaghlLanguage
@@ -32,6 +35,7 @@ import iq.shaghl.shaghl.dev.Fs
 import iq.shaghl.shaghl.dev.GeoOptionsField
 import iq.shaghl.shaghl.dev.data.ContentApi
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Stage-2 registration (4ax): country, governorate, قضاء (district) and age, right
@@ -40,6 +44,9 @@ import kotlinx.coroutines.launch
  * areas); the write sets profiles.age, country_code (locked afterwards),
  * governorate_id and area_id. The main gate opens when the write succeeds.
  */
+/** Hard ceiling on one geo fetch so the form can never hang on it. */
+private const val GEO_TIMEOUT_MS = 12_000L
+
 @Composable
 fun RegistrationDetailsScreen(
     vm: AuthViewModel,
@@ -64,18 +71,35 @@ fun RegistrationDetailsScreen(
 
     suspend fun bearer(): String = vm.validAccessToken() ?: AuthApi.ANON_KEY
 
-    LaunchedEffect(Unit) {
-        try { countries = ContentApi.liveCountries(bearer()) } catch (_: Exception) { error = Fs.geoLoadFailed }
+    // 4bm: a geo fetch that fails or hangs must never leave the form stuck on
+    // "جاري التحميل". Every call is bounded, a failure flips geoError, and the
+    // retry row re-runs the same level instead of blocking the whole screen.
+    var geoAttempt by remember { mutableStateOf(0) }
+    var geoError by remember { mutableStateOf(false) }
+
+    LaunchedEffect(geoAttempt) {
+        geoError = false
+        countries = null
+        val loaded = withTimeoutOrNull(GEO_TIMEOUT_MS) {
+            runCatching { ContentApi.liveCountries(bearer()) }.getOrNull()
+        }
+        if (loaded == null) geoError = true else countries = loaded
     }
-    LaunchedEffect(countryCode) {
+    LaunchedEffect(countryCode, geoAttempt) {
         governorates = null; governorateId = null; areas = null; areaId = null
         val c = countryCode ?: return@LaunchedEffect
-        try { governorates = ContentApi.liveGovernorates(bearer(), c) } catch (_: Exception) { error = Fs.geoLoadFailed }
+        val loaded = withTimeoutOrNull(GEO_TIMEOUT_MS) {
+            runCatching { ContentApi.liveGovernorates(bearer(), c) }.getOrNull()
+        }
+        if (loaded == null) geoError = true else governorates = loaded
     }
-    LaunchedEffect(governorateId) {
+    LaunchedEffect(governorateId, geoAttempt) {
         areas = null; areaId = null
         val g = governorateId ?: return@LaunchedEffect
-        try { areas = ContentApi.liveAreas(bearer(), g) } catch (_: Exception) { error = Fs.geoLoadFailed }
+        val loaded = withTimeoutOrNull(GEO_TIMEOUT_MS) {
+            runCatching { ContentApi.liveAreas(bearer(), g) }.getOrNull()
+        }
+        if (loaded == null) geoError = true else areas = loaded
     }
 
     Column(
@@ -93,6 +117,7 @@ fun RegistrationDetailsScreen(
             countries?.firstOrNull { it.first == countryCode }?.let(::label),
             if (countries == null) Fs.loading else Fs.country,
             countries?.map(::label).orEmpty(),
+            label = Fs.country,
         ) { picked ->
             countryCode = countries?.firstOrNull { label(it) == picked }?.first
             error = null
@@ -103,6 +128,7 @@ fun RegistrationDetailsScreen(
                 governorates?.firstOrNull { it.first == governorateId }?.let(::label),
                 if (governorates == null) Fs.loading else Fs.governorate,
                 governorates?.map(::label).orEmpty(),
+                label = Fs.governorate,
             ) { picked ->
                 governorateId = governorates?.firstOrNull { label(it) == picked }?.first
                 error = null
@@ -114,6 +140,7 @@ fun RegistrationDetailsScreen(
                 areas?.firstOrNull { it.first == areaId }?.let(::label),
                 if (areas == null) Fs.loading else Fs.district,
                 areas?.map(::label).orEmpty(),
+                label = Fs.district,
             ) { picked ->
                 areaId = areas?.firstOrNull { label(it) == picked }?.first
                 error = null
@@ -121,6 +148,26 @@ fun RegistrationDetailsScreen(
         }
         Spacer(Modifier.height(12.dp))
         ShaghlTextField(age, { age = it.filter(Char::isDigit).take(3) }, strings.regAge, keyboardType = KeyboardType.Number)
+        if (geoError) {
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    Fs.geoLoadFailed,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    strings.retryLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                        .clickable { geoAttempt++ }
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                )
+            }
+        }
         if (error != null) {
             Spacer(Modifier.height(8.dp))
             Text(error!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)

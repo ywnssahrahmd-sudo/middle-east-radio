@@ -175,7 +175,7 @@ data class DemoStrings(
 
 fun stringsFor(language: ShaghlLanguage): DemoStrings = when (language) {
     ShaghlLanguage.Arabic -> DemoStrings(
-        appName = "منصة تواصل",
+        appName = "منصة عقارات العراق",
         tagline = "كل مهارة تستحق فرصة",
         tabHome = "الرئيسية",
         tabJobs = "الوظائف",
@@ -183,7 +183,7 @@ fun stringsFor(language: ShaghlLanguage): DemoStrings = when (language) {
         tabMessages = "الرسائل",
         tabProfile = "حسابي",
         tabProfileTitle = "الملف الشخصي",
-        welcome = "أهلاً بك في منصة تواصل",
+        welcome = "أهلاً بك في منصة عقارات العراق",
         homeSubtitle = "اعثر على عمل أو موظفين بسهولة",
         homeCardSearchTitle = "ابحث عن عمل",
         homeCardSearchSubtitle = "تصفّح الوظائف المتاحة وقدّم بنقرة",
@@ -321,7 +321,7 @@ fun stringsFor(language: ShaghlLanguage): DemoStrings = when (language) {
         jobsAvailableMany = "وظائف متاحة",
         clearSearchLabel = "مسح البحث",
         jobPostedTitle = "تم نشر الوظيفة بنجاح",
-        jobPostedBody = "أصبحت الوظيفة ظاهرة الآن للباحثين عن عمل في منصة تواصل.",
+        jobPostedBody = "أصبحت الوظيفة ظاهرة الآن للباحثين عن عمل في منصة عقارات العراق.",
         postJobRequirementsLabel = "المتطلبات والمؤهلات (اختياري)",
         postJobRequirementsHint = "اكتب كل متطلب بسطر",
         settings = "الإعدادات",
@@ -341,7 +341,7 @@ fun stringsFor(language: ShaghlLanguage): DemoStrings = when (language) {
     )
 
     ShaghlLanguage.Kurdish -> DemoStrings(
-        appName = "پلاتفۆرمی تواصل",
+        appName = "پلاتفۆرمی عقارات العراق",
         tagline = "هەر شارەزایەیەک شایەنی دەرفەتە",
         tabHome = "سەرەکی",
         tabJobs = "کارەکان",
@@ -507,7 +507,7 @@ fun stringsFor(language: ShaghlLanguage): DemoStrings = when (language) {
     )
 
     ShaghlLanguage.English -> DemoStrings(
-        appName = "Shoghl",
+        appName = "Iraq Real Estate",
         tagline = "Every skill deserves a chance",
         tabHome = "Home",
         tabJobs = "Jobs",

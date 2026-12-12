@@ -58,6 +58,17 @@ class ListingsViewModel : ViewModel() {
         }
     }
 
+    /** Resolve photo paths to short-lived signed URLs (the bucket is private). */
+    private fun sign(rows: List<Listing>, bearer: String): List<Listing> {
+        val paths = rows.flatMap { it.photoPaths }.distinct()
+        if (paths.isEmpty()) return rows
+        val map = try { ListingsApi.signPhotos(bearer, paths) } catch (_: Exception) { emptyMap() }
+        return rows.map { row ->
+            if (row.photoPaths.isEmpty()) row
+            else row.copy(photoUrls = row.photoPaths.mapNotNull { map[it] })
+        }
+    }
+
     fun load(token: suspend () -> String?, refresh: suspend () -> String?, refreshOnly: Boolean = false) {
         viewModelScope.launch {
             _listings.value = _listings.value.copy(error = false, refreshing = refreshOnly)
@@ -65,7 +76,7 @@ class ListingsViewModel : ViewModel() {
             for (attempt in 1..2) {
                 try {
                     val rows = withContext(Dispatchers.IO) {
-                        withToken(token, refresh) { ListingsApi.list(it) }
+                        withToken(token, refresh) { bearer -> sign(ListingsApi.list(bearer), bearer) }
                     }
                     _listings.value = ListState(data = rows)
                     return@launch
@@ -89,7 +100,9 @@ class ListingsViewModel : ViewModel() {
             _paid.value = _paid.value.copy(error = false)
             try {
                 val rows = withContext(Dispatchers.IO) {
-                    withToken(token, refresh) { ListingsApi.list(it, paidOnly = true, limit = 10) }
+                    withToken(token, refresh) { bearer ->
+                        sign(ListingsApi.list(bearer, paidOnly = true, limit = 10), bearer)
+                    }
                 }
                 _paid.value = ListState(data = rows)
             } catch (e: Exception) {
@@ -140,9 +153,10 @@ class ListingsViewModel : ViewModel() {
     fun clearPostError() { _post.value = _post.value.copy(error = null) }
 
     /**
-     * Upload the photos first, then insert the row: a row never points at a
-     * photo that failed to upload, and a failed insert leaves only orphan
-     * objects in the bucket.
+     * Upload the photos first, then insert the row. If the insert fails the
+     * staged objects are deleted again (rollback), so no orphan photos are left
+     * in the bucket. Photos are only reachable through a signed URL once the
+     * listing row exists and is active.
      */
     fun submit(
         token: suspend () -> String?,
@@ -179,15 +193,21 @@ class ListingsViewModel : ViewModel() {
         viewModelScope.launch {
             try {
                 val owner = userId ?: throw IllegalStateException("no-session")
-                val urls = withContext(Dispatchers.IO) {
+                // The listing id is generated here so photos land under
+                // <owner>/<listing>/ and the storage policy can tie a photo to its row.
+                val listingId = java.util.UUID.randomUUID().toString()
+                var uploaded = emptyList<String>()
+                try {
+                uploaded = withContext(Dispatchers.IO) {
                     withToken(token, refresh) { bearer ->
-                        photos.map { (bytes, ext) -> ListingsApi.uploadPhoto(bearer, owner, bytes, ext) }
+                        photos.map { (bytes, ext) -> ListingsApi.uploadPhoto(bearer, owner, listingId, bytes, ext) }
                     }
                 }
                 withContext(Dispatchers.IO) {
                     withToken(token, refresh) { bearer ->
                         ListingsApi.create(
                             bearer = bearer,
+                            listingId = listingId,
                             ownerId = owner,
                             purpose = purpose,
                             propertyType = propertyType,
@@ -200,11 +220,23 @@ class ListingsViewModel : ViewModel() {
                             governorateId = governorateId,
                             areaId = areaId,
                             districtText = districtText,
-                            photoUrls = urls,
+                            photoPaths = uploaded,
                         )
                     }
                 }
                 _post.value = PostListingState(done = true)
+                } catch (e: Exception) {
+                    // Rollback: the insert failed, so remove the staged photos instead
+                    // of leaving orphans in the bucket.
+                    if (uploaded.isNotEmpty()) {
+                        try {
+                            withContext(Dispatchers.IO) {
+                                withToken(token, refresh) { bearer -> ListingsApi.deletePhotos(bearer, uploaded) }
+                            }
+                        } catch (_: Exception) { /* the purge helper lists what survives */ }
+                    }
+                    _post.value = PostListingState(error = describeError(e))
+                }
             } catch (e: Exception) {
                 _post.value = PostListingState(error = describeError(e))
             }

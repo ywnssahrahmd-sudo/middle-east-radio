@@ -26,7 +26,10 @@ data class Listing(
     val baths: Int?,
     val governorateId: Int?,
     val districtText: String?,
-    val photoUrls: List<String>,
+    /** Object paths inside the private listing-media bucket (what the row stores). */
+    val photoPaths: List<String> = emptyList(),
+    /** Short-lived signed URLs resolved at load time; empty until signed. */
+    val photoUrls: List<String> = emptyList(),
     val isPaid: Boolean,
     val createdAtMillis: Long,
 )
@@ -68,9 +71,12 @@ object ListingsApi {
 
     private fun parseOne(o: JSONObject): Listing {
         val media = o.optJSONArray("media") ?: JSONArray()
+        val paths = ArrayList<String>()
         val urls = ArrayList<String>()
         for (i in 0 until media.length()) {
             val item = media.optJSONObject(i) ?: continue
+            val p = item.optString("path")
+            if (p.isNotBlank()) paths.add(p)
             val u = item.optString("url")
             if (u.isNotBlank()) urls.add(u)
         }
@@ -87,6 +93,7 @@ object ListingsApi {
             baths = if (o.isNull("baths")) null else o.optInt("baths"),
             governorateId = if (o.isNull("governorate_id")) null else o.optInt("governorate_id"),
             districtText = o.optString("district_text").ifBlank { null },
+            photoPaths = paths,
             photoUrls = urls,
             isPaid = o.optBoolean("is_paid", false),
             createdAtMillis = isoMillis(o.optString("created_at")),
@@ -132,10 +139,15 @@ object ListingsApi {
         return map
     }
 
-    /** Upload one photo to listing-media/<owner>/<file> and return its public URL. */
-    fun uploadPhoto(bearer: String, ownerId: String, bytes: ByteArray, ext: String): String {
+    /**
+     * Upload one photo to the PRIVATE bucket at listing-media/<owner>/<listing>/<file>
+     * and return the object path. The bucket is private: photos are readable only
+     * through a signed URL, and the storage policy only signs photos whose listing
+     * row exists and is active (or whose caller is the owner).
+     */
+    fun uploadPhoto(bearer: String, ownerId: String, listingId: String, bytes: ByteArray, ext: String): String {
         val safeExt = ext.lowercase().ifBlank { "jpg" }
-        val path = "$ownerId/${System.currentTimeMillis()}-${(1000..9999).random()}.$safeExt"
+        val path = "$ownerId/$listingId/${System.currentTimeMillis()}-${(1000..9999).random()}.$safeExt"
         val mime = when (safeExt) {
             "png" -> "image/png"
             "webp" -> "image/webp"
@@ -152,12 +164,55 @@ object ListingsApi {
             val text = res.body?.string().orEmpty()
             if (!res.isSuccessful) throw HttpException(res.code, text.take(400))
         }
-        return "${AuthApi.SUPABASE_URL}/storage/v1/object/public/listing-media/$path"
+        return path
+    }
+
+    /** Sign photo paths for rendering. Returns path -> absolute URL; failures are skipped. */
+    fun signPhotos(bearer: String, paths: List<String>): Map<String, String> {
+        if (paths.isEmpty()) return emptyMap()
+        val body = JSONObject().put("expiresIn", 3600).put("paths", JSONArray(paths))
+        val req = Request.Builder()
+            .url("${AuthApi.SUPABASE_URL}/storage/v1/object/sign/listing-media")
+            .header("apikey", AuthApi.ANON_KEY)
+            .header("Authorization", "Bearer $bearer")
+            .post(body.toString().toRequestBody(JSON))
+            .build()
+        val out = HashMap<String, String>()
+        ResilientHttp.client.newCall(req).execute().use { res ->
+            val text = res.body?.string().orEmpty()
+            if (!res.isSuccessful) throw HttpException(res.code, text.take(400))
+            val arr = JSONArray(text)
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val p = o.optString("path")
+                val signed = o.optString("signedURL")
+                if (p.isNotBlank() && signed.isNotBlank() && o.isNull("error")) {
+                    out[p] = "${AuthApi.SUPABASE_URL}/storage/v1$signed"
+                }
+            }
+        }
+        return out
+    }
+
+    /** Roll back uploaded photos when the listing insert fails (owner-only delete policy). */
+    fun deletePhotos(bearer: String, paths: List<String>) {
+        if (paths.isEmpty()) return
+        val body = JSONObject().put("prefixes", JSONArray(paths))
+        val req = Request.Builder()
+            .url("${AuthApi.SUPABASE_URL}/storage/v1/object/listing-media")
+            .header("apikey", AuthApi.ANON_KEY)
+            .header("Authorization", "Bearer $bearer")
+            .delete(body.toString().toRequestBody(JSON))
+            .build()
+        ResilientHttp.client.newCall(req).execute().use { res ->
+            res.body?.string() // best effort: a failed cleanup must not mask the insert error
+        }
     }
 
     /** Insert the owner's listing. Throws HttpException with the PostgREST message on failure. */
     fun create(
         bearer: String,
+        listingId: String,
         ownerId: String,
         purpose: String,
         propertyType: String,
@@ -170,11 +225,12 @@ object ListingsApi {
         governorateId: Int?,
         areaId: Int?,
         districtText: String?,
-        photoUrls: List<String>,
+        photoPaths: List<String>,
     ) {
         val media = JSONArray()
-        photoUrls.forEach { media.put(JSONObject().put("url", it).put("kind", "photo")) }
+        photoPaths.forEach { media.put(JSONObject().put("path", it).put("kind", "photo")) }
         val body = JSONObject()
+            .put("id", listingId)
             .put("owner_id", ownerId)
             .put("purpose", purpose)
             .put("property_type", propertyType)

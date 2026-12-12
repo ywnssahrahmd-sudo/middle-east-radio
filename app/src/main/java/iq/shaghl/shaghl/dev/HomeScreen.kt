@@ -70,6 +70,7 @@ fun HomeScreen(
     visitKey: Int,
     modifier: Modifier = Modifier,
     jobs: List<Job> = emptyList(),
+    paidListings: List<iq.shaghl.shaghl.dev.data.Listing> = emptyList(),
     language: ShaghlLanguage = ShaghlLanguage.Arabic,
     onOpenJob: (Job) -> Unit = {},
     onViewAll: () -> Unit = {},
@@ -129,17 +130,26 @@ fun HomeScreen(
             },
         )
         Spacer(Modifier.height(8.dp))
-        Text(
-            text = when (language) {
-                ShaghlLanguage.Arabic -> "لا توجد إعلانات مدفوعة حالياً. الإعلان المدفوع يظهر هنا أولاً."
-                ShaghlLanguage.Kurdish -> "ئێستا ڕیکلامی پارەدان نییە."
-                else -> "No paid ads yet. Paid listings appear here first."
-            },
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 18.dp),
-            textAlign = TextAlign.Center,
-        )
+        if (paidListings.isEmpty()) {
+            Text(
+                text = when (language) {
+                    ShaghlLanguage.Arabic -> "لا توجد إعلانات مدفوعة حالياً. الإعلان المدفوع يظهر هنا أولاً."
+                    ShaghlLanguage.Kurdish -> "ئێستا ڕیکلامی پارەدان نییە."
+                    else -> "No paid ads yet. Paid listings appear here first."
+                },
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 18.dp),
+                textAlign = TextAlign.Center,
+            )
+        } else {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                paidListings.forEach { listing -> PaidListingRow(listing, language) }
+            }
+        }
         Spacer(Modifier.height(16.dp))
         }
             }
@@ -328,5 +338,76 @@ private fun HomeTopBar(
         Icon(ShaghlIcons.GearPh, contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.size(26.6.dp).offset(y = (-6.6).dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenSettings))
+    }
+}
+
+
+/**
+ * One paid listing on home: photo thumb, price in blue, title, place.
+ * Blue restraint: the price is the only blue element in the row.
+ */
+@Composable
+private fun PaidListingRow(listing: iq.shaghl.shaghl.dev.data.Listing, language: ShaghlLanguage) {
+    val priceText = "%,d".format(listing.price)
+    val currency = if (language == ShaghlLanguage.English) "IQD" else "د.ع"
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(iq.shaghl.core.ui.ShaghlColors.Surface)
+            .border(1.dp, iq.shaghl.core.ui.ShaghlColors.Hairline, RoundedCornerShape(14.dp))
+            .padding(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(72.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(iq.shaghl.core.ui.ShaghlColors.Bg),
+        ) {
+            listing.photoUrls.firstOrNull()?.let { url ->
+                coil.compose.AsyncImage(
+                    model = url,
+                    contentDescription = listing.title,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                )
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = priceText,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                    color = iq.shaghl.core.ui.ShaghlColors.Primary,
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = currency,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = iq.shaghl.core.ui.ShaghlColors.Primary,
+                )
+            }
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = listing.title,
+                style = MaterialTheme.typography.bodyMedium,
+                color = iq.shaghl.core.ui.ShaghlColors.TextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            listing.districtText?.let { place ->
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = place,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = iq.shaghl.core.ui.ShaghlColors.TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }

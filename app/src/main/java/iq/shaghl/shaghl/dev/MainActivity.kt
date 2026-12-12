@@ -231,6 +231,9 @@ private fun MainShell(
     // 4ak: Home shows featured + latest jobs, so load them at startup (not only on the Jobs tab).
     val homeJobs by contentVm.jobs.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { contentVm.loadJobs(tokenProvider, tokenRefresher) }
+    // Home's paid surface reads is_paid listings from the العقارات domain.
+    val paidListings by listingsVm.paid.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { listingsVm.loadPaid(tokenProvider, tokenRefresher) }
     val ctx = androidx.compose.ui.platform.LocalContext.current
     // 4u: real messages backend for this signed-in session (not in the "demo" preview shell).
     if (authVm != null) {
@@ -487,6 +490,7 @@ private fun MainShell(
                         strings, visitCounter,
                         modifier = Modifier.fillMaxSize(),
                         jobs = homeJobs.data.orEmpty(),
+                        paidListings = paidListings.orEmpty(),
                         language = language,
                         onOpenJob = { detailJob = it },
                         onViewAll = { ShimmerSkip.active = false; visitCounter++ },

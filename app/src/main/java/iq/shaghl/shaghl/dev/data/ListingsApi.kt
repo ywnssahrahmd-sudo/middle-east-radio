@@ -170,7 +170,8 @@ object ListingsApi {
     /** Sign photo paths for rendering. Returns path -> absolute URL; failures are skipped. */
     fun signPhotos(bearer: String, paths: List<String>): Map<String, String> {
         if (paths.isEmpty()) return emptyMap()
-        val body = JSONObject().put("expiresIn", 3600).put("paths", JSONArray(paths))
+        // 15 minutes: a signed URL is a capability link, so keep its window short.
+        val body = JSONObject().put("expiresIn", 900).put("paths", JSONArray(paths))
         val req = Request.Builder()
             .url("${AuthApi.SUPABASE_URL}/storage/v1/object/sign/listing-media")
             .header("apikey", AuthApi.ANON_KEY)

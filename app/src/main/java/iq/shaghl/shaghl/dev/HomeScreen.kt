@@ -71,6 +71,7 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
     jobs: List<Job> = emptyList(),
     paidListings: List<iq.shaghl.shaghl.dev.data.Listing> = emptyList(),
+    onOpenListing: (iq.shaghl.shaghl.dev.data.Listing) -> Unit = {},
     language: ShaghlLanguage = ShaghlLanguage.Arabic,
     onOpenJob: (Job) -> Unit = {},
     onViewAll: () -> Unit = {},
@@ -179,7 +180,7 @@ fun HomeScreen(
                     .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                paidListings.forEach { listing -> PaidListingRow(listing, language) }
+                paidListings.forEach { listing -> PaidListingRow(listing, language, onOpenListing) }
             }
         }
         // The banner slot is anchored over home's bottom edge in MainActivity;
@@ -381,7 +382,11 @@ private fun HomeTopBar(
  * Blue restraint: the price is the only blue element in the row.
  */
 @Composable
-private fun PaidListingRow(listing: iq.shaghl.shaghl.dev.data.Listing, language: ShaghlLanguage) {
+private fun PaidListingRow(
+    listing: iq.shaghl.shaghl.dev.data.Listing,
+    language: ShaghlLanguage,
+    onClick: (iq.shaghl.shaghl.dev.data.Listing) -> Unit,
+) {
     val priceText = "%,d".format(listing.price)
     val currency = if (language == ShaghlLanguage.English) "IQD" else "د.ع"
     Row(
@@ -390,6 +395,7 @@ private fun PaidListingRow(listing: iq.shaghl.shaghl.dev.data.Listing, language:
             .clip(RoundedCornerShape(14.dp))
             .background(iq.shaghl.core.ui.ShaghlColors.Surface)
             .border(1.dp, iq.shaghl.core.ui.ShaghlColors.Hairline, RoundedCornerShape(14.dp))
+            .clickable { onClick(listing) }
             .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

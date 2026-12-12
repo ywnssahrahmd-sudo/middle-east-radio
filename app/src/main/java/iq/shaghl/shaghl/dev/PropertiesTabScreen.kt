@@ -60,6 +60,8 @@ fun PropertiesTabScreen(
     refreshToken: suspend () -> String?,
     userId: String?,
     onOpenPost: () -> Unit,
+    onOpenListing: (Listing) -> Unit = {},
+    onReport: (String) -> Unit = {},
     modifier: Modifier = Modifier,
     refreshKey: Int = 0,
 ) {
@@ -268,7 +270,13 @@ fun PropertiesTabScreen(
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     items(rows, key = { it.id }) { listing ->
-                        ListingCard(listing = listing, language = language, govs = govs)
+                        ListingCard(
+                            listing = listing,
+                            language = language,
+                            govs = govs,
+                            onClick = { onOpenListing(listing) },
+                            onReport = { onReport(listing.id) },
+                        )
                     }
                 }
             }
@@ -298,7 +306,13 @@ private fun ListingSkeleton() {
 
 /** Photos lead the card; the price is the only blue figure on it. */
 @Composable
-private fun ListingCard(listing: Listing, language: ShaghlLanguage, govs: Map<Int, GovName>) {
+private fun ListingCard(
+    listing: Listing,
+    language: ShaghlLanguage,
+    govs: Map<Int, GovName>,
+    onClick: () -> Unit,
+    onReport: () -> Unit,
+) {
     val photo = listing.photoUrls.firstOrNull()
     val govName = listing.governorateId?.let { id ->
         govs[id]?.let { g ->
@@ -329,7 +343,8 @@ private fun ListingCard(listing: Listing, language: ShaghlLanguage, govs: Map<In
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(ShaghlColors.Surface)
-            .border(1.dp, ShaghlColors.Hairline, RoundedCornerShape(16.dp)),
+            .border(1.dp, ShaghlColors.Hairline, RoundedCornerShape(16.dp))
+            .clickable { onClick() },
     ) {
         Box(Modifier.fillMaxWidth().height(170.dp).background(ShaghlColors.Bg)) {
             if (photo != null) {
@@ -372,6 +387,21 @@ private fun ListingCard(listing: Listing, language: ShaghlLanguage, govs: Map<In
                     color = ShaghlColors.TextSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                Text(
+                    text = when (language) {
+                        ShaghlLanguage.Arabic -> "إبلاغ"
+                        ShaghlLanguage.Kurdish -> "ڕاپۆرت"
+                        else -> "Report"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = ShaghlColors.TextSecondary,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .clickable { onReport() }
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
                 )
             }
         }

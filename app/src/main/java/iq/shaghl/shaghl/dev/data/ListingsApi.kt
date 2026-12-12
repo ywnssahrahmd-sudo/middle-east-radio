@@ -15,6 +15,7 @@ data class GovName(val ar: String, val ckb: String, val en: String)
 /** One row of public.listings: the real-estate domain the العقارات tab reads. */
 data class Listing(
     val id: String,
+    val ownerId: String,
     val purpose: String,        // sale | rent
     val propertyType: String,   // apartment | house | land | shop | office
     val title: String,
@@ -42,7 +43,7 @@ data class Listing(
 object ListingsApi {
     private val JSON = "application/json; charset=utf-8".toMediaType()
     private const val SELECT =
-        "id,purpose,property_type,title,description,price,currency,area_sqm,rooms,baths," +
+        "id,owner_id,purpose,property_type,title,description,price,currency,area_sqm,rooms,baths," +
             "governorate_id,district_text,media,is_paid,created_at"
 
     private fun getOnce(path: String, bearer: String): String {
@@ -82,6 +83,7 @@ object ListingsApi {
         }
         return Listing(
             id = o.optString("id"),
+            ownerId = o.optString("owner_id"),
             purpose = o.optString("purpose", "sale"),
             propertyType = o.optString("property_type", "apartment"),
             title = o.optString("title"),
@@ -193,6 +195,56 @@ object ListingsApi {
             }
         }
         return out
+    }
+
+    /** Users the viewer blocked, or who blocked the viewer: their listings stay out of the feeds. */
+    fun blockedIds(bearer: String, userId: String): Set<String> {
+        val out = HashSet<String>()
+        try {
+            val arr = JSONArray(
+                get("/blocks?or=(blocker_id.eq.$userId,blocked_id.eq.$userId)&select=blocker_id,blocked_id", bearer)
+            )
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val a = o.optString("blocker_id")
+                val b = o.optString("blocked_id")
+                if (a.isNotBlank() && a != userId) out.add(a)
+                if (b.isNotBlank() && b != userId) out.add(b)
+            }
+        } catch (_: Exception) { /* a failed block lookup must not empty the feed */ }
+        return out
+    }
+
+    /** Moderation words applied to listing text before it is submitted. */
+    fun bannedWords(bearer: String): List<String> {
+        val out = ArrayList<String>()
+        try {
+            val arr = JSONArray(get("/banned_words?select=word", bearer))
+            for (i in 0 until arr.length()) {
+                val w = arr.getJSONObject(i).optString("word").trim()
+                if (w.isNotBlank()) out.add(w)
+            }
+        } catch (_: Exception) { /* no list, no local pre-check */ }
+        return out
+    }
+
+    /** Report a listing through the generic reports table (target='listing'). */
+    fun reportListing(bearer: String, reporterId: String, listingId: String, reason: String) {
+        val body = JSONObject()
+            .put("reporter_id", reporterId)
+            .put("target", "listing")
+            .put("target_id", listingId)
+            .put("reason", reason.trim().ifBlank { "بلاغ" })
+        val req = Request.Builder()
+            .url("${AuthApi.SUPABASE_URL}/rest/v1/reports")
+            .header("apikey", AuthApi.ANON_KEY)
+            .header("Authorization", "Bearer $bearer")
+            .post(body.toString().toRequestBody(JSON))
+            .build()
+        ResilientHttp.client.newCall(req).execute().use { res ->
+            val text = res.body?.string().orEmpty()
+            if (!res.isSuccessful) throw HttpException(res.code, text.take(400))
+        }
     }
 
     /** Roll back uploaded photos when the listing insert fails (owner-only delete policy). */

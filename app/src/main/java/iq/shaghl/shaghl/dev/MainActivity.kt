@@ -207,6 +207,7 @@ private fun MainShell(
     // العقارات domain: the listings feed, the paid feed home reads, and posting.
     val listingsVm: ListingsViewModel = viewModel()
     var postListing by remember { mutableStateOf(false) }
+    var openListing by remember { mutableStateOf<iq.shaghl.shaghl.dev.data.Listing?>(null) }
     val pendingJobId by JobLink.pendingJobId.collectAsStateWithLifecycle()
     val tokenProvider: suspend () -> String? = { authVm?.validAccessToken() }
     val tokenRefresher: suspend () -> String? = { authVm?.forceRefreshToken() }
@@ -234,6 +235,8 @@ private fun MainShell(
     // Home's paid surface reads is_paid listings from the العقارات domain.
     val paidListings by listingsVm.paid.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { listingsVm.loadPaid(tokenProvider, tokenRefresher) }
+    // Blocks hide a person's listings from العقارات and from home's paid section.
+    LaunchedEffect(sessionUserId) { listingsVm.loadBlocks(tokenProvider, tokenRefresher, sessionUserId) }
     val ctx = androidx.compose.ui.platform.LocalContext.current
     // 4u: real messages backend for this signed-in session (not in the "demo" preview shell).
     if (authVm != null) {
@@ -267,6 +270,62 @@ private fun MainShell(
         ShaghlTab(strings.tabProfile, ShaghlIcons.Profile, ShaghlIcons.ProfileFill, badgeDot = true, iconScale = 1.05f),
     )
 
+    val reportingListing by listingsVm.reporting.collectAsStateWithLifecycle()
+    val reportNote by listingsVm.reportNote.collectAsStateWithLifecycle()
+    if (reportingListing != null) {
+        var reason by remember { mutableStateOf("") }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { listingsVm.closeReport() },
+            title = { Text(when (language) { ShaghlLanguage.Arabic -> "إبلاغ عن الإعلان"; ShaghlLanguage.Kurdish -> "ڕاپۆرت"; else -> "Report listing" }) },
+            text = {
+                Column {
+                    iq.shaghl.core.ui.ShaghlTextField(
+                        value = reason,
+                        onValueChange = { reason = it },
+                        label = when (language) { ShaghlLanguage.Arabic -> "سبب البلاغ"; ShaghlLanguage.Kurdish -> "هۆکار"; else -> "Reason" },
+                    )
+                    reportNote?.let {
+                        Spacer(Modifier.height(8.dp))
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    listingsVm.submitReport(tokenProvider, tokenRefresher, sessionUserId, reason)
+                }) { Text(when (language) { ShaghlLanguage.Arabic -> "إرسال"; ShaghlLanguage.Kurdish -> "ناردن"; else -> "Send" }) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { listingsVm.closeReport() }) {
+                    Text(when (language) { ShaghlLanguage.Arabic -> "إلغاء"; ShaghlLanguage.Kurdish -> "پاشگەزبوون"; else -> "Cancel" })
+                }
+            },
+        )
+    }
+    if (openListing != null) {
+        val l = openListing!!
+        androidx.activity.compose.BackHandler { fadeBack.begin { openListing = null } }
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).then(smoothEnterModifier()).then(slideFadeOutModifier(fadeBack.closing))) {
+            ListingDetailScreen(
+                language = language,
+                listing = l,
+                governorateName = listingsVm.governorates.value[l.governorateId]?.let { g ->
+                    when (language) {
+                        ShaghlLanguage.Arabic -> g.ar
+                        ShaghlLanguage.Kurdish -> g.ckb
+                        else -> g.en
+                    }
+                },
+                onBack = { fadeBack.begin { openListing = null } },
+                onContact = {
+                    openListing = null
+                    viewProfile = iq.shaghl.shaghl.dev.data.ProfileResult(l.ownerId, "", null, null)
+                },
+                onReport = { listingsVm.openReport(l.id) },
+            )
+        }
+        return
+    }
     if (postListing) {
         androidx.activity.compose.BackHandler { fadeBack.begin { postListing = false } }
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).then(smoothEnterModifier()).then(slideFadeOutModifier(fadeBack.closing))) {
@@ -491,6 +550,7 @@ private fun MainShell(
                         modifier = Modifier.fillMaxSize(),
                         jobs = homeJobs.data.orEmpty(),
                         paidListings = paidListings.data.orEmpty(),
+                        onOpenListing = { openListing = it },
                         language = language,
                         onOpenJob = { detailJob = it },
                         onViewAll = { ShimmerSkip.active = false; visitCounter++ },
@@ -516,6 +576,8 @@ private fun MainShell(
                     refreshToken = tokenRefresher,
                     userId = sessionUserId,
                     onOpenPost = { postListing = true },
+                    onOpenListing = { openListing = it },
+                    onReport = { listingsVm.openReport(it) },
                     modifier = Modifier.padding(padding),
                 )
                 2 -> PostsTabScreen(

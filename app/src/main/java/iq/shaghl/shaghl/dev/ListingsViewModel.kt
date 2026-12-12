@@ -39,6 +39,15 @@ class ListingsViewModel : ViewModel() {
     private val _myGovernorate = MutableStateFlow<Int?>(null)
     val myGovernorate: StateFlow<Int?> = _myGovernorate
 
+    /** Blocked accounts: their listings are filtered out of the feed and home. */
+    private val _blocked = MutableStateFlow<Set<String>>(emptySet())
+
+    /** Report flow for one listing: null = dialog closed. */
+    private val _reporting = MutableStateFlow<String?>(null)
+    val reporting: StateFlow<String?> = _reporting
+    private val _reportNote = MutableStateFlow<String?>(null)
+    val reportNote: StateFlow<String?> = _reportNote
+
     private val _post = MutableStateFlow(PostListingState())
     val post: StateFlow<PostListingState> = _post
 
@@ -55,6 +64,51 @@ class ListingsViewModel : ViewModel() {
             if (e.code != 401) throw e
             val second = refresh() ?: throw e
             block(second)
+        }
+    }
+
+    private fun visible(rows: List<Listing>): List<Listing> =
+        if (_blocked.value.isEmpty()) rows else rows.filter { it.ownerId !in _blocked.value }
+
+    fun loadBlocks(token: suspend () -> String?, refresh: suspend () -> String?, userId: String?) {
+        if (userId == null) return
+        viewModelScope.launch {
+            try {
+                val ids = withContext(Dispatchers.IO) {
+                    withToken(token, refresh) { ListingsApi.blockedIds(it, userId) }
+                }
+                _blocked.value = ids
+                if (ids.isNotEmpty()) {
+                    _listings.value = _listings.value.copy(
+                        data = _listings.value.data?.filter { it.ownerId !in ids },
+                    )
+                    _paid.value = _paid.value.copy(data = _paid.value.data?.filter { it.ownerId !in ids })
+                }
+            } catch (_: Exception) { /* keep the feed */ }
+        }
+    }
+
+    fun openReport(listingId: String) { _reportNote.value = null; _reporting.value = listingId }
+    fun closeReport() { _reporting.value = null }
+
+    fun submitReport(
+        token: suspend () -> String?,
+        refresh: suspend () -> String?,
+        userId: String?,
+        reason: String,
+    ) {
+        val listingId = _reporting.value ?: return
+        if (userId == null) { _reportNote.value = "تعذّر الإرسال"; return }
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    withToken(token, refresh) { ListingsApi.reportListing(it, userId, listingId, reason) }
+                }
+                _reporting.value = null
+                _reportNote.value = "تم إرسال البلاغ"
+            } catch (e: Exception) {
+                _reportNote.value = describeError(e)
+            }
         }
     }
 
@@ -78,7 +132,7 @@ class ListingsViewModel : ViewModel() {
                     val rows = withContext(Dispatchers.IO) {
                         withToken(token, refresh) { bearer -> sign(ListingsApi.list(bearer), bearer) }
                     }
-                    _listings.value = ListState(data = rows)
+                    _listings.value = ListState(data = visible(rows))
                     return@launch
                 } catch (e: Exception) {
                     last = e
@@ -104,7 +158,7 @@ class ListingsViewModel : ViewModel() {
                         sign(ListingsApi.list(bearer, paidOnly = true, limit = 10), bearer)
                     }
                 }
-                _paid.value = ListState(data = rows)
+                _paid.value = ListState(data = visible(rows))
             } catch (e: Exception) {
                 _paid.value = ListState(error = true, errorDetail = describeError(e))
             }
@@ -191,6 +245,20 @@ class ListingsViewModel : ViewModel() {
         }
         _post.value = PostListingState(busy = true)
         viewModelScope.launch {
+            // Moderation: refuse text that hits the banned-words list before uploading anything.
+            val hit = try {
+                withContext(Dispatchers.IO) {
+                    withToken(token, refresh) { bearer ->
+                        val words = ListingsApi.bannedWords(bearer)
+                        val text = (title + " " + (description ?: "")).lowercase()
+                        words.firstOrNull { w -> w.length > 1 && text.contains(w.lowercase()) }
+                    }
+                }
+            } catch (_: Exception) { null }
+            if (hit != null) {
+                _post.value = PostListingState(error = "النص يحتوي كلمة غير مسموحة. عدّل الإعلان وحاول مرة أخرى.")
+                return@launch
+            }
             try {
                 val owner = userId ?: throw IllegalStateException("no-session")
                 // The listing id is generated here so photos land under

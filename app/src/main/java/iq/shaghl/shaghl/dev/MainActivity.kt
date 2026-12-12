@@ -490,7 +490,7 @@ private fun MainShell(
                         strings, visitCounter,
                         modifier = Modifier.fillMaxSize(),
                         jobs = homeJobs.data.orEmpty(),
-                        paidListings = paidListings.orEmpty(),
+                        paidListings = paidListings.data.orEmpty(),
                         language = language,
                         onOpenJob = { detailJob = it },
                         onViewAll = { ShimmerSkip.active = false; visitCounter++ },

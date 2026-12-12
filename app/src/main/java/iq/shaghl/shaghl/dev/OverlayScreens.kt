@@ -98,9 +98,9 @@ val GlassInsetInner = 56.dp  // HAKAM capsule bar is 64dp tall (was 68dp)
 internal enum class HeaderSize(val height: androidx.compose.ui.unit.Dp, val titleSp: Float) {
     HOME(66.dp, 29f), TAB(50.dp, 21.4f), CHAT(58.dp, 24f), INNER(44.dp, 23f)
 }
-/** Header titles use the app font, Almarai (user's instruction, Dec 12 2026). */
+/** Header titles use the app heading face, Hagrid Text Bold (Dec 12 2026). */
 internal val HeaderKufi: androidx.compose.ui.text.font.FontFamily
-    get() = iq.shaghl.core.ui.ShaghlTypography.Almarai
+    get() = iq.shaghl.core.ui.ShaghlTypography.Heading
 
 internal val LocalHeaderSize = androidx.compose.runtime.compositionLocalOf { HeaderSize.TAB }
 

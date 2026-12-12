@@ -55,7 +55,7 @@ val ShaghlBackgroundBrush: Brush
     get() = Brush.verticalGradient(listOf(ShaghlColors.BgTop, ShaghlColors.BgBottom))
 
 /**
- * The single theme entry for every Shaghl screen: dark scheme, Almarai
+ * The single theme entry for every Shaghl screen: dark scheme, Hagrid
  * typography, and the RTL/LTR direction of the given language.
  */
 @Composable

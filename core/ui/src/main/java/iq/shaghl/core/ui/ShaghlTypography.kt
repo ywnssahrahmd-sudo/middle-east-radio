@@ -15,29 +15,23 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 
 /**
- * Final font decision (user, Dec 12 2026), applied exactly:
+ * Fonts, final (user, Dec 12 2026): Hagrid Text only, two faces.
  *
- * - Hagrid Text Bold: every heading and title, Arabic and English alike.
- * - Hagrid Text Medium: body text, Arabic and English alike.
- * - Almarai Regular: body only, one weight, as the fallback in the chain so a
- *   glyph Hagrid does not carry can never render as a missing box. There is no
- *   bold or extrabold Almarai in the app, so Arabic hierarchy comes from size
- *   and colour, never from a fake bold.
+ * - Hagrid Text Bold: every heading, title and button label, Arabic and English.
+ * - Hagrid Text Medium: body text, Arabic and English.
  *
- * Verified on the two Hagrid cuts he sent (they are the "Hagrid Text Arabic"
- * cuts): Arabic block U+0600-06FF 104 codepoints including the Kurdish letters
- * ێ ۆ ڕ ڵ ە ڤ گ چ پ ژ, Arabic-Indic digits, full Latin and ASCII digits, with
- * arab script and the init/medi/fina/rlig shaping features. Arabic therefore
- * renders in Hagrid itself, not in the fallback. What Hagrid lacks is Persian
- * digits ۴ ۵ ۶, most of Arabic Extended-A and the presentation-form blocks;
- * text carrying those switches to Almarai through [ShaghlTypography.familyFor].
+ * The cuts he sent are the "Hagrid Text Arabic" cuts and they carry the Arabic
+ * script with init/medi/fina/rlig shaping plus the Kurdish letters, so Arabic
+ * renders in Hagrid itself. Nothing else is bundled: if a glyph is genuinely
+ * missing, the platform falls back to the system font on its own. No Almarai,
+ * no Cairo, no other family anywhere in the app.
  *
  * Hagrid is a Zetafonts TRIAL file: fine for test builds, must be licensed
  * before any Play release.
  */
 object ShaghlTypography {
 
-    /** Headings and titles. */
+    /** Headings, titles and button labels. */
     val Heading = FontFamily(
         Font(R.font.hagrid_bold, FontWeight.Normal),
         Font(R.font.hagrid_bold, FontWeight.Medium),
@@ -55,36 +49,15 @@ object ShaghlTypography {
         Font(R.font.hagrid_bold, FontWeight.Bold),
     )
 
-    /** Fallback face for anything Hagrid cannot draw. One weight, always Regular. */
-    val Fallback = FontFamily(
-        Font(R.font.almarai_regular, FontWeight.Light),
-        Font(R.font.almarai_regular, FontWeight.Normal),
-        Font(R.font.almarai_regular, FontWeight.Medium),
-        Font(R.font.almarai_regular, FontWeight.SemiBold),
-        Font(R.font.almarai_regular, FontWeight.Bold),
-        Font(R.font.almarai_regular, FontWeight.Black),
-    )
-
-    /** Legacy names kept so existing call sites compile. */
-    val Arabic = Fallback
+    /** Legacy names kept so existing call sites compile; all resolve to Hagrid. */
+    val Arabic = Body
     val Latin = Body
-    val Almarai = Fallback
-    val PlexArabic = Fallback
-    val KufiDisplay = Fallback
+    val Almarai = Body
+    val PlexArabic = Body
+    val KufiDisplay = Body
 
-    /**
-     * The glyphs Hagrid actually carries: printable ASCII plus the Arabic block
-     * U+0600-06FF, which includes Arabic-Indic digits and the Kurdish letters.
-     * Anything outside that goes to Almarai instead of a missing glyph.
-     */
-    fun coveredByHagrid(text: String): Boolean = text.all { ch ->
-        val c = ch.code
-        c in 0x20..0x7E || c in 0x0600..0x06FF
-    }
-
-    /** The family a given string renders in: Hagrid, or Almarai when a glyph is missing. */
-    fun familyFor(text: String, heading: Boolean = false): FontFamily =
-        if (coveredByHagrid(text)) (if (heading) Heading else Body) else Fallback
+    /** The family a given string renders in. Only two exist now. */
+    fun familyFor(text: String, heading: Boolean = false): FontFamily = if (heading) Heading else Body
 
     private val base = Typography()
 
@@ -117,9 +90,8 @@ object ShaghlTypography {
 }
 
 /**
- * The one text entry point for the font chain: Hagrid for anything it covers,
- * Almarai for a string carrying a glyph it does not, so no screen ever picks a
- * family by hand and nothing renders as a missing box.
+ * The one text entry point: Hagrid Bold for headings, Hagrid Medium for body.
+ * A glyph Hagrid lacks falls to the platform font, never to another bundled face.
  */
 @Composable
 fun ShaghlText(

@@ -50,9 +50,24 @@ private val ShaghlScheme = darkColorScheme(
     surfaceContainerHighest = ShaghlColors.SurfaceRaised,
 )
 
-/** Vertical background gradient used by every screen. */
+/**
+ * Vertical background gradient used by every screen (user's "تدرج فاخر مقترح",
+ * Dec 12 2026): four stops, #08090B, #202226, #383B40, #777B82, top to bottom.
+ *
+ * The stops are not evenly spaced: the lightest band is compressed into the
+ * bottom fifth so list content and body text stay on the dark two thirds, where
+ * near-white text keeps its contrast. The light end is left to the strip behind
+ * the floating capsule bar and the banner slot.
+ */
+val ShaghlBackgroundStops = listOf(
+    0.00f to Color(0xFF08090B),
+    0.50f to Color(0xFF202226),
+    0.80f to Color(0xFF383B40),
+    1.00f to Color(0xFF777B82),
+)
+
 val ShaghlBackgroundBrush: Brush
-    get() = Brush.verticalGradient(listOf(ShaghlColors.BgTop, ShaghlColors.BgBottom))
+    get() = Brush.verticalGradient(colorStops = ShaghlBackgroundStops.toTypedArray())
 
 /**
  * The single theme entry for every Shaghl screen: dark scheme, Hagrid

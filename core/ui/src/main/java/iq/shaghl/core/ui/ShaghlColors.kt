@@ -29,8 +29,11 @@ object ShaghlColors {
     val BadgeRed = Color(0xFFEA4335)
     val OnSecondaryAccent = Color(0xFF151515)
 
-    val BgTop = Color(0xFF262626)
-    val BgBottom = Color(0xFF151515)
+    // Dec 12 2026 "تدرج فاخر": four stops, see ShaghlBackgroundStops in ShaghlTheme.kt.
+    val BgTop = Color(0xFF08090B)
+    val BgMid1 = Color(0xFF202226)
+    val BgMid2 = Color(0xFF383B40)
+    val BgBottom = Color(0xFF777B82)
     val Surface = Color(0xFF1E1E1E)
     val SurfaceRaised = Color(0xFF232323)
     val Hairline = Color(0xFF3A3A3A)

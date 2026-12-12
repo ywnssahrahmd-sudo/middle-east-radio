@@ -181,7 +181,6 @@ private fun AuthScaffold(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 22.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

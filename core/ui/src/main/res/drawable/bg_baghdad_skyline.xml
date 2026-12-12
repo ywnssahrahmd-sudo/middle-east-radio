@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Baghdad night skyline, silhouette only (user's pick, Dec 12 2026).
+     Vector so it stays crisp at any width; drawn in near-black over the night
+     gradient. Viewport 360x120 maps to the bottom ~20% of the screen. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="360dp"
+    android:height="120dp"
+    android:viewportWidth="360"
+    android:viewportHeight="120">
+
+    <!-- low city buildings, varying heights -->
+    <path android:fillColor="#07090C" android:pathData="M8,96 h14 v24 h-14 z" />
+    <path android:fillColor="#07090C" android:pathData="M26,88 h10 v32 h-10 z" />
+    <path android:fillColor="#07090C" android:pathData="M40,100 h18 v20 h-18 z" />
+    <path android:fillColor="#07090C" android:pathData="M62,92 h8 v28 h-8 z" />
+    <path android:fillColor="#07090C" android:pathData="M74,102 h16 v18 h-16 z" />
+    <path android:fillColor="#07090C" android:pathData="M96,94 h12 v26 h-12 z" />
+    <path android:fillColor="#07090C" android:pathData="M112,86 h9 v34 h-9 z" />
+    <path android:fillColor="#07090C" android:pathData="M126,98 h14 v22 h-14 z" />
+    <path android:fillColor="#07090C" android:pathData="M144,90 h10 v30 h-10 z" />
+    <path android:fillColor="#07090C" android:pathData="M158,104 h20 v16 h-20 z" />
+    <path android:fillColor="#07090C" android:pathData="M182,96 h12 v24 h-12 z" />
+    <path android:fillColor="#07090C" android:pathData="M198,88 h8 v32 h-8 z" />
+    <path android:fillColor="#07090C" android:pathData="M210,100 h16 v20 h-16 z" />
+    <path android:fillColor="#07090C" android:pathData="M230,92 h10 v28 h-10 z" />
+    <path android:fillColor="#07090C" android:pathData="M244,102 h14 v18 h-14 z" />
+    <path android:fillColor="#07090C" android:pathData="M262,96 h12 v24 h-12 z" />
+    <path android:fillColor="#07090C" android:pathData="M278,90 h8 v30 h-8 z" />
+    <path android:fillColor="#07090C" android:pathData="M290,104 h8 v16 h-8 z" />
+    <path android:fillColor="#07090C" android:pathData="M330,98 h10 v22 h-10 z" />
+    <path android:fillColor="#07090C" android:pathData="M344,92 h12 v28 h-12 z" />
+
+    <!-- Baghdad tower: cone top, tapered shaft, two ring platforms -->
+    <path android:fillColor="#07090C" android:pathData="M310,42 L316,62 L304,62 Z" />
+    <path android:fillColor="#07090C" android:pathData="M307,62 L313,62 L315,120 L305,120 Z" />
+    <path android:fillColor="#07090C" android:pathData="M303,78 h14 v2 h-14 z" />
+    <path android:fillColor="#07090C" android:pathData="M302,96 h16 v2 h-16 z" />
+
+    <!-- hint of a bridge: deck plus two arches -->
+    <path android:fillColor="#07090C" android:pathData="M152,104 h46 v2 h-46 z" />
+    <path android:fillColor="#07090C" android:pathData="M156,106 Q164,97 172,106 L170,106 Q164,100 158,106 Z" />
+    <path android:fillColor="#07090C" android:pathData="M178,106 Q186,97 194,106 L192,106 Q186,100 180,106 Z" />
+
+    <!-- palm trees on the left -->
+    <path android:fillColor="#07090C" android:pathData="M22,120 Q20,104 24,92 L26,92 Q23,104 25,120 Z" />
+    <path android:fillColor="#07090C" android:pathData="M25,92 Q13,85 6,92 Q15,87 25,93 Z" />
+    <path android:fillColor="#07090C" android:pathData="M25,92 Q37,85 44,92 Q35,87 25,93 Z" />
+    <path android:fillColor="#07090C" android:pathData="M25,92 Q17,79 21,74 Q24,84 26,92 Z" />
+    <path android:fillColor="#07090C" android:pathData="M25,92 Q33,79 29,74 Q26,84 24,92 Z" />
+
+    <path android:fillColor="#07090C" android:pathData="M58,120 Q57,108 60,100 L61,100 Q59,108 60,120 Z" />
+    <path android:fillColor="#07090C" android:pathData="M60,100 Q52,95 47,100 Q54,96 60,101 Z" />
+    <path android:fillColor="#07090C" android:pathData="M60,100 Q68,95 73,100 Q66,96 60,101 Z" />
+    <path android:fillColor="#07090C" android:pathData="M60,100 Q55,90 58,86 Q60,93 61,100 Z" />
+    <path android:fillColor="#07090C" android:pathData="M60,100 Q65,90 62,86 Q60,93 59,100 Z" />
+
+    <!-- ground -->
+    <path android:fillColor="#07090C" android:pathData="M0,112 h360 v8 h-360 z" />
+</vector>

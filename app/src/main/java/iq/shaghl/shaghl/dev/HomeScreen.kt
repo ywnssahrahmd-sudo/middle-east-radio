@@ -86,8 +86,7 @@ fun HomeScreen(
     }
     Column(
         modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .fillMaxSize(),
     ) {
         HomeTopBar("", onOpenRequests, onOpenNotifications, onOpenSearch, onOpenSettings)
         Crossfade(

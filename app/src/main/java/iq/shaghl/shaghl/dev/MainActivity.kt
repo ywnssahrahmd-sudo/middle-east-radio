@@ -89,9 +89,11 @@ class MainActivity : ComponentActivity() {
             ShaghlTheme(language = language, darkTheme = darkMode) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background,
+                    // 4bp: the night background paints itself, so the root surface is
+                    // transparent instead of an opaque theme colour that hid it.
+                    color = androidx.compose.ui.graphics.Color.Transparent,
                 ) {
-                    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+                    iq.shaghl.core.ui.ShaghlNightBackground {
                     val authVm: AuthViewModel = viewModel()
                     val session by authVm.session.collectAsStateWithLifecycle()
                     val restored by authVm.restored.collectAsStateWithLifecycle()

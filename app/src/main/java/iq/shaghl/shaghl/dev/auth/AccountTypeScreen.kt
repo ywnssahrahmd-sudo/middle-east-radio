@@ -57,7 +57,6 @@ fun AccountTypeScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surface)
             .systemBarsPadding()
             .padding(horizontal = 20.dp),
     ) {

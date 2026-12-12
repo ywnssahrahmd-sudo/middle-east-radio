@@ -28,6 +28,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
+ * 4bp: the splash now sits on the night skyline background, so the name and the
+ * sentence are near-white and the loading bar uses the yellow accent.
  * 4bi splash (his pick from the 4bi proposals sheet: #1, white clean, plus "اكتب جملة حلوة
  *  تحت كلمة منصة شغل"; 4bj: he renamed the app منصة شغل -> منصة تواصل): white background, his blue rings, "منصة عقارات العراق" in navy, the sentence
  *  "كل فرصة عمل بالعراق، بمكان واحد" small and muted directly under the name (it replaces the
@@ -37,7 +39,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun SplashScreen(strings: DemoStrings, darkMode: Boolean) {
     Box(
-        Modifier.fillMaxSize().background(Color.White),
+        Modifier.fillMaxSize(),
     ) {
         Column(
             Modifier.align(BiasAlignment(0f, -0.18f)),
@@ -54,13 +56,13 @@ fun SplashScreen(strings: DemoStrings, darkMode: Boolean) {
                 "منصة عقارات العراق",
                 fontSize = 28.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFF0E2A47),
+                color = Color(0xFFF2F2F2),
             )
             Spacer(Modifier.height(10.dp))
             Text(
                 "كل فرصة عمل بالعراق، بمكان واحد",
                 fontSize = 13.sp,
-                color = Color(0xFF5B7A99),
+                color = Color(0xFFBDBDBD),
             )
         }
         // Thin brand-blue loading bar near the bottom edge, fills over the fixed 5 seconds.
@@ -69,11 +71,11 @@ fun SplashScreen(strings: DemoStrings, darkMode: Boolean) {
         Box(
             Modifier.align(BiasAlignment(0f, 0.80f))
                 .width(132.dp).height(4.dp).clip(RoundedCornerShape(50))
-                .background(Color(0xFF0880BF).copy(alpha = 0.15f)),
+                .background(Color(0xFFF0B429).copy(alpha = 0.18f)),
         ) {
             Box(
                 Modifier.fillMaxWidth(progress.value).height(4.dp).clip(RoundedCornerShape(50))
-                    .background(Color(0xFF0880BF)),
+                    .background(Color(0xFFF0B429)),
             )
         }
     }

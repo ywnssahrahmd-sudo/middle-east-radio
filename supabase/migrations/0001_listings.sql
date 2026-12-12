@@ -3,8 +3,10 @@
 -- Adds the property domain the العقارات tab reads. The jobs tables stay
 -- untouched and dormant; nothing here touches them.
 --
--- Not applied yet: this file is the migration to run in the project's SQL
--- editor (project ref fkcskatjsufgsdweznna) once it is approved.
+-- APPLIED on Dec 12 2026 in the project's SQL editor (ref fkcskatjsufgsdweznna),
+-- statement by statement because the editor's CodeMirror mangled a single large
+-- paste. Verified afterwards by query: 19 columns, 4 policies on listings, RLS
+-- enabled, 2 triggers, the listing-media bucket, and 3 storage policies.
 
 create table if not exists public.listings (
   id             uuid primary key default gen_random_uuid(),
@@ -92,3 +94,16 @@ create trigger listings_touch_trg
 insert into storage.buckets (id, name, public)
 values ('listing-media', 'listing-media', true)
 on conflict (id) do nothing;
+
+-- Owners write only their own objects in the bucket.
+create policy listing_media_insert on storage.objects
+  for insert to authenticated
+  with check (bucket_id = 'listing-media' and owner = auth.uid());
+
+create policy listing_media_update on storage.objects
+  for update to authenticated
+  using (bucket_id = 'listing-media' and owner = auth.uid());
+
+create policy listing_media_delete on storage.objects
+  for delete to authenticated
+  using (bucket_id = 'listing-media' and owner = auth.uid());

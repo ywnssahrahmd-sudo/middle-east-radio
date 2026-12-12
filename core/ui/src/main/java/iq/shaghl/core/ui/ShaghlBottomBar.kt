@@ -34,6 +34,10 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -109,6 +113,35 @@ fun ShaghlBottomBar(
 ) {
     val haptics = rememberShaghlHaptics()
     val shape = RoundedCornerShape(style.radius)
+
+    // Dec 12 2026 (user, twice): the labels were cut at the bar's bottom edge.
+    // Measure the tallest label with the current font at 11sp and derive the lens
+    // and bar heights from that measurement instead of nudging dp values.
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
+    val measuredLabelStyle = ShaghlTypography.BottomBarLabel.copy(
+        fontWeight = FontWeight.SemiBold,
+        lineHeight = TextUnit.Unspecified,
+    )
+    val labelLineHeight = remember(measuredLabelStyle, density, tabs.size) {
+        val tallestPx = tabs.maxOfOrNull { tab ->
+            measurer.measure(
+                text = AnnotatedString(tab.label),
+                style = measuredLabelStyle,
+                maxLines = 1,
+                softWrap = false,
+            ).size.height
+        } ?: 0
+        with(density) { tallestPx.toDp() }
+    }
+    val labelStyle = measuredLabelStyle.copy(
+        lineHeight = with(density) { labelLineHeight.toSp() },
+    )
+    // Content = icon + 3dp gap + label line box + 2dp breathing room under the label.
+    val labelUnderPad = 2.dp
+    val lensHeight = style.iconSize + 3.dp + labelLineHeight + labelUnderPad * 2
+    // 12dp of lens-to-bar padding keeps the label's baseline well clear of the edge.
+    val barHeight = (lensHeight + 12.dp).coerceAtLeast(style.height)
     val glass = if (haze != null) {
         Modifier.hazeEffect(
             state = haze,
@@ -130,7 +163,7 @@ fun ShaghlBottomBar(
             .clip(shape)
             .then(glass)
             .border(BorderStroke(0.75.dp, Brush.verticalGradient(listOf(style.rimTop, style.rimBottom))), shape)
-            .height(style.height)
+            .height(barHeight)
             .padding(horizontal = 8.dp)
             .selectableGroup(),
         verticalAlignment = Alignment.CenterVertically,
@@ -138,10 +171,10 @@ fun ShaghlBottomBar(
         tabs.forEachIndexed { index, tab ->
             val sel = index == selectedIndex
             Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                val lensShape = RoundedCornerShape(style.lensHeight * 0.44f)
+                val lensShape = RoundedCornerShape(lensHeight * 0.44f)
                 Column(
                     Modifier
-                        .size(style.lensWidth, style.lensHeight)
+                        .size(style.lensWidth, lensHeight)
                         .clip(lensShape)
                         .then(
                             if (sel) Modifier.background(style.lens)
@@ -209,8 +242,8 @@ fun ShaghlBottomBar(
                     }
                     Text(
                         tab.label, color = c, maxLines = 1, overflow = TextOverflow.Visible, softWrap = false,
-                        style = ShaghlTypography.BottomBarLabel.copy(fontWeight = FontWeight.SemiBold),
-                        modifier = Modifier.padding(bottom = 2.dp),
+                        style = labelStyle,
+                        modifier = Modifier.padding(bottom = labelUnderPad),
                     )
                 }
             }

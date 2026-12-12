@@ -31,8 +31,8 @@ object ShaghlColors {
     val Ink = Color(0xFF202124)
 
     // Primary blue
-    val Primary = Color(0xFF0099DA)
-    val PrimaryDark = Color(0xFF075B91)
+    val Primary = Color(0xFF0F6FA8)
+    val PrimaryDark = Color(0xFF08405F)
     val OnPrimary = Color(0xFFFFFFFF)
     val PrimaryContainer = Color(0xFFE6F4FC)
     val OnPrimaryContainer = Color(0xFF202124)
@@ -48,7 +48,7 @@ object ShaghlColors {
     // Bottom bar
     val BarBackground = Color(0xFFFFFFFF)
     val BarBorder = Color(0xFFE5E8EC)
-    val BarSelectedPill = Color(0xFF0099DA)
+    val BarSelectedPill = Color(0xFF0F6FA8)
     val BarSelectedContent = Color(0xFFFFFFFF)
     val BarUnselectedContent = Color(0xFF6B727B)
 

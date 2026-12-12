@@ -107,7 +107,7 @@ fun HomeScreen(
             base.take(8)
         }
         Column(
-            modifier = Modifier.hazeSource(GlassHaze.state).verticalScroll(rememberScrollState()),
+            modifier = Modifier.hazeSource(GlassHaze.state).fillMaxSize(),
         ) {
         Spacer(Modifier.height(GlassHeaderInsetTall + 12.dp))
         HomeAdSlot() // 4am TRIAL: first card = ad slot (10s per ad, fade right, loop)
@@ -131,26 +131,60 @@ fun HomeScreen(
         )
         Spacer(Modifier.height(8.dp))
         if (paidListings.isEmpty()) {
-            Text(
-                text = when (language) {
-                    ShaghlLanguage.Arabic -> "لا توجد إعلانات مدفوعة حالياً. الإعلان المدفوع يظهر هنا أولاً."
-                    ShaghlLanguage.Kurdish -> "ئێستا ڕیکلامی پارەدان نییە."
-                    else -> "No paid ads yet. Paid listings appear here first."
-                },
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 18.dp),
-                textAlign = TextAlign.Center,
-            )
+            // Dec 12 2026 (user): the empty state used to sit at the top of the
+            // page and leave a dead gap above the banner. It now owns that space
+            // and sits centred in it.
+            Box(
+                modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(iq.shaghl.core.ui.ShaghlColors.Surface)
+                        .border(1.dp, iq.shaghl.core.ui.ShaghlColors.Hairline, RoundedCornerShape(16.dp))
+                        .padding(horizontal = 20.dp, vertical = 24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = when (language) {
+                            ShaghlLanguage.Arabic -> "لا توجد إعلانات مدفوعة حالياً"
+                            ShaghlLanguage.Kurdish -> "ئێستا ڕیکلامی پارەدان نییە"
+                            else -> "No paid ads yet"
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        color = iq.shaghl.core.ui.ShaghlColors.TextPrimary,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = when (language) {
+                            ShaghlLanguage.Arabic -> "الإعلان المدفوع يظهر هنا أولاً، فوق بقية العقارات."
+                            ShaghlLanguage.Kurdish -> "ڕیکلامی پارەدان لێرەدا یەکەم جار دەردەکەوێت."
+                            else -> "A paid listing appears here first, above the rest."
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = iq.shaghl.core.ui.ShaghlColors.TextSecondary,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
         } else {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 paidListings.forEach { listing -> PaidListingRow(listing, language) }
             }
         }
-        Spacer(Modifier.height(16.dp))
+        // The banner slot is anchored over home's bottom edge in MainActivity;
+        // this reserves its height so no content ends up hidden under it.
+        Spacer(Modifier.height(84.dp))
         }
             }
         }

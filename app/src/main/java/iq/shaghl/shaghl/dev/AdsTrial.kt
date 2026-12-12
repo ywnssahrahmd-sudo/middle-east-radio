@@ -56,10 +56,12 @@ data class AdRequest(val kind: String, val title: String, val details: String, v
 
 object AdsTrial {
     const val AD_SECONDS = 10
+    // Dec 12 2026 (user): home is the paid real-estate surface, so the sample
+    // ads are property ads in the brand blue palette, not jobs ads.
     val ads = listOf(
-        TrialAd("أعلن عن وظيفتك هنا", "ظهور في أول بطاقة بالرئيسية لآلاف الباحثين عن عمل", 0xFF0880BF),
-        TrialAd("شركة النور تطلب موظفين", "مبيعات وتوصيل، دوام كامل، رواتب مجزية", 0xFF1E9E62),
-        TrialAd("باحث عن عمل؟ انشر طلبك", "اطلب نشر منشور بحث عن عمل ليراه أصحاب العمل", 0xFFE8590C),
+        TrialAd("شقة للبيع في حي الأندلس", "١٢٠ م² · طابق ثاني · قريبة من الخدمات", 0xFF0F6FA8),
+        TrialAd("بيت للإيجار في حي الزهور", "١٨٠ م² · ثلاث غرف · حديقة صغيرة", 0xFF08405F),
+        TrialAd("أرض للبيع على شارع رئيسي", "٢٥٠ م² · سند طابو · مناسبة للسكن أو الاستثمار", 0xFF0F6FA8),
     )
     val requests = mutableStateListOf<AdRequest>()
     const val KIND_JOB = "طلب اعلان وظيفة"

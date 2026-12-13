@@ -32,3 +32,8 @@ export JAVA_HOME=<jdk17>
 echo "sdk.dir=<android-sdk>" > local.properties
 gradle :app:assembleDebug
 ```
+
+## التوقيع
+نسخة الإصدار تُوقَّع بمفتاح خاص خارج المستودع (keystore.properties + jks). المسار الافتراضي
+`/downloads/keys/keystore.properties` ويمكن تغييره بـ `-PhakamAdminKeystoreProps=/path` أو
+متغير البيئة `HAKAM_ADMIN_KEYSTORE_PROPS`. المفتاح محفوظ في خزنة Instinct ولا يُرفع للمستودع.

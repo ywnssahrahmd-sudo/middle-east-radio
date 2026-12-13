@@ -1,0 +1,21 @@
+name: publish-songs-run2
+on:
+  push:
+    paths: [".github/workflows/publish-songs-run2.yml"]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p songs
+          curl -sSL --fail --retry 3 -o songs/iraqi-songs-2027-v1.0.1-QA.apk "https://drive.usercontent.google.com/download?id=1axbmq2O5TnzUgGNVEt7U-XwymgGY7EIG&export=download&confirm=t"
+          echo "a25c517b2ef237fb652a9897552836d5ccfcd46167a8e4c271bddd605c15a0ad  songs/iraqi-songs-2027-v1.0.1-QA.apk" | sha256sum -c -
+      - run: |
+          git config user.name "instinct-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add songs
+          git commit -m "Add Iraqi Songs 2027 QA APK v1.0.1"
+          git push

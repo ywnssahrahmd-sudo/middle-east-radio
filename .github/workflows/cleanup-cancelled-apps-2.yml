@@ -1,0 +1,29 @@
+name: cleanup-cancelled-apps-2
+on:
+  push:
+    paths: [".github/workflows/cleanup-cancelled-apps-2.yml"]
+permissions:
+  contents: write
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Delete remaining keyboard releases
+        run: |
+          for t in iraq-keyboard-0.18.5 iraq-keyboard-0.18.4 iraq-keyboard-0.18.3 iraq-keyboard-0.18.1; do
+            gh release delete "$t" --yes || echo "skip $t"
+          done
+      - name: Remove cleanup workflows
+        run: |
+          git config user.name "instinct-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git rm -f .github/workflows/cleanup-cancelled-apps.yml .github/workflows/cleanup-cancelled-apps-2.yml
+          git commit -m "Remove cleanup workflows"
+          git push
+      - name: Report remaining
+        run: |
+          ls
+          gh release list --limit 200 | wc -l

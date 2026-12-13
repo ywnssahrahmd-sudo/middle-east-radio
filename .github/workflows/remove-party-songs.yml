@@ -1,0 +1,34 @@
+name: Remove party songs app
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  remove-party-songs:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Remove app and matching release tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/${REPO}/releases" --jq '.[] | select((.tag_name | test("(?i)party[- _]songs|حفلات عراقية 2027")) or ((.name // "") | test("(?i)party[- _]songs|حفلات عراقية 2027"))) | .id' | while read -r id; do
+            [ -n "$id" ] || continue
+            gh api --method DELETE "repos/${REPO}/releases/${id}"
+          done
+          gh api --paginate "repos/${REPO}/git/refs/tags" --jq '.[] | select(.ref | test("(?i)^refs/tags/party[- _]songs|^refs/tags/.*حفلات عراقية 2027")) | .ref' | while read -r ref; do
+            [ -n "$ref" ] || continue
+            gh api --method DELETE "repos/${REPO}/git/${ref#refs/}"
+          done
+          git rm -r -- party-songs
+          git rm -- .github/workflows/remove-party-songs.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Remove party-songs app"
+          git push origin HEAD:main

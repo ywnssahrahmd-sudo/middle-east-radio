@@ -3,24 +3,56 @@
 -- ملف واحد. شغّله كامل في Supabase → SQL Editor (مشروع saadoun-zone).
 -- آمن للتكرار: كل الإدراجات ON CONFLICT، فتشغيله مرتين ما يكرر شي.
 --
--- شنو يسوي:
---   1) يضيف 18 بطاقة جديدة بكل فئاتها وأسعارها (تُضاف مخفية أول شي).
---   2) يحط شعاراتها (وشعارات كورك وسبوتيفاي وشاهد).
---   3) يضيف 5 فئات لبطاقات ظاهرة أصلاً (آسياسيل 15,000، بلايستيشن $25 و$30،
---      ستيم $25، ببجي 3,850) — هذي تظهر بالمتجر فور التشغيل.
---   4) يرتب البطاقات: رصيد الاتصالات أولاً، بعدها بطاقات الألعاب، بعدها
---      الترفيه والاشتراكات، وداخل كل مجموعة الأكثر طلباً أولاً.
---   5) يفعّل البطاقات الجديدة كلها (سطر التفعيل واضح تحت).
+-- الحماية: أول شي يفحص إن كل المنتجات اللي يعتمد عليها موجودة. إذا ناقص
+-- واحد، يوقف فوراً ويطبع اسمه، وما يلمس ولا جدول. ما يوقف نص الطريق.
 --
--- الأسعار: أرخص سعر سوقي متحقّق للفئة، ناقص 10%، وتقريب للأسفل لأقرب 250،
--- أو سعر موجود عندك أصلاً لنفس الفئة. اللي ما إله سعر متحقّق ما يُسعّر
--- (قائمة اللي ناقص بالأسفل).
--- الاستثناءان (قرار وكيلك، مو قرارك): كريم 10,000 = 10,000، كورك 5,000 = 5,000.
--- بطاقتا «سوبر سيل» ما موجودات: المصدرين اللي لقيتهم مو سوبر سيل.
+-- شنو يسوي:
+--   1) يضيف 18 بطاقة جديدة بفئاتها وأسعارها.
+--   2) يحط الشعارات (وشعارات كورك وسبوتيفاي وشاهد).
+--   3) يضيف 5 فئات لبطاقات ظاهرة أصلاً (آسياسيل 15,000، بلايستيشن $25 و$30،
+--      ستيم $25، ببجي 3,850).
+--   4) يرتب البطاقات: رصيد الاتصالات أولاً، بعدها الألعاب، بعدها المتاجر،
+--      بعدها الترفيه والاشتراكات، وداخل كل مجموعة الأكثر طلباً أولاً.
+--   5) يفعّل البطاقات الجديدة.
+--
+-- الأسعار: أرخص سعر سوقي متحقّق، ناقص 10%، وتقريب للأسفل لأقرب 250، أو سعر
+-- موجود عندك أصلاً لنفس الفئة. اللي بلا سعر متحقّق ما يُسعّر (القائمة بالأسفل).
+-- الاستثناءان (قرار وكيلك): كريم 10,000 = 10,000، كورك 5,000 = 5,000.
 -- المصادر: iraq-new-cards-survey.md و zaincash-market-prices.md.
 -- ============================================================================
 
 begin;
+
+-- ── 0) فحص مبكر: كل منتج يعتمد عليه السكربت لازم يكون موجود ─────────────────
+do $guard$
+declare
+    miss text;
+    soft text;
+begin
+    select string_agg(v.s, ', ') into miss
+      from (values ('itunes'),('google-play'),('playstation'),('xbox'),('steam'),
+                   ('pubg-uc'),('zain'),('asiacell'),('free-fire'),('roblox'),('ea-fc')) v(s)
+     where not exists (select 1 from public.products p where p.slug = v.s);
+    if miss is not null then
+        raise exception 'سعدون زون: هذي المنتجات موجودة بالسكربت بس مو موجودة بجدول products: %', miss;
+    end if;
+
+    select string_agg(v.c, ', ') into miss
+      from (values ('games'),('stores'),('telecom'),('subscriptions')) v(c)
+     where not exists (select 1 from public.categories c where c.slug = v.c);
+    if miss is not null then
+        raise exception 'سعدون زون: هذي الأقسام مو موجودة بجدول categories: %', miss;
+    end if;
+
+    select string_agg(v.n, ', ') into soft
+      from (values ('كورك'),('سبوتيفاي'),('شاهد'),('نتفليكس'),('يوتيوب')) v(n)
+     where not exists (select 1 from public.products p where p.name_ar like '%' || v.n || '%');
+    if soft is not null then
+        raise notice 'سعدون زون: ما لقيت هذي البطاقات بالاسم، وراح تنطّى فئاتها: %', soft;
+    end if;
+end
+$guard$;
+
 
 -- ── 1) البطاقات الجديدة (13 بطاقة، مخفية) ──────────────────────────────────
 insert into public.products
@@ -148,77 +180,94 @@ update public.products set image_url = 'https://ywnssahrahmd-sudo.github.io/midd
 update public.products set image_url = 'https://ywnssahrahmd-sudo.github.io/middle-east-radio/saadoun-zone/logos/spotify.png' where slug = 'spotify';
 update public.products set image_url = 'https://ywnssahrahmd-sudo.github.io/middle-east-radio/saadoun-zone/logos/shahid.png' where slug = 'shahid';
 
--- ── 3) الفئات والأسعار — 56 فئة ────────────────────────────────────────────
-insert into public.denominations (slug, product_id, label_ar, label_en, price_iqd, sort, is_active) values
-    ('am10', (select id from public.products where slug = 'amazon'), '10 دولار', '$10', 15250, 0, true),
-    ('am25', (select id from public.products where slug = 'amazon'), '25 دولار', '$25', 37500, 1, true),
-    ('am50', (select id from public.products where slug = 'amazon'), '50 دولار', '$50', 76500, 2, true),
-    ('rg5', (select id from public.products where slug = 'razer-gold'), '5 دولار', '$5', 7250, 0, true),
-    ('rg10', (select id from public.products where slug = 'razer-gold'), '10 دولار', '$10', 14500, 1, true),
-    ('rg20', (select id from public.products where slug = 'razer-gold'), '20 دولار', '$20', 29000, 2, true),
-    ('cr10', (select id from public.products where slug = 'careem'), '10,000 دينار', '10,000 IQD', 10000, 0, true),
-    ('cr25', (select id from public.products where slug = 'careem'), '25,000 دينار', '25,000 IQD', 26500, 1, true),
-    ('cr50', (select id from public.products where slug = 'careem'), '50,000 دينار', '50,000 IQD', 51250, 2, true),
-    ('nt5', (select id from public.products where slug = 'nintendo'), '5 دولار', '$5', 7250, 0, true),
-    ('nt10', (select id from public.products where slug = 'nintendo'), '10 دولار', '$10', 14000, 1, true),
-    ('nt20', (select id from public.products where slug = 'nintendo'), '20 دولار', '$20', 28250, 2, true),
-    ('vl5', (select id from public.products where slug = 'valorant'), '5 دولار', '$5', 7500, 0, true),
-    ('vl10', (select id from public.products where slug = 'valorant'), '10 دولار', '$10', 15000, 1, true),
-    ('vl20', (select id from public.products where slug = 'valorant'), '20 دولار', '$20', 30250, 2, true),
-    ('lol10', (select id from public.products where slug = 'league-of-legends'), '10 دولار', '$10', 14750, 0, true),
-    ('lol20', (select id from public.products where slug = 'league-of-legends'), '20 دولار', '$20', 29750, 1, true),
-    ('lol50', (select id from public.products where slug = 'league-of-legends'), '50 دولار', '$50', 73750, 2, true),
-    ('mc1720', (select id from public.products where slug = 'minecraft'), '1,720 ماين كوين', '1,720 Minecoins', 13000, 0, true),
-    ('mc3500', (select id from public.products where slug = 'minecraft'), '3,500 ماين كوين', '3,500 Minecoins', 28500, 1, true),
-    ('mc8800', (select id from public.products where slug = 'minecraft'), '8,800 ماين كوين', '8,800 Minecoins', 84000, 2, true),
-    ('km30', (select id from public.products where slug = 'kammelna'), '30 يوم', '30 Days', 13250, 0, true),
-    ('km90', (select id from public.products where slug = 'kammelna'), '90 يوم', '90 Days', 33000, 1, true),
-    ('km180', (select id from public.products where slug = 'kammelna'), '180 يوم', '180 Days', 61500, 2, true),
-    ('an1', (select id from public.products where slug = 'anghami-plus'), 'شهر واحد', '1 Month', 7750, 0, true),
-    ('an3', (select id from public.products where slug = 'anghami-plus'), '3 أشهر', '3 Months', 23250, 1, true),
-    ('an12', (select id from public.products where slug = 'anghami-plus'), 'سنة كاملة', '12 Months', 78250, 2, true),
-    ('nj1', (select id from public.products where slug = 'nojoom-alrabiaa'), 'اشتراك شهر', '1 Month', 22500, 0, true),
-    ('nj3', (select id from public.products where slug = 'nojoom-alrabiaa'), 'اشتراك 3 أشهر', '3 Months', 54000, 1, true),
-    ('nj12', (select id from public.products where slug = 'nojoom-alrabiaa'), 'اشتراك 12 شهر', '12 Months', 148500, 2, true),
-    ('tw25', (select id from public.products where slug = 'twitch'), '25 دولار', '$25', 39000, 0, true),
-    ('tw50', (select id from public.products where slug = 'twitch'), '50 دولار', '$50', 78250, 1, true),
-    ('tw100', (select id from public.products where slug = 'twitch'), '100 دولار', '$100', 156250, 2, true),
-    ('ko5', (select id from public.products where slug = 'korek'), '5,000 دينار', '5,000 IQD', 5000, 0, true),
-    ('ko10', (select id from public.products where slug = 'korek'), '10,000 دينار', '10,000 IQD', 9250, 1, true),
-    ('ko15', (select id from public.products where slug = 'korek'), '15,000 دينار', '15,000 IQD', 13750, 2, true),
-    ('ae50', (select id from public.products where slug = 'apple-ae'), '50 درهم', 'AED 50', 22500, 0, true),
-    ('ae100', (select id from public.products where slug = 'apple-ae'), '100 درهم', 'AED 100', 45000, 1, true),
-    ('eb50', (select id from public.products where slug = 'ebay'), '50 دولار', '$50', 78500, 0, true),
-    ('eb100', (select id from public.products where slug = 'ebay'), '100 دولار', '$100', 157000, 1, true),
-    ('ks1', (select id from public.products where slug = 'kaspersky'), 'جهاز واحد (MENA)', '1 Device (MENA)', 31000, 0, true),
-    ('nv1', (select id from public.products where slug = 'nordvpn'), 'شهر واحد', '1 Month', 17250, 0, true),
-    ('nv12', (select id from public.products where slug = 'nordvpn'), '12 شهر', '12 Months', 67250, 1, true),
-    ('nv24', (select id from public.products where slug = 'nordvpn'), '24 شهر', '24 Months', 89000, 2, true),
-    ('a15', (select id from public.products where slug = 'asiacell'), '15,000 دينار', '15,000 IQD', 15000, 0, true),
-    ('ps25', (select id from public.products where slug = 'playstation'), '25 دولار', '$25', 36750, 0, true),
-    ('ps30', (select id from public.products where slug = 'playstation'), '30 دولار', '$30', 44250, 1, true),
-    ('st25', (select id from public.products where slug = 'steam'), '25 دولار', '$25', 44250, 0, true),
-    ('pubg3850', (select id from public.products where slug = 'pubg-uc'), '3,850 شدة', '3,850 UC', 70750, 0, true),
-    ('psa50', (select id from public.products where slug = 'psn-sa'), '50 ريال', 'SAR 50', 21000, 0, true),
-    ('psa100', (select id from public.products where slug = 'psn-sa'), '100 ريال', 'SAR 100', 42000, 1, true),
-    ('psa200', (select id from public.products where slug = 'psn-sa'), '200 ريال', 'SAR 200', 84000, 2, true),
-    ('pae50', (select id from public.products where slug = 'psn-ae'), '50 درهم', 'AED 50', 20750, 0, true),
-    ('pae100', (select id from public.products where slug = 'psn-ae'), '100 درهم', 'AED 100', 41750, 1, true),
-    ('pae200', (select id from public.products where slug = 'psn-ae'), '200 درهم', 'AED 200', 83750, 2, true),
-    ('s1f', (select id from public.products where slug = 's1001'), 'باقة فدشي', 'Fadshi plan', 4500, 0, true)
+-- ── 3) الفئات والأسعار — 53 فئة ─────────────────────────────────────────────
+-- كل فئة تنربط بمنتجها عن طريق الـ slug. إذا المنتج مو موجود، الفئة تُتجاهل
+-- بهدوء (ما كو null، وما يوقف السكربت).
+insert into public.denominations (slug, product_id, label_ar, label_en, price_iqd, sort, is_active)
+select v.slug, p.id, v.la, v.le, v.price, v.sort, true
+from (values
+    ('am10', 'amazon', '10 دولار', '$10', 15250, 0),
+    ('am25', 'amazon', '25 دولار', '$25', 37500, 1),
+    ('am50', 'amazon', '50 دولار', '$50', 76500, 2),
+    ('rg5', 'razer-gold', '5 دولار', '$5', 7250, 0),
+    ('rg10', 'razer-gold', '10 دولار', '$10', 14500, 1),
+    ('rg20', 'razer-gold', '20 دولار', '$20', 29000, 2),
+    ('cr10', 'careem', '10,000 دينار', '10,000 IQD', 10000, 0),
+    ('cr25', 'careem', '25,000 دينار', '25,000 IQD', 26500, 1),
+    ('cr50', 'careem', '50,000 دينار', '50,000 IQD', 51250, 2),
+    ('nt5', 'nintendo', '5 دولار', '$5', 7250, 0),
+    ('nt10', 'nintendo', '10 دولار', '$10', 14000, 1),
+    ('nt20', 'nintendo', '20 دولار', '$20', 28250, 2),
+    ('vl5', 'valorant', '5 دولار', '$5', 7500, 0),
+    ('vl10', 'valorant', '10 دولار', '$10', 15000, 1),
+    ('vl20', 'valorant', '20 دولار', '$20', 30250, 2),
+    ('lol10', 'league-of-legends', '10 دولار', '$10', 14750, 0),
+    ('lol20', 'league-of-legends', '20 دولار', '$20', 29750, 1),
+    ('lol50', 'league-of-legends', '50 دولار', '$50', 73750, 2),
+    ('mc1720', 'minecraft', '1,720 ماين كوين', '1,720 Minecoins', 13000, 0),
+    ('mc3500', 'minecraft', '3,500 ماين كوين', '3,500 Minecoins', 28500, 1),
+    ('mc8800', 'minecraft', '8,800 ماين كوين', '8,800 Minecoins', 84000, 2),
+    ('km30', 'kammelna', '30 يوم', '30 Days', 13250, 0),
+    ('km90', 'kammelna', '90 يوم', '90 Days', 33000, 1),
+    ('km180', 'kammelna', '180 يوم', '180 Days', 61500, 2),
+    ('an1', 'anghami-plus', 'شهر واحد', '1 Month', 7750, 0),
+    ('an3', 'anghami-plus', '3 أشهر', '3 Months', 23250, 1),
+    ('an12', 'anghami-plus', 'سنة كاملة', '12 Months', 78250, 2),
+    ('nj1', 'nojoom-alrabiaa', 'اشتراك شهر', '1 Month', 22500, 0),
+    ('nj3', 'nojoom-alrabiaa', 'اشتراك 3 أشهر', '3 Months', 54000, 1),
+    ('nj12', 'nojoom-alrabiaa', 'اشتراك 12 شهر', '12 Months', 148500, 2),
+    ('tw25', 'twitch', '25 دولار', '$25', 39000, 0),
+    ('tw50', 'twitch', '50 دولار', '$50', 78250, 1),
+    ('tw100', 'twitch', '100 دولار', '$100', 156250, 2),
+    ('ae50', 'apple-ae', '50 درهم', 'AED 50', 22500, 0),
+    ('ae100', 'apple-ae', '100 درهم', 'AED 100', 45000, 1),
+    ('eb50', 'ebay', '50 دولار', '$50', 78500, 0),
+    ('eb100', 'ebay', '100 دولار', '$100', 157000, 1),
+    ('ks1', 'kaspersky', 'جهاز واحد (MENA)', '1 Device (MENA)', 31000, 0),
+    ('nv1', 'nordvpn', 'شهر واحد', '1 Month', 17250, 0),
+    ('nv12', 'nordvpn', '12 شهر', '12 Months', 67250, 1),
+    ('nv24', 'nordvpn', '24 شهر', '24 Months', 89000, 2),
+    ('a15', 'asiacell', '15,000 دينار', '15,000 IQD', 15000, 0),
+    ('ps25', 'playstation', '25 دولار', '$25', 36750, 0),
+    ('ps30', 'playstation', '30 دولار', '$30', 44250, 1),
+    ('st25', 'steam', '25 دولار', '$25', 44250, 0),
+    ('pubg3850', 'pubg-uc', '3,850 شدة', '3,850 UC', 70750, 0),
+    ('psa50', 'psn-sa', '50 ريال', 'SAR 50', 21000, 0),
+    ('psa100', 'psn-sa', '100 ريال', 'SAR 100', 42000, 1),
+    ('psa200', 'psn-sa', '200 ريال', 'SAR 200', 84000, 2),
+    ('pae50', 'psn-ae', '50 درهم', 'AED 50', 20750, 0),
+    ('pae100', 'psn-ae', '100 درهم', 'AED 100', 41750, 1),
+    ('pae200', 'psn-ae', '200 درهم', 'AED 200', 83750, 2),
+    ('s1f', 's1001', 'باقة فدشي', 'Fadshi plan', 4500, 0)
+) as v(slug, pslug, la, le, price, sort)
+join public.products p on p.slug = v.pslug
 on conflict (slug) do update set
     price_iqd = excluded.price_iqd,
     label_ar  = excluded.label_ar,
     label_en  = excluded.label_en,
     sort      = excluded.sort;
 
-commit;
+
+-- كورك: البطاقة موجودة عندك، بس الـ slug ممكن يختلف — فنربطها بالاسم العربي.
+insert into public.denominations (slug, product_id, label_ar, label_en, price_iqd, sort, is_active)
+select v.slug, p.id, v.la, v.le, v.price, v.sort, true
+from (values
+    ('ko5', '5,000 دينار', '5,000 IQD', 5000, 0),
+    ('ko10', '10,000 دينار', '10,000 IQD', 9250, 1),
+    ('ko15', '15,000 دينار', '15,000 IQD', 13750, 2)
+) as v(slug, la, le, price, sort)
+join public.products p on p.name_ar like '%' || 'كورك' || '%'
+on conflict (slug) do update set
+    price_iqd = excluded.price_iqd,
+    label_ar  = excluded.label_ar,
+    label_en  = excluded.label_en,
+    sort      = excluded.sort;
 
 -- ── 4) ترتيب البطاقات بالمتجر ──────────────────────────────────────────────
--- رصيد الاتصالات أولاً (زين، آسياسيل، كورك)، بعدها بطاقات الألعاب، بعدها
--- بطاقات المتاجر، بعدها الترفيه والاشتراكات. وداخل كل مجموعة الأكثر طلباً أولاً.
--- بطاقات يونس القديمة محفوظة بنفس ترتيبها النسبي، ما عدا ببجي اللي طلعت أول
--- الألعاب لأنها الأكثر طلباً بالعراق.
+-- رصيد الاتصالات أولاً (زين، آسياسيل، كورك)، بعدها بطاقات الألعاب، بعدها بطاقات
+-- المتاجر، بعدها الترفيه والاشتراكات. وداخل كل مجموعة الأكثر طلباً أولاً.
+-- بطاقاتك القديمة محفوظة بنفس ترتيبها النسبي، ما عدا ببجي اللي طلعت أول الألعاب
+-- لأنها الأكثر طلباً بالعراق. أي سطر لمنتج مو موجود يُتجاهل بهدوء.
 update public.categories set sort = 1 where slug = 'telecom';
 update public.categories set sort = 2 where slug = 'games';
 update public.categories set sort = 3 where slug = 'stores';
@@ -259,48 +308,47 @@ update public.products set sort = 320 where slug = 'youtube-premium';
 update public.products set sort = 330 where slug = 'kaspersky';
 update public.products set sort = 340 where slug = 'nordvpn';
 
--- ── 5) التفعيل — هذا السطر هو اللي يُظهر البطاقات الجديدة بالمتجر ──────────
+-- ── 5) التفعيل — هذا السطر يُظهر البطاقات الجديدة بالمتجر ───────────────────
 update public.products set is_active = true where slug in (
     'amazon','razer-gold','careem','nintendo','valorant','league-of-legends',
     'minecraft','kammelna','anghami-plus','nojoom-alrabiaa','twitch',
-    'apple-ae','ebay','kaspersky','nordvpn','psn-sa','psn-ae','s1001',
-    'korek','spotify','shahid','netflix');
+    'apple-ae','ebay','kaspersky','nordvpn','psn-sa','psn-ae','s1001');
+
+-- بطاقات موجودة عندك ومخفية: نفعّلها بالاسم العربي لأن الـ slug ممكن يختلف.
+update public.products set is_active = true
+ where name_ar like '%' || 'كورك' || '%'
+    or name_ar like '%' || 'سبوتيفاي' || '%'
+    or name_ar like '%' || 'شاهد' || '%'
+    or name_ar like '%' || 'نتفليكس' || '%';
+
+-- شعارات كورك وسبوتيفاي وشاهد (بالاسم، نفس السبب).
+update public.products set image_url = 'https://ywnssahrahmd-sudo.github.io/middle-east-radio/saadoun-zone/logos/korek.png'
+ where name_ar like '%' || 'كورك' || '%';
+update public.products set image_url = 'https://ywnssahrahmd-sudo.github.io/middle-east-radio/saadoun-zone/logos/spotify.png'
+ where name_ar like '%' || 'سبوتيفاي' || '%';
+update public.products set image_url = 'https://ywnssahrahmd-sudo.github.io/middle-east-radio/saadoun-zone/logos/shahid.png'
+ where name_ar like '%' || 'شاهد' || '%';
+
+commit;
 
 -- ── 6) اختياري: شعارات البطاقات الظاهرة حالياً بالمتجر ──────────────────────
--- update public.products set image_url = 'https://ywnssahrahmd-sudo.github.io/middle-east-radio/saadoun-zone/logos/itunes.png'      where slug = 'itunes';
+-- احذف التعليق من الأسطر إذا تريدها كلها بشعارات الشركات:
+-- update public.products set image_url = 'https://ywnssahrahmd-sudo.github.io/middle-east-radio/saadoun-zone/logos/itunes.png' where slug = 'itunes';
 -- update public.products set image_url = 'https://ywnssahrahmd-sudo.github.io/middle-east-radio/saadoun-zone/logos/google-play.png' where slug = 'google-play';
 -- update public.products set image_url = 'https://ywnssahrahmd-sudo.github.io/middle-east-radio/saadoun-zone/logos/playstation.png' where slug = 'playstation';
--- update public.products set image_url = 'https://ywnssahrahmd-sudo.github.io/middle-east-radio/saadoun-zone/logos/xbox.png'        where slug = 'xbox';
--- update public.products set image_url = 'https://ywnssahrahmd-sudo.github.io/middle-east-radio/saadoun-zone/logos/steam.png'       where slug = 'steam';
--- update public.products set image_url = 'https://ywnssahrahmd-sudo.github.io/middle-east-radio/saadoun-zone/logos/pubg.png'        where slug = 'pubg-uc';
--- update public.products set image_url = 'https://ywnssahrahmd-sudo.github.io/middle-east-radio/saadoun-zone/logos/roblox.png'      where slug = 'roblox';
--- update public.products set image_url = 'https://ywnssahrahmd-sudo.github.io/middle-east-radio/saadoun-zone/logos/ea-fc.png'       where slug = 'ea-fc';
--- update public.products set image_url = 'https://ywnssahrahmd-sudo.github.io/middle-east-radio/saadoun-zone/logos/zain.png'        where slug = 'zain';
--- update public.products set image_url = 'https://ywnssahrahmd-sudo.github.io/middle-east-radio/saadoun-zone/logos/asiacell.png'    where slug = 'asiacell';
+-- update public.products set image_url = 'https://ywnssahrahmd-sudo.github.io/middle-east-radio/saadoun-zone/logos/xbox.png' where slug = 'xbox';
+-- update public.products set image_url = 'https://ywnssahrahmd-sudo.github.io/middle-east-radio/saadoun-zone/logos/steam.png' where slug = 'steam';
+-- update public.products set image_url = 'https://ywnssahrahmd-sudo.github.io/middle-east-radio/saadoun-zone/logos/pubg.png' where slug = 'pubg-uc';
+-- update public.products set image_url = 'https://ywnssahrahmd-sudo.github.io/middle-east-radio/saadoun-zone/logos/roblox.png' where slug = 'roblox';
+-- update public.products set image_url = 'https://ywnssahrahmd-sudo.github.io/middle-east-radio/saadoun-zone/logos/ea-fc.png' where slug = 'ea-fc';
+-- update public.products set image_url = 'https://ywnssahrahmd-sudo.github.io/middle-east-radio/saadoun-zone/logos/zain.png' where slug = 'zain';
+-- update public.products set image_url = 'https://ywnssahrahmd-sudo.github.io/middle-east-radio/saadoun-zone/logos/asiacell.png' where slug = 'asiacell';
 
 -- ── 7) اللي بقي بلا سعر أو بلا شعار — ما انسعّر وما انخترع ────────────────────
--- بلا سعر متحقّق (محتاجة منك سعر أو سكرين شوت):
---   • تيك توك كوينز $20–$50 — ما كو متجر عراقي منشور بالدينار.
---   • يلا لودو $2–$50 — صفحة بَلي موجودة بس بلا أسعار.
---   • كول أوف ديوتي CP — صفحة بَلي موجودة بس الفئات فارغة.
---   • Airbnb — الصفحة تفتح بس السعر ما يظهر.
---   • Surfshark — نفس الشي، السعر ما يظهر.
---   • آبل أمريكا $20–$50 — هذي نفس بطاقة «آيتونز» الموجودة عندك أصلاً
---     ($5/$10/$25/$50). ما سويت بطاقة ثانية مكررة. إذا تريد فئات الفيديو
---     ($20/$30/$40)، لازم نبدّل مجموعة الفئات، وهذا يحتاج موافقتك.
---   • رصيد زين 2,000 — ما كو سعر منشور لهذي الفئة.
---   • آسياسيل إنترنت: أسبوعي 5 جيجا و10 جيجا/3 أسابيع — ما كو سعر منشور.
---   • آبل الإمارات درهم 75 — ما كو سعر (50 و100 انضافوا).
---   • بلايستيشن $60، ستيم $60 — ما كو سعر متحقّق لهاتين الفئتين.
---   • مناطق PSN الباقية (البحرين، تركيا، الكويت، بريطانيا، ألمانيا، البرازيل)
---     — أسماء بس بلا أسعار. السعودية والإمارات انضافوا بأسعار متحقّقة.
---   • ببجي 16,200 شدة — سعرها متحقّق (286,250) بس تركتها لأن القاعدة 3–5 فئات.
---   • Steam بمناطق ثانية — ما كو أسعار منشورة.
---
--- بلا شعار:
---   • إيباي — الشركة تشترط إذن كتابي (brandpermission.ebay.com)، فالبطاقة
---     تظهر بالفن الافتراضي.
---   • 1001 — ما كو شعار رسمي متاح للتنزيل.
---   • كملنا ونجوم الرابعة — نفس الشي، بلا شعار رسمي متاح.
+-- بلا سعر متحقّق: تيك توك كوينز، يلا لودو، كول أوف ديوتي CP، Airbnb، Surfshark،
+--   آبل أمريكا (نفس بطاقة آيتونز عندك — تحتاج قرار بتبديل فئات $5/$10)، رصيد زين
+--   2,000، آسياسيل إنترنت (5 جيجا أسبوعي و10 جيجا/3 أسابيع)، آبل الإمارات درهم 75،
+--   بلايستيشن $60، ستيم $60، بقية مناطق PSN وستيم، وببجي 16,200 شدة.
+-- بلا شعار: إيباي (تشترط إذن كتابي)، 1001، كملنا، نجوم الرابعة.
 -- الشعارات الباقية من ملفات الشركات الرسمية على ويكيميديا كومنز، وشعار أمازون
--- صار من مركز أمازون الصحفي مباشرة (press.aboutamazon.com/logos).
+-- من مركز أمازون الصحفي (press.aboutamazon.com/logos).

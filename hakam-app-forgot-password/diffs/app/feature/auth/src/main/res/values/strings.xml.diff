@@ -1,0 +1,10 @@
+--- /tmp/orig/hakam/app/feature/auth/src/main/res/values/strings.xml	2026-12-02 20:23:56.000000000 +0300
++++ src/hakam/app/feature/auth/src/main/res/values/strings.xml	2026-12-13 22:10:44.293522924 +0300
+@@ -25,7 +25,6 @@
+     <string name="auth_do_reset">غيّر كلمة المرور وادخل</string>
+     <string name="auth_forgot">نسيت كلمة المرور؟</string>
+     <string name="auth_resend">إعادة إرسال الرمز</string>
+-    <string name="auth_forgot_unavailable">لا يمكن إرسال رابط استعادة كلمة المرور حالياً لأن إرسال البريد غير مفعّل في التطبيق. إن نسيت كلمة المرور تواصل مع الدعم.</string>
+     <string name="auth_resend_in">إعادة الإرسال خلال %1$s ث</string>
+     <string name="auth_or">أو</string>
+     <string name="auth_google">المتابعة باستخدام Google</string>

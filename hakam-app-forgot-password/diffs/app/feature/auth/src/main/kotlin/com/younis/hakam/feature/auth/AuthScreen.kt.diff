@@ -1,0 +1,13 @@
+--- /tmp/orig/hakam/app/feature/auth/src/main/kotlin/com/younis/hakam/feature/auth/AuthScreen.kt	2026-12-02 20:23:56.000000000 +0300
++++ src/hakam/app/feature/auth/src/main/kotlin/com/younis/hakam/feature/auth/AuthScreen.kt	2026-12-13 22:10:44.287538413 +0300
+@@ -141,7 +141,9 @@
+         HakamPrimaryButton(stringResource(action(s.step)), vm::submit, Modifier.fillMaxWidth(), enabled = !s.busy)
+         if (s.step == AuthStep.SIGN_IN || s.step == AuthStep.SIGN_UP) OtherWays(s, vm)
+         when (s.step) {
+-            AuthStep.SIGN_IN -> Hint(stringResource(R.string.auth_forgot_unavailable))
++            AuthStep.SIGN_IN -> TextButton(onClick = { vm.go(AuthStep.FORGOT) }, enabled = !s.busy) {
++                Text(stringResource(R.string.auth_forgot), color = HakamColors.Gold)
++            }
+             AuthStep.CONFIRM_CODE, AuthStep.RESET -> {
+                 val wait = s.resendInSeconds
+                 TextButton(onClick = vm::resend, enabled = wait <= 0 && !s.busy) {
